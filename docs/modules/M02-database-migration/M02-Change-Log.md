@@ -1,5 +1,11 @@
 # THREATNEX M02 — Change Log (`v0.1.0` → `v0.2.2` + Verification Branch)
 
+## `feat/m02-lockfile-verification` (2026-12-18) — M02 Task 3 Phase 1: PostgreSQL Environment Inspection (Blocked)
+- **PostgreSQL Check:** Native PostgreSQL server/client binaries and `postgresql.service` are **not installed** on Ubuntu `26.04.1 LTS`; port `5432` closed; `DATABASE_URL`/`THREATNEX_TEST_DATABASE_URL` unset; `sudo` requires interactive auth. Stopped cleanly per Phase 2 rule (no install without owner approval; no Docker).
+- **Package Discovery:** `postgresql` candidate is `18+290ubuntu1`; `postgresql-contrib` has `Candidate: (none)` on Ubuntu `26.04` (not required for M02 since `gen_random_uuid()` is core PG 13+).
+- **Offline Alembic DDL Dry-Run:** `uv run --locked alembic upgrade head --sql` exited `0`; recorded non-blocking double-prefix check-constraint naming finding (`ck_organizations_ck_organizations_*`, `ck_users_ck_users_*`).
+- **Scope Preserved:** Zero app code, migration, preview, or dependency changes; `M02` remains `IN PROGRESS`.
+
 ## `feat/m02-lockfile-verification` (2026-12-18) — M02 Task 2: Full Backend & Frontend QA
 - **Ruff Lint & Format Fixes (Zero Logic Change):** Initial `ruff check .` caught `2` `I001` import-sorting issues (`alembic/env.py`, `alembic/versions/20261217_0001_initial_foundation_schema.py`), and `ruff format --check .` flagged `3` files (`alembic/env.py`, `app/core/config.py`, `app/core/errors.py`). Fixed with `ruff check --fix .` and `ruff format .`; re-verify passed (`All checks passed!`, `25 files already formatted`, `EXIT=0`).
 - **Backend `pytest`:** `43` collected — unit (`-m "not postgres_integration"`): `42 passed, 1 deselected` (`EXIT=0`); integration (`-m postgres_integration`): `1 skipped, 42 deselected` (`EXIT=0`, `THREATNEX_TEST_DATABASE_URL` unset); complete suite post-Ruff: `42 passed, 1 skipped, 2 deprecation warnings` (`EXIT=0`).

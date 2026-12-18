@@ -70,13 +70,27 @@ Executed from baseline commit `516f913` on `feat/m02-lockfile-verification`. Fro
 - `StarletteDeprecationWarning`: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead (`fastapi/testclient.py:1`).
 - `DeprecationWarning`: No `path_separator` found in `alembic.ini` (`alembic/config.py:604`).
 
-## 4. Remaining Quality Gate Checks (`NOT TESTED` — Mandatory Before M02 Sign-Off)
+## 4. M02 Task 3 Phase 1 — PostgreSQL Environment Inspection & Blocker (`feat/m02-lockfile-verification`, 2026-12-18)
+
+| # | Check | Status | Actual Evidence |
+| :-: | :--- | :---: | :--- |
+| 14a | Native PostgreSQL binary / service inspection | **BLOCKED** | `psql`/`pg_isready`/`postgres`/`initdb` not found; `dpkg -l '*postgresql*'` shows only `libreoffice-sdbc-postgresql`; `Unit postgresql.service could not be found.`; port `5432` closed; no local user PG data dir (`$HOME/.local/share/postgresql*`, `$HOME/pgdata*`, `/var/lib/postgresql*`). `DATABASE_URL` and `THREATNEX_TEST_DATABASE_URL` unset; `backend/.env` absent. `sudo -n true` requires interactive auth (`SUDO_NOPASSWD=NO`) |
+| 14b | Ubuntu package availability (read-only) | **READY FOR OWNER** | OS: `Ubuntu 26.04.1 LTS` (`resolute`). `apt-cache policy`: `postgresql` candidate **`18+290ubuntu1`**; **`postgresql-contrib` has `Candidate: (none)`** (note: `gen_random_uuid()` is core PG 13+, so no contrib package is needed for M02) |
+| 14c | Offline Alembic DDL dry-run (`alembic upgrade head --sql`) | **PASS (WITH FINDING)** | `ALEMBIC_OFFLINE_EXIT=0`; generated transactional DDL for `alembic_version`, `organizations`, and `users` without touching a DB. **Real finding:** SQLAlchemy `NAMING_CONVENTION` double-prefixed check constraints (`ck_organizations_ck_organizations_name_not_blank`, `ck_organizations_ck_organizations_slug_normalized`, `ck_users_ck_users_email_normalized`). Non-blocking; logged for cleanup if approved |
+| 14d | Scope check for RLS & auth DB operations | **INFO** | This `0.2.2` M02 checkout contains only `organizations` and `users` (zero RLS policies, zero `password_hash`/`user_sessions`/`audit_logs` tables — those belong to M03/M04/M08). `test_foundation_model_metadata_and_constraints` explicitly asserts password columns are absent |
+
+**Required Owner Action to Unblock Phases 2–4 (Native Ubuntu PostgreSQL, No Docker):**
+1. Install PostgreSQL 18 on Ubuntu `26.04`: `sudo apt update && sudo apt install -y postgresql` *(omit `postgresql-contrib` — no candidate on 26.04)* and verify `sudo systemctl enable --now postgresql && psql --version`.
+2. Create an isolated disposable test role & DB (keep password out of chat/git; use `scram-sha-256` on `127.0.0.1`).
+3. Provide/export `THREATNEX_TEST_DATABASE_URL` locally in the shell environment (do **not** commit credentials) and approve resuming Phases 2–4.
+
+## 5. Remaining Quality Gate Checks (`BLOCKED` — Mandatory Before M02 Sign-Off)
 
 | # | Required Quality Gate Check | Status | Exact Reason / Next Step |
 | :-: | :--- | :---: | :--- |
-| 14 | Live PostgreSQL Alembic `upgrade` / `downgrade` / `upgrade` round-trip | **NOT TESTED** | Deferred pending owner approval & disposable PostgreSQL test DB |
-| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **NOT TESTED** | Deferred pending `THREATNEX_TEST_DATABASE_URL` |
+| 14 | Live PostgreSQL Alembic `upgrade head` / `downgrade base` / `upgrade head` round-trip | **BLOCKED** | Native PostgreSQL is not installed on this host and `sudo` requires interactive authentication |
+| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **BLOCKED** | Blocked on native PostgreSQL installation & `THREATNEX_TEST_DATABASE_URL` |
 
-## 5. Quality Gate Verdict
-**M02 Completion Status: IN PROGRESS — Tasks 1 & 2 PASS; NOT COMPLETE.**
-Genuine lockfiles (`uv.lock`, `package-lock.json`), live `ruff check`/`format`, backend unit `pytest` (`42 passed, 1 skipped`), and frontend `tsc`/`eslint`/`vitest` (`5/5`)/`vite build` all pass. M02 must **not** be marked `COMPLETE`—and no release ZIP should be built or `M03` started—until checks #14 and #15 (live PostgreSQL migration round-trip & integration test) pass and Risk Register items `DEP-001`–`DEP-003` are dispositioned.
+## 6. Quality Gate Verdict
+**M02 Completion Status: IN PROGRESS — Tasks 1 & 2 PASS; Task 3 BLOCKED on Native PostgreSQL Installation (NOT COMPLETE).**
+Genuine lockfiles (`uv.lock`, `package-lock.json`), live `ruff check`/`format`, backend unit `pytest` (`42 passed, 1 skipped`), offline Alembic DDL dry-run, and frontend `tsc`/`eslint`/`vitest` (`5/5`)/`vite build` all pass. M02 must **not** be marked `COMPLETE`—and no release ZIP should be built or `M03` started—until checks #14 and #15 pass on an isolated native PostgreSQL test database and Risk Register items `DEP-001`–`DEP-003` are dispositioned.

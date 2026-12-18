@@ -148,3 +148,21 @@ THREATNEX me do alag health endpoints hain:
   4. `npx vite build` (`EXIT=0`) — Production-ready bundle `dist/` me banata hai (`index.html` `0.61 kB`, CSS `3.71 kB`, JS `231.33 kB` / gzip `72.01 kB`).
 - **Security Check (`npm audit`):** Exact same `3` dev-only findings (`DEP-001`–`DEP-003`: `@vitest/mocker`, `vitest`, `tinypool`). **0 new vulnerabilities.** `npm audit fix --force` nahi chalaya gaya.
 - **M02 abhi `COMPLETE` kyun nahi hai?** Live PostgreSQL par Alembic `upgrade -> downgrade -> upgrade` round-trip aur `postgres_integration` test abhi run nahi hue hain — jab tak wo pass na hon, M02 `IN PROGRESS` hi rahega!
+
+---
+
+## 15. M02 Task 3 Phase 1 Update (2026-12-18) — PostgreSQL Inspection & Offline Alembic DDL
+
+- **Machine par PostgreSQL check kiya to kya mila?**
+  - `psql`, `pg_isready`, `postgres`, aur `postgresql.service` installed **nahi** hain (sirf `libreoffice-sdbc-postgresql` mila, jo database server nahi hai).
+  - Port `5432` band hai, `DATABASE_URL` / `THREATNEX_TEST_DATABASE_URL` set nahi hain, aur `backend/.env` file exist nahi karti.
+  - `sudo -n true` ne password maanga (`SUDO_NOPASSWD=NO`), isliye agent bina owner permission/password ke native PostgreSQL install nahi kar sakta (aur Docker prohibited hai).
+- **Ubuntu `26.04.1 LTS` ke liye important install note:**
+  - `apt` me **`postgresql` (`18+290ubuntu1`)** available hai.
+  - **`postgresql-contrib` ka candidate Ubuntu `26.04` me nahi hai** (`Candidate: (none)`) — isliye install command sirf `sudo apt update && sudo apt install -y postgresql` hogi. (`gen_random_uuid()` PG 13+ me built-in hota hai.)
+- **Offline Alembic dry-run (`alembic upgrade head --sql`) kya karta hai?**
+  - Bina real database connect kiye wo exact SQL print kar deta hai jo migration chalne par run hoga (`ALEMBIC_OFFLINE_EXIT=0`).
+  - **Ek real chhota finding mila:** `NAMING_CONVENTION` ki wajah se check constraint names do baar prefix ho gaye (`ck_organizations_ck_organizations_name_not_blank`, `ck_users_ck_users_email_normalized`). Ye execution rokta nahi, par cleanup ke liye note kar liya gaya hai.
+- **RLS aur Auth tables abhi kyun nahi dikh rahe?**
+  - Is `0.2.2` M02 checkout me sirf foundation tables (`organizations` aur `users`) hain. Password hashing, sessions, audit log, aur RLS policies M03/M04/M08 me aati hain.
+- **Next Step:** Owner native PostgreSQL 18 install karein, disposable test role/DB banayein, aur `THREATNEX_TEST_DATABASE_URL` locally export karein — uske baad Phase 3 (`upgrade head` → `downgrade base` → `upgrade head`) aur Phase 4 (`pytest -m postgres_integration`) run honge.
