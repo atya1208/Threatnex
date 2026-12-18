@@ -104,8 +104,8 @@ THREATNEX me do alag health endpoints hain:
   - Sabhi `25` Python files par `ast.parse` aur `py_compile` (Python `3.11.2`) **PASS** hua.
   - Static Ruff rule audit (`UP017`, `I001`, `B904`, line length `<=100`) me **0 issues** bache.
   - `THREATNEX-M02-v0.2.2.zip` integrity (`zipfile.testzip()`) aur zero-secret hygiene check **PASS** hua.
-- **Blocked (`NOT TESTED`) — Exact Reason:**
-  - Is offline packaging sandbox me internet (`pypi.org` / `registry.npmjs.org`), `uv`, `node`/`npm`, `pytest`, `ruff`, aur PostgreSQL server available nahi hain. Isliye `uv.lock`, `package-lock.json`, live `pytest`/`ruff`/`npm ci`/`tsc`/`eslint`/`vitest`/`vite build`, aur live PostgreSQL migration round-trip tests **fabricate nahi kiye gaye** aur honestly `NOT TESTED` mark kiye gaye hain.
+- **Blocked at Original Packaging Time (`NOT TESTED` — Historical Sandbox Snapshot):**
+  - Purane offline packaging sandbox me internet (`pypi.org` / `registry.npmjs.org`), `uv`, `node`/`npm`, `pytest`, `ruff`, aur PostgreSQL server available nahi the — isliye us samay lockfiles fabricate nahi kiye gaye. *(Update: `uv.lock`, `package-lock.json`, `uv sync --locked --dev`, aur `npm ci` ab live Git checkout me complete ho chuke hain — neeche Section 13 dekhein.)*
 
 ---
 
@@ -121,4 +121,6 @@ THREATNEX me do alag health endpoints hain:
   - `frontend/package-lock.json` (`144K`, `4136` lines, `lockfileVersion: 3`, `313` total entries — **`312/312` dependencies me `sha512-` integrity hashes & `registry.npmjs.org` URLs**, file SHA-256 `1c8e22ca...744c176`) generate hua aur `npm ci` do baar **PASS** hua (`EXIT_CODE=0`, `added 262 packages, and audited 263 packages in 3s` on re-verify).
   - **Genuine & Reproducible kaise confirm hua?** Dono lockfiles official registries (`pypi.org` aur `registry.npmjs.org`) se real cryptographic hashes (`sha256` / `sha512`) ke saath generate hui hain aur strict lockfile-only commands (`uv sync --locked --dev` & `npm ci`) bina mismatch error ke pass hue.
   - **Warnings / Audit Findings:** `npm audit` me `3` **dev-only** vulnerabilities mili (`@vitest/mocker` moderate, `vitest`/`tinypool` critical). Ye sirf test runner ke packages hain (production browser bundle ka hissa nahi), aur inka fix breaking jump (`vitest@5.1.2`) maangta hai — isliye bina owner approval ke `npm audit fix --force` nahi chalaya gaya. Saath hi `whatwg-encoding@3.1.1` aur `eslint@9.39.5` ke deprecation warnings aaye; `uv` ne zero warnings diye.
-  - **Git Baseline Evidence:** Branch `feat/m02-lockfile-verification` commit `955fee5` (`origin/main` at `7975d7a` se `0` behind, `1` ahead; `main` untouched). PostgreSQL migration tests, `pytest`/`ruff`, aur frontend `tsc`/`eslint`/`vitest`/`vite build` abhi next approved step ke liye pending hain.
+  - **Git Baseline & Commit Reconciliation:** Branch `feat/m02-lockfile-verification` (`origin/main` at `7975d7a` untouched). Commit `955fee5` ne dono lockfiles add kiye (`backend/uv.lock`, `frontend/package-lock.json`), aur commit `a99393a` (full `a99393a0974b...`, *not* `a9993a`) ne docs me SHA-256 hashes & re-verification evidence add kiya.
+  - **Version Label Note:** Is Git checkout me `pyproject.toml` aur `package.json` dono `0.2.2` (`M02 bootstrap`, `80` files) par hain. Root `ROADMAP-STATUS.md` alag archive (`THREATNEX-v0.7.1-M04-COMPLETE.zip`, `145` files) ko reference karta hai jo is checkout me nahi hai — isliye version label arbitrarily change nahi kiya gaya.
+  - **Next Step (Pending Approval):** PostgreSQL migration tests, `pytest`/`ruff`, aur frontend `tsc`/`eslint`/`vitest`/`vite build` abhi next approved step ke liye pending hain. Risk register (`DEP-001`–`DEP-003`) `M02-Testing-Report.md` Section 2.2 me preserved hai.

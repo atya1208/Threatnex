@@ -1,12 +1,6 @@
 # THREATNEX M02 (`v0.2.2`) — Testing & Quality Gate Report
 
-> **Honest Environment Disclosure:** This archive was audited and packaged inside an offline Linux sandbox containing Python `3.10.16` (with `pydantic 2.14.4` / `pydantic_core 2.50.5`) and `/usr/bin/python3.11` (`3.11.2`, stdlib only).
-> **Unavailable in sandbox (exact blockers):**
-> - No internet/DNS egress (`pypi.org` and `registry.npmjs.org` unreachable).
-> - Missing tools: `uv`, `pytest`, `ruff`, `node`, `npm`, `npx`, `tsc`, `eslint`, `vitest`, `vite`, `psql` / PostgreSQL server.
-> - Missing Python packages: `fastapi`, `uvicorn`, `pydantic-settings`, `sqlalchemy`, `alembic`, `psycopg`, `httpx`.
->
-> Zero test results or lockfiles have been fabricated.
+> **Historical Disclosure (Section 1 Only):** The original `v0.2.2` archive checks in Section 1 were executed inside an offline Linux sandbox containing Python `3.10.16` (with `pydantic 2.14.4` / `pydantic_core 2.50.5`) and `/usr/bin/python3.11` (`3.11.2`, stdlib only), without internet egress, `uv`, `node`/`npm`, `pytest`, `ruff`, or PostgreSQL. Section 2 documents live Task 1 verification executed on `2026-12-18` inside the Git checkout (`THREATNEX-Codespaces-Bootstrap-v0.2.2/threatnex`). Zero test results or lockfiles have been fabricated.
 
 ## 1. Checks Actually Executed in Development Sandbox
 
@@ -32,9 +26,27 @@ Toolchain observed: `uv 0.13.17`, `Python 3.14.4`, `Node.js v22.22.1`, `npm 9.2.
 | 9b | Locked backend sync (`uv sync --locked --dev`) | **PASS** | Initial run created `.venv` (CPython `3.14.4`) and installed `31` packages (`fastapi 0.168.3`, `uvicorn 0.58.0`, `pydantic 2.14.4`, `pydantic-settings 2.16.4`, `sqlalchemy 2.1.10`, `alembic 1.20.1`, `psycopg[binary] 3.3.10`, `pytest 9.2.0`, `httpx 0.29.0`, `ruff 0.17.8`). Re-verification: `Resolved 34 packages in 1ms`, `Checked 31 packages in 0.77ms`, `EXIT_CODE=0` |
 | 12a | Genuine `frontend/package-lock.json` (`npm install --package-lock-only`) | **PASS** | `up to date, audited 313 packages in 30s`; generated `frontend/package-lock.json` (`144K`, `4136` lines, SHA-256 `1c8e22cac613fd4cea94f21f52274d56467d97ec8b1662ee325279907744c176`, `lockfileVersion: 3`, `313` total entries: `1` root + `312/312` dependency entries with `sha512-` integrity hashes & `registry.npmjs.org` URLs) |
 | 12b | Clean locked frontend install (`npm ci`) | **PASS** | Initial run: `added 262 packages, and audited 263 packages in 7s` (`EXIT_CODE=0`). Re-verification (wiping & reinstalling from lockfile): `added 262 packages, and audited 263 packages in 3s`, `EXIT_CODE=0` |
-| 12c | Frontend dependency audit (`npm audit`) & warnings | **FINDINGS** | `3` **dev-only** vulnerabilities reported: `@vitest/mocker <=4.1.11` (moderate, `GHSA-82fw-gwwq-j7x9`, `GHSA-qxg6-89mg-rqv8`), `vitest 0.0.95 - 4.1.10`, and `tinypool <=2.1.1` (critical, `GHSA-5gmw-xhrv-c9v3`, `GHSA-85c8-ppgw-ccpr`). Fix requires breaking major upgrade `vitest@5.1.2` (not applied automatically during Task 1; flagged for owner approval). Deprecation warnings: `whatwg-encoding@3.1.1` (use `@exodus/bytes`), `eslint@9.39.5` (no longer supported). Note: `uv` emitted zero warnings; lockfile targets `requires-python = ">=3.12"` while local interpreter is CPython `3.14.4` |
+| 12c | Frontend deprecation warnings & `uv` warnings | **WARNINGS** | Deprecations: `whatwg-encoding@3.1.1` (use `@exodus/bytes`), `eslint@9.39.5` (no longer supported). `uv` emitted **zero warnings**. Environment note: `pyproject.toml` specifies `requires-python = ">=3.12"`; local interpreter is CPython `3.14.4`. Security advisories from `npm audit` are tracked once in the Risk Register below (`Section 2.2`). |
 
-Git verification on `feat/m02-lockfile-verification`: remote `origin https://github.com/atya1208/Threatnex.git`, initial Task 1 commit `955fee5` (`0` behind, `1` ahead of `origin/main` at `7975d7a`; `main` untouched).
+### 2.1 Version Baseline & Git Commit Reconciliation
+- **Version Label Reconciliation:** This Git checkout (`THREATNEX-Codespaces-Bootstrap-v0.2.2/threatnex`, `80` files at `7975d7a`) declares **`version = "0.2.2"`** in both `backend/pyproject.toml` and `frontend/package.json`. The standalone workspace-root `ROADMAP-STATUS.md` cites a different archive (`THREATNEX-v0.7.1-M04-COMPLETE.zip`, `145` files) that is **not** present in this Git checkout. Application versions were **not** changed arbitrarily.
+- **Git Commit Chain (`origin`: `https://github.com/atya1208/Threatnex.git`):**
+  - `7975d7a1fc8f0d6cd8d863fb92b7811b89e27692` (`origin/main`, `main`) — `Add THREATNEX M02 Bootstrap` (untouched baseline)
+  - `955fee5` — `chore(m02): add verified uv.lock and package-lock.json` (contains both lockfile blobs: `backend/uv.lock` `130716` bytes, `frontend/package-lock.json` `146640` bytes)
+  - `a99393a0974b14463a3e97d71623234b83b659fb` (short SHA `a99393a`, *not* `a9993a`) — `docs(m02): add Task 1 lockfile hashes and re-verification evidence`
+- **Verified Exit Codes (from execution logs):**
+  - `uv lock && uv sync --locked --dev` (Run 1, transcript line 28): exit code `0` (`Resolved 34 packages in 75ms`, `Installed 31 packages in 555ms`)
+  - `uv sync --locked --dev` (Run 2, transcript line 56): exit code `0` (`Checked 31 packages in 0.77ms`)
+  - `npm install --package-lock-only && npm ci` (Run 1, `task-28.log` / transcript line 37): exit code `0` (`added 262 packages, and audited 263 packages in 7s`)
+  - `npm ci` (Run 2, transcript line 56): exit code `0` (`added 262 packages, and audited 263 packages in 3s`)
+
+### 2.2 Dependency Security Risk Register (`npm audit`, `npm audit fix --force` NOT Run)
+
+| Risk ID | Package / Range | Severity | Scope | Advisories | Remediation & Status |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `DEP-001` | `@vitest/mocker <=4.1.11` | **Moderate** | Dev-only | `GHSA-82fw-gwwq-j7x9`, `GHSA-qxg6-89mg-rqv8` | Fix requires breaking jump to `vitest@5.1.2`. **OPEN — Deferred pending owner approval** |
+| `DEP-002` | `vitest 0.0.95 - 4.1.10` | **Critical** (via deps) | Dev-only | Transitive: depends on vulnerable `@vitest/mocker` & `tinypool` | Fix requires breaking jump to `vitest@5.1.2`. **OPEN — Deferred pending owner approval** |
+| `DEP-003` | `tinypool <=2.1.1` | **Critical** | Dev-only | `GHSA-5gmw-xhrv-c9v3`, `GHSA-85c8-ppgw-ccpr` | Fix requires breaking jump to `vitest@5.1.2`. **OPEN — Deferred pending owner approval** |
 
 ## 3. Remaining Quality Gate Checks (`NOT TESTED` — Deferred Past Task 1)
 
