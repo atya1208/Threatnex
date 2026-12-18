@@ -76,8 +76,19 @@ Executed from baseline commit `516f913` on `feat/m02-lockfile-verification`. Fro
 | :-: | :--- | :---: | :--- |
 | 14a | Native PostgreSQL binary / service inspection | **BLOCKED** | `psql`/`pg_isready`/`postgres`/`initdb` not found; `dpkg -l '*postgresql*'` shows only `libreoffice-sdbc-postgresql`; `Unit postgresql.service could not be found.`; port `5432` closed; no local user PG data dir (`$HOME/.local/share/postgresql*`, `$HOME/pgdata*`, `/var/lib/postgresql*`). `DATABASE_URL` and `THREATNEX_TEST_DATABASE_URL` unset; `backend/.env` absent. `sudo -n true` requires interactive auth (`SUDO_NOPASSWD=NO`) |
 | 14b | Ubuntu package availability (read-only) | **READY FOR OWNER** | OS: `Ubuntu 26.04.1 LTS` (`resolute`). `apt-cache policy`: `postgresql` candidate **`18+290ubuntu1`**; **`postgresql-contrib` has `Candidate: (none)`** (note: `gen_random_uuid()` is core PG 13+, so no contrib package is needed for M02) |
-| 14c | Offline Alembic DDL dry-run (`alembic upgrade head --sql`) | **PASS (WITH FINDING)** | `ALEMBIC_OFFLINE_EXIT=0`; generated transactional DDL for `alembic_version`, `organizations`, and `users` without touching a DB. **Real finding:** SQLAlchemy `NAMING_CONVENTION` double-prefixed check constraints (`ck_organizations_ck_organizations_name_not_blank`, `ck_organizations_ck_organizations_slug_normalized`, `ck_users_ck_users_email_normalized`). Non-blocking; logged for cleanup if approved |
+| 14c | Offline Alembic DDL dry-run (`alembic upgrade head --sql`) — **Fixed** | **PASS** | Initial run caught double-prefixed check constraints (`ck_organizations_ck_organizations_*`, `ck_users_ck_users_*`). Fixed in `20261217_0001_initial_foundation_schema.py` (`+3/-3` lines; see `Section 4.1`). Re-run `alembic upgrade head --sql` (`EXIT=0`) & `alembic downgrade 20261217_0001:base --sql` (`EXIT=0`) match `Base.metadata` 1:1 |
 | 14d | Scope check for RLS & auth DB operations | **INFO** | This `0.2.2` M02 checkout contains only `organizations` and `users` (zero RLS policies, zero `password_hash`/`user_sessions`/`audit_logs` tables — those belong to M03/M04/M08). `test_foundation_model_metadata_and_constraints` explicitly asserts password columns are absent |
+
+### 4.1 Check Constraint Naming Correction (`20261217_0001_initial_foundation_schema.py`)
+`Base.metadata` uses `NAMING_CONVENTION["ck"] = "ck_%(table_name)s_%(constraint_name)s"`. `app/db/models.py` already passed unprefixed names, while the initial migration repeated the `ck_<table>_` prefix.
+
+| Table | Before (Generated PostgreSQL DDL) | After (Generated DDL & ORM Parity) |
+| :--- | :--- | :--- |
+| `organizations` | `ck_organizations_ck_organizations_name_not_blank` | `ck_organizations_name_not_blank` |
+| `organizations` | `ck_organizations_ck_organizations_slug_normalized` | `ck_organizations_slug_normalized` |
+| `users` | `ck_users_ck_users_email_normalized` | `ck_users_email_normalized` |
+
+Post-fix verification: `alembic upgrade head --sql` (`EXIT=0`), `alembic downgrade 20261217_0001:base --sql` (`EXIT=0`), `ruff check .` (`All checks passed!`, `EXIT=0`), `ruff format --check .` (`25 files already formatted`, `EXIT=0`), `pytest -v` (`42 passed, 1 skipped, 2 warnings in 0.72s`, `EXIT=0`). Note: `pk_*`, `uq_*`, and `fk_*` constraint names already matched `Base.metadata` 1:1.
 
 **Required Owner Action to Unblock Phases 2–4 (Native Ubuntu PostgreSQL, No Docker):**
 1. Install PostgreSQL 18 on Ubuntu `26.04`: `sudo apt update && sudo apt install -y postgresql` *(omit `postgresql-contrib` — no candidate on 26.04)* and verify `sudo systemctl enable --now postgresql && psql --version`.

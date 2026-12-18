@@ -1,5 +1,9 @@
 # THREATNEX M02 — Change Log (`v0.1.0` → `v0.2.2` + Verification Branch)
 
+## `feat/m02-lockfile-verification` (2026-12-18) — M02 Migration Check-Constraint Naming Fix
+- **Fixed Double-Prefixed Check Constraints (`backend/alembic/versions/20261217_0001_initial_foundation_schema.py`, `+3/-3` lines):** Aligned migration `CheckConstraint` names with `NAMING_CONVENTION["ck"]` and `app/db/models.py` (`name_not_blank` → `ck_organizations_name_not_blank`, `slug_normalized` → `ck_organizations_slug_normalized`, `email_normalized` → `ck_users_email_normalized`). Zero logic or architecture changes.
+- **Verified:** `alembic upgrade head --sql` (`EXIT=0`), `alembic downgrade 20261217_0001:base --sql` (`EXIT=0`), ORM `CreateTable` parity check (1:1 match), `ruff check .` (`EXIT=0`), `ruff format --check .` (`EXIT=0`), `pytest -v` (`42 passed, 1 skipped, 2 warnings`, `EXIT=0`). PostgreSQL not installed; `M02` remains `IN PROGRESS`.
+
 ## `feat/m02-lockfile-verification` (2026-12-18) — M02 Task 3 Phase 1: PostgreSQL Environment Inspection (Blocked)
 - **PostgreSQL Check:** Native PostgreSQL server/client binaries and `postgresql.service` are **not installed** on Ubuntu `26.04.1 LTS`; port `5432` closed; `DATABASE_URL`/`THREATNEX_TEST_DATABASE_URL` unset; `sudo` requires interactive auth. Stopped cleanly per Phase 2 rule (no install without owner approval; no Docker).
 - **Package Discovery:** `postgresql` candidate is `18+290ubuntu1`; `postgresql-contrib` has `Candidate: (none)` on Ubuntu `26.04` (not required for M02 since `gen_random_uuid()` is core PG 13+).

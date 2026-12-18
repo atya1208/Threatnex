@@ -162,7 +162,9 @@ THREATNEX me do alag health endpoints hain:
   - **`postgresql-contrib` ka candidate Ubuntu `26.04` me nahi hai** (`Candidate: (none)`) — isliye install command sirf `sudo apt update && sudo apt install -y postgresql` hogi. (`gen_random_uuid()` PG 13+ me built-in hota hai.)
 - **Offline Alembic dry-run (`alembic upgrade head --sql`) kya karta hai?**
   - Bina real database connect kiye wo exact SQL print kar deta hai jo migration chalne par run hoga (`ALEMBIC_OFFLINE_EXIT=0`).
-  - **Ek real chhota finding mila:** `NAMING_CONVENTION` ki wajah se check constraint names do baar prefix ho gaye (`ck_organizations_ck_organizations_name_not_blank`, `ck_users_ck_users_email_normalized`). Ye execution rokta nahi, par cleanup ke liye note kar liya gaya hai.
+  - **Ek real chhota finding mila (Ab Fixed!):** `NAMING_CONVENTION` (`ck_%(table_name)s_%(constraint_name)s`) ki wajah se migration file me check constraint names do baar prefix ho gaye the (`ck_organizations_ck_organizations_*`, `ck_users_ck_users_*`), jabki `app/db/models.py` already short names (`name_not_blank`, `slug_normalized`, `email_normalized`) use kar raha tha.
+  - **Fix:** `20261217_0001_initial_foundation_schema.py` me sirf 3 constraint names ko short kar diya gaya. Ab Alembic DDL aur SQLAlchemy ORM metadata bilkul match karte hain: `ck_organizations_name_not_blank`, `ck_organizations_slug_normalized`, `ck_users_email_normalized`!
+  - **Re-Verification:** `alembic upgrade head --sql` (`EXIT=0`), `alembic downgrade 20261217_0001:base --sql` (`EXIT=0`), `ruff check .` (`EXIT=0`), `ruff format --check .` (`EXIT=0`), aur `pytest -v` (`42 passed, 1 skipped, 2 warnings`, `EXIT=0`).
 - **RLS aur Auth tables abhi kyun nahi dikh rahe?**
   - Is `0.2.2` M02 checkout me sirf foundation tables (`organizations` aur `users`) hain. Password hashing, sessions, audit log, aur RLS policies M03/M04/M08 me aati hain.
 - **Next Step:** Owner native PostgreSQL 18 install karein, disposable test role/DB banayein, aur `THREATNEX_TEST_DATABASE_URL` locally export karein — uske baad Phase 3 (`upgrade head` → `downgrade base` → `upgrade head`) aur Phase 4 (`pytest -m postgres_integration`) run honge.
