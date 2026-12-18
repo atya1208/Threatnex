@@ -1,4 +1,13 @@
-# THREATNEX M02 — Change Log (`v0.1.0` → `v0.2.2`)
+# THREATNEX M02 — Change Log (`v0.1.0` → `v0.2.2` + Verification Branch)
+
+## `feat/m02-lockfile-verification` (2026-12-18) — M02 Task 1: Genuine Lockfiles & Locked Install Verification
+- **Branch Baseline:** Created from `main` at `7975d7a` (`origin/main` identical: `0` ahead, `0` behind). `main` left untouched.
+- **Generated `backend/uv.lock` (`128K`, `34` packages):** Executed `uv lock` and verified `uv sync --locked --dev` using `uv 0.13.17` and CPython `3.14.4` (`31` packages installed into `.venv`).
+- **Generated `frontend/package-lock.json` (`144K`, `lockfileVersion: 3`, `313` entries):** Executed `npm install --package-lock-only` and verified `npm ci` using `Node.js v22.22.1` / `npm 9.2.0` (`262` packages added, exit `0`).
+- **Audit Findings Recorded (Not Auto-Fixed):** `npm audit` flagged `3` dev-only vulnerabilities (`@vitest/mocker` moderate, `vitest` + `tinypool` critical) whose fix requires breaking major upgrade `vitest@5.1.2`, plus deprecation warnings (`whatwg-encoding@3.1.1`, `eslint@9.39.5`). Left `package.json` unchanged pending owner approval.
+- **Docs Updated:** `M02-Testing-Report.md`, `M02-Change-Log.md`, and `M02-Learning-Notes-Hinglish.md`. No source code or previews modified; no PostgreSQL migration tests started; no release ZIP created.
+
+---
 
 ## `v0.2.2` — Quality Gate Audit & Static Defect Fixes (Lockfiles Blocked in Offline Sandbox)
 ### Real Defects Found & Fixed During Code Audit

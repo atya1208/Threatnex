@@ -106,3 +106,18 @@ THREATNEX me do alag health endpoints hain:
   - `THREATNEX-M02-v0.2.2.zip` integrity (`zipfile.testzip()`) aur zero-secret hygiene check **PASS** hua.
 - **Blocked (`NOT TESTED`) — Exact Reason:**
   - Is offline packaging sandbox me internet (`pypi.org` / `registry.npmjs.org`), `uv`, `node`/`npm`, `pytest`, `ruff`, aur PostgreSQL server available nahi hain. Isliye `uv.lock`, `package-lock.json`, live `pytest`/`ruff`/`npm ci`/`tsc`/`eslint`/`vitest`/`vite build`, aur live PostgreSQL migration round-trip tests **fabricate nahi kiye gaye** aur honestly `NOT TESTED` mark kiye gaye hain.
+
+---
+
+## 13. M02 Task 1 Update (2026-12-18) — Real Lockfiles (`uv.lock` & `package-lock.json`) Kyun Zaroori Hain?
+
+- **Lockfile kya hoti hai?**
+  - `pyproject.toml` aur `package.json` sirf version *range* batate hain (jaise `fastapi>=0.128.0` ya `vitest: ^3.0.7`).
+  - **`uv.lock`** (Python) aur **`package-lock.json`** (Node/npm) har exact resolved package version aur uska cryptographic hash store karte hain — taaki har machine par bilkul same dependencies install hon (*reproducible builds*).
+- **`uv sync --locked --dev` aur `npm ci` ka matlab:**
+  - Dono commands strictly lockfile ke hisaab se install karte hain. Agar lockfile aur manifest match na karein to ye immediately fail ho jate hain (CI/CD aur security ke liye best practice).
+- **Task 1 me kya execute hua (`feat/m02-lockfile-verification` branch):**
+  - `backend/uv.lock` (`128K`, `34` packages) generate hua aur `uv sync --locked --dev` **PASS** hua (Python `3.14.4`, `31` packages installed).
+  - `frontend/package-lock.json` (`144K`, `lockfileVersion: 3`, `313` entries) generate hua aur `npm ci` **PASS** hua (`262` packages added, exit `0`).
+  - `npm audit` me `3` **dev-only** vulnerabilities mili (`@vitest/mocker` moderate, `vitest`/`tinypool` critical). Ye sirf test runner ke packages hain (production browser bundle ka hissa nahi), aur inka fix breaking jump (`vitest@5.1.2`) maangta hai — isliye bina owner approval ke `npm audit fix --force` nahi chalaya gaya.
+  - PostgreSQL migration tests, `pytest`/`ruff`, aur frontend `tsc`/`eslint`/`vitest`/`vite build` abhi next approved step ke liye pending hain.

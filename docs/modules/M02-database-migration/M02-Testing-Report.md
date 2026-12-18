@@ -21,18 +21,29 @@
 | 7 | ZIP integrity, M01 preservation & hygiene check | **PASS** | `zipfile.testzip()` passed on `THREATNEX-M02-v0.2.2.zip` (`72` entries); `0` M01 files modified/removed; zero `.env`, `.venv`, `node_modules`, `__pycache__`, or build caches |
 | 8 | Standalone HTML preview self-containment check | **PASS** | Verified `THREATNEX-M02-Preview.html` contains zero external CDN `<script>`/`<link>` dependencies |
 
-## 2. Quality Gate Checks Blocked by Sandbox Environment (`NOT TESTED`)
+## 2. M02 Task 1 Executed on Feature Branch (`feat/m02-lockfile-verification`, 2026-12-18)
 
-| # | Required Quality Gate Check | Status | Exact Blocker |
+Executed inside `THREATNEX-Codespaces-Bootstrap-v0.2.2/threatnex` (branched from `main` at `7975d7a`, `main` unchanged).
+Toolchain observed: `uv 0.13.17`, `Python 3.14.4`, `Node.js v22.22.1`, `npm 9.2.0`.
+
+| # | Required Quality Gate Check | Status | Actual Evidence |
 | :-: | :--- | :---: | :--- |
-| 9 | Genuine `backend/uv.lock` & `uv sync --locked` | **NOT TESTED** | `uv` not installed; Python `3.12+` absent; no PyPI network egress |
-| 10 | Live `ruff check` & `ruff format --check` | **NOT TESTED** | `ruff` binary not installed in sandbox |
-| 11 | Full backend `pytest` suite (`test_config`, `test_database`, `test_health`, `test_logging`, `test_middleware`) | **NOT TESTED** | `pytest`, `fastapi`, `pydantic-settings`, `sqlalchemy`, `alembic`, `psycopg`, `httpx` not installed in sandbox |
-| 12 | Genuine `frontend/package-lock.json` & `npm ci` | **NOT TESTED** | `node`/`npm` not installed; no npm registry egress |
-| 13 | Frontend `tsc --noEmit`, `eslint`, `vitest`, `vite build` | **NOT TESTED** | Node.js toolchain not installed in sandbox |
-| 14 | Live PostgreSQL Alembic `upgrade` / `downgrade` / `upgrade` round-trip | **NOT TESTED** | No PostgreSQL server in sandbox |
-| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **NOT TESTED** | No PostgreSQL server in sandbox |
+| 9a | Genuine `backend/uv.lock` (`uv lock`) | **PASS** | `Resolved 34 packages in 1.47s`; generated `backend/uv.lock` (`128K`, lockfile `version = 1`, `revision = 5`, `requires-python = ">=3.12"`, `34` packages) |
+| 9b | Locked backend sync (`uv sync --locked --dev`) | **PASS** | `Resolved 34 packages in 75ms`; created `.venv` with CPython `3.14.4`; installed `31` packages (`fastapi 0.168.3`, `uvicorn 0.58.0`, `pydantic 2.14.4`, `pydantic-settings 2.16.4`, `sqlalchemy 2.1.10`, `alembic 1.20.1`, `psycopg[binary] 3.3.10`, `pytest 9.2.0`, `httpx 0.29.0`, `ruff 0.17.8`) |
+| 12a | Genuine `frontend/package-lock.json` (`npm install --package-lock-only`) | **PASS** | `up to date, audited 313 packages in 30s`; generated `frontend/package-lock.json` (`144K`, `lockfileVersion: 3`, `313` package entries) |
+| 12b | Clean locked frontend install (`npm ci`) | **PASS** | `added 262 packages, and audited 263 packages in 7s` (exit code `0`) |
+| 12c | Frontend dependency audit (`npm audit`) | **FINDINGS** | `3` **dev-only** vulnerabilities reported: `@vitest/mocker <=4.1.11` (moderate, `GHSA-82fw-gwwq-j7x9`, `GHSA-qxg6-89mg-rqv8`), `vitest 0.0.95 - 4.1.10`, and `tinypool <=2.1.1` (critical, `GHSA-5gmw-xhrv-c9v3`, `GHSA-85c8-ppgw-ccpr`). Fix requires breaking major upgrade `vitest@5.1.2` (not applied automatically during Task 1; flagged for owner approval). Deprecation notices: `whatwg-encoding@3.1.1`, `eslint@9.39.5` |
 
-## 3. Quality Gate Verdict
-**M02 Completion Status: NOT COMPLETE (Blocked on Sandbox Toolchain & Lockfiles).**
-All code defects detected in audit are fixed and verified statically, and credential-leakage regressions pass against real Pydantic `2.14.4`. M02 cannot be frozen or marked complete—and M03 must not begin—until checks #9–#15 execute in an environment with `uv`, Python `3.12+`, `node`/`npm`, internet registry access, and a PostgreSQL test database.
+## 3. Remaining Quality Gate Checks (`NOT TESTED` — Deferred Past Task 1)
+
+| # | Required Quality Gate Check | Status | Exact Reason / Next Step |
+| :-: | :--- | :---: | :--- |
+| 10 | Live `ruff check` & `ruff format --check` | **NOT TESTED** | Deferred until after Task 1 approval |
+| 11 | Full backend `pytest` suite (`test_config`, `test_database`, `test_health`, `test_logging`, `test_middleware`) | **NOT TESTED** | Deferred until after Task 1 approval |
+| 13 | Frontend `tsc --noEmit`, `eslint`, `vitest`, `vite build` | **NOT TESTED** | Deferred until after Task 1 approval (and decision on `vitest` advisory) |
+| 14 | Live PostgreSQL Alembic `upgrade` / `downgrade` / `upgrade` round-trip | **NOT TESTED** | Explicitly paused pending owner approval |
+| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **NOT TESTED** | Explicitly paused pending owner approval |
+
+## 4. Quality Gate Verdict
+**M02 Completion Status: IN PROGRESS — Task 1 (Lockfiles & Locked Installs) PASS; Remaining Gates Pending.**
+Genuine `backend/uv.lock` and `frontend/package-lock.json` are generated and verified via `uv sync --locked --dev` and `npm ci`. M02 cannot be marked complete—and no release ZIP should be built—until checks #10, #11, #13, #14, and #15 pass and the dev-dependency `npm audit` findings are triaged/resolved.
