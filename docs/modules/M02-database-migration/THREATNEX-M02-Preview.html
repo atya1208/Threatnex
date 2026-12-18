@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>THREATNEX M02 — System &amp; Database Status Preview</title>
+    <style>
+      :root[data-theme="dark"] {
+        --bg-canvas: #0b1220;
+        --bg-surface: #111c30;
+        --bg-elevated: #172540;
+        --border-subtle: #24344d;
+        --text-primary: #e6eef8;
+        --text-muted: #9ab0cc;
+        --accent-cyan: #22d3ee;
+        --accent-teal: #14b8a6;
+        --status-ok-bg: #0c2e28;
+        --status-ok-text: #5eead4;
+        --status-warn-bg: #33250c;
+        --status-warn-text: #fcd34d;
+        --status-err-bg: #38141c;
+        --status-err-text: #fda4af;
+        --status-load-bg: #16243d;
+        --status-load-text: #93c5fd;
+        --focus-ring: 0 0 0 3px rgba(34, 211, 238, 0.45);
+      }
+
+      :root[data-theme="light"] {
+        --bg-canvas: #f4f7fb;
+        --bg-surface: #ffffff;
+        --bg-elevated: #eef3f9;
+        --border-subtle: #cbd5e1;
+        --text-primary: #0f172a;
+        --text-muted: #475569;
+        --accent-cyan: #0e7490;
+        --accent-teal: #0f766e;
+        --status-ok-bg: #dcfce7;
+        --status-ok-text: #166534;
+        --status-warn-bg: #fef3c7;
+        --status-warn-text: #92400e;
+        --status-err-bg: #ffe4e6;
+        --status-err-text: #9f1239;
+        --status-load-bg: #e0f2fe;
+        --status-load-text: #075985;
+        --focus-ring: 0 0 0 3px rgba(14, 116, 144, 0.35);
+      }
+
+      *, *::before, *::after { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg-canvas);
+        color: var(--text-primary);
+        line-height: 1.5;
+      }
+
+      .page-shell {
+        width: min(100% - 2rem, 52rem);
+        margin-inline: auto;
+        padding-block: clamp(1.25rem, 3.5vw, 2.5rem);
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+
+      .preview-banner {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-subtle);
+        border-left: 4px solid var(--accent-cyan);
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        font-size: 0.88rem;
+        color: var(--text-muted);
+      }
+      .preview-banner strong { color: var(--text-primary); }
+
+      .header-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        border-bottom: 1px solid var(--border-subtle);
+        padding-bottom: 1rem;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-size: clamp(1.5rem, 4vw, 2.1rem);
+        letter-spacing: 0.08em;
+      }
+
+      .brand-tagline {
+        margin: 0.2rem 0 0.5rem;
+        color: var(--accent-cyan);
+        font-weight: 600;
+        font-size: 0.95rem;
+      }
+
+      .module-pill {
+        display: inline-block;
+        padding: 0.25rem 0.7rem;
+        border: 1px solid var(--border-subtle);
+        border-radius: 999px;
+        font-size: 0.84rem;
+        color: var(--text-muted);
+      }
+
+      .controls-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 1rem 1.25rem;
+      }
+
+      .controls-label {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        margin: 0 0 0.65rem;
+      }
+
+      .state-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .btn {
+        min-height: 44px;
+        padding: 0.55rem 0.95rem;
+        border-radius: 8px;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .btn:hover { border-color: var(--accent-cyan); }
+      .btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+      .btn.active {
+        border-color: var(--accent-cyan);
+        box-shadow: 0 0 0 1px var(--accent-cyan);
+      }
+
+      .btn-primary {
+        border-color: var(--accent-cyan);
+        background: transparent;
+      }
+
+      .status-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: clamp(1rem, 3vw, 1.5rem);
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .status-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.35rem 0.8rem;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: 0.88rem;
+      }
+
+      .status-loading { background: var(--status-load-bg); color: var(--status-load-text); }
+      .status-connected { background: var(--status-ok-bg); color: var(--status-ok-text); }
+      .status-warn { background: var(--status-warn-bg); color: var(--status-warn-text); }
+      .status-unreachable { background: var(--status-err-bg); color: var(--status-err-text); }
+
+      .notice-box {
+        border-radius: 8px;
+        padding: 0.85rem;
+        font-size: 0.92rem;
+        display: none;
+      }
+      .notice-box.visible { display: block; }
+      .notice-box.warn {
+        border: 1px solid var(--status-warn-text);
+        background: var(--status-warn-bg);
+        color: var(--status-warn-text);
+      }
+      .notice-box.err {
+        border: 1px solid var(--status-err-text);
+        background: var(--status-err-bg);
+        color: var(--status-err-text);
+      }
+
+      .meta-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+        gap: 0.75rem;
+        margin: 0;
+      }
+
+      .meta-item {
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        padding: 0.65rem 0.85rem;
+      }
+
+      .meta-item dt {
+        font-size: 0.76rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .meta-item dd {
+        margin: 0.2rem 0 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.88rem;
+        word-break: break-word;
+      }
+
+      .json-box {
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        padding: 0.85rem;
+        overflow-x: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        margin: 0;
+      }
+
+      .footer-note {
+        color: var(--text-muted);
+        font-size: 0.84rem;
+        border-top: 1px solid var(--border-subtle);
+        padding-top: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-shell">
+      <div class="preview-banner">
+        <strong>Standalone M02 Visual Preview (No Backend Required):</strong>
+        Demonstrates all M02 System &amp; Database Status states offline in Chrome or Firefox.
+        Actual React 19 + TypeScript application source code lives in <code>frontend/src/</code>.
+      </div>
+
+      <header class="header-row">
+        <div>
+          <h1 class="brand-title">THREATNEX</h1>
+          <p class="brand-tagline">Investigate. Correlate. Hunt. Understand.</p>
+          <span class="module-pill">M02 — Database &amp; Migration System (v0.2.2)</span>
+        </div>
+        <button id="themeBtn" type="button" class="btn" aria-label="Toggle dark or light theme">
+          Switch to Light Theme
+        </button>
+      </header>
+
+      <section class="controls-card" aria-label="Preview state selector">
+        <p class="controls-label">Simulate M02 Health State</p>
+        <div class="state-buttons" role="group" aria-label="Simulated states">
+          <button type="button" class="btn active" data-state="connected">Connected</button>
+          <button type="button" class="btn" data-state="db_not_configured">Database Not Configured</button>
+          <button type="button" class="btn" data-state="db_unavailable">Database Unavailable</button>
+          <button type="button" class="btn" data-state="degraded">Degraded</button>
+          <button type="button" class="btn" data-state="unreachable">Backend Unreachable</button>
+        </div>
+      </section>
+
+      <main>
+        <section class="status-card" aria-labelledby="connectivity-heading">
+          <div class="status-header">
+            <div>
+              <h2 id="connectivity-heading" style="margin:0;font-size:1.1rem;">
+                System &amp; Database Status
+              </h2>
+              <p id="detailMsg" style="margin:0.25rem 0 0;color:var(--text-muted);font-size:0.9rem;"></p>
+            </div>
+            <span id="statusBadge" role="status" aria-live="polite" class="status-badge"></span>
+          </div>
+
+          <div id="noticeBox" class="notice-box" role="alert"></div>
+
+          <dl class="meta-grid">
+            <div class="meta-item">
+              <dt>Backend Status</dt>
+              <dd id="valBackend">—</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Database Status</dt>
+              <dd id="valDatabase">—</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Application Version</dt>
+              <dd id="valVersion">—</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Environment</dt>
+              <dd id="valEnv">—</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Last Health Check (UTC)</dt>
+              <dd id="valTimestamp">—</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Request ID</dt>
+              <dd id="valReqId">—</dd>
+            </div>
+          </dl>
+
+          <div>
+            <button id="recheckBtn" type="button" class="btn btn-primary">
+              Re-check Status
+            </button>
+          </div>
+
+          <details>
+            <summary style="cursor:pointer;color:var(--text-muted);font-size:0.86rem;">
+              Inspect Representative <code>GET /api/v1/health/ready</code> Payload
+            </summary>
+            <pre id="jsonPreview" class="json-box" style="margin-top:0.6rem;"></pre>
+          </details>
+        </section>
+      </main>
+
+      <footer class="footer-note">
+        M02 database foundation preview. Security baseline &amp; RLS (M09), authentication (M03),
+        RBAC (M04), operations shell (M05), and PWA cross-platform validation (M45) are planned in
+        subsequent modules.
+      </footer>
+    </div>
+
+    <script>
+      const STATES = {
+        connected: {
+          label: "Connected",
+          badgeClass: "status-connected",
+          backend: "Online",
+          database: "Connected (2.4 ms)",
+          version: "0.2.2",
+          env: "dev",
+          reqId: "req-m02-connected-01",
+          detail: "PostgreSQL connection verified.",
+          noticeType: null,
+          noticeText: "",
+          httpStatus: "HTTP 200 OK",
+          payload: {
+            app: "THREATNEX",
+            version: "0.2.2",
+            environment: "dev",
+            status: "ready",
+            checks: { config: "ok", database: "connected" },
+            database: {
+              configured: true,
+              status: "connected",
+              latency_ms: 2.4,
+              detail: "PostgreSQL connection verified."
+            },
+            request_id: "req-m02-connected-01"
+          }
+        },
+        db_not_configured: {
+          label: "Database Not Configured",
+          badgeClass: "status-warn",
+          backend: "Online",
+          database: "Not Configured",
+          version: "0.2.2",
+          env: "dev",
+          reqId: "req-m02-unconf-02",
+          detail: "DATABASE_URL is not configured.",
+          noticeType: "warn",
+          noticeText:
+            "Status Notice: PostgreSQL is not configured (DATABASE_URL is empty). Configure backend/.env to enable persistence.",
+          httpStatus: "HTTP 200 OK",
+          payload: {
+            app: "THREATNEX",
+            version: "0.2.2",
+            environment: "dev",
+            status: "ready",
+            checks: { config: "ok", database: "not_configured" },
+            database: {
+              configured: false,
+              status: "not_configured",
+              latency_ms: null,
+              detail: "DATABASE_URL is not configured."
+            },
+            request_id: "req-m02-unconf-02"
+          }
+        },
+        db_unavailable: {
+          label: "Database Unavailable",
+          badgeClass: "status-unreachable",
+          backend: "Online",
+          database: "Unavailable",
+          version: "0.2.2",
+          env: "dev",
+          reqId: "req-m02-dbdown-03",
+          detail: "Unable to connect to the configured PostgreSQL database.",
+          noticeType: "err",
+          noticeText:
+            "Status Notice: Configured PostgreSQL database is unreachable (HTTP 503). Verify the PostgreSQL service and DATABASE_URL.",
+          httpStatus: "HTTP 503 Service Unavailable",
+          payload: {
+            app: "THREATNEX",
+            version: "0.2.2",
+            environment: "dev",
+            status: "not_ready",
+            checks: { config: "ok", database: "unavailable" },
+            database: {
+              configured: true,
+              status: "unavailable",
+              latency_ms: 14.8,
+              detail: "Unable to connect to the configured PostgreSQL database."
+            },
+            request_id: "req-m02-dbdown-03"
+          }
+        },
+        degraded: {
+          label: "Degraded",
+          badgeClass: "status-warn",
+          backend: "Online (Partial)",
+          database: "Unknown",
+          version: "0.2.2",
+          env: "dev",
+          reqId: "req-m02-degraded-04",
+          detail: "Backend returned a partial or unexpected readiness response. Inspect API logs.",
+          noticeType: "warn",
+          noticeText:
+            "Status Notice: One or more health probes returned an unexpected response. Inspect backend logs for this Request ID.",
+          httpStatus: "HTTP 500 Internal Server Error",
+          payload: {
+            error: {
+              code: "INTERNAL_ERROR",
+              message: "An unexpected internal error occurred.",
+              request_id: "req-m02-degraded-04"
+            }
+          }
+        },
+        unreachable: {
+          label: "Backend Unreachable",
+          badgeClass: "status-unreachable",
+          backend: "Unreachable",
+          database: "Unknown (Backend Offline)",
+          version: "—",
+          env: "—",
+          reqId: "—",
+          detail:
+            "Cannot connect to the local THREATNEX backend. Verify that Uvicorn is running on 127.0.0.1:8000.",
+          noticeType: "err",
+          noticeText:
+            "Status Notice: Backend is unavailable. THREATNEX never displays a healthy state when connectivity fails.",
+          httpStatus: "Network Error (No HTTP Response)",
+          payload: {
+            client_error: "Unable to reach backend service at /api/v1/health/ready"
+          }
+        }
+      };
+
+      let activeState = "connected";
+
+      function renderState(key) {
+        activeState = key;
+        const s = STATES[key];
+        const nowIso = new Date().toISOString();
+
+        document.querySelectorAll("[data-state]").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.state === key);
+        });
+
+        const badge = document.getElementById("statusBadge");
+        badge.textContent = s.label;
+        badge.className = "status-badge " + s.badgeClass;
+
+        document.getElementById("detailMsg").textContent = s.detail;
+        document.getElementById("valBackend").textContent = s.backend;
+        document.getElementById("valDatabase").textContent = s.database;
+        document.getElementById("valVersion").textContent = s.version;
+        document.getElementById("valEnv").textContent = s.env;
+        document.getElementById("valTimestamp").textContent = nowIso;
+        document.getElementById("valReqId").textContent = s.reqId;
+
+        const notice = document.getElementById("noticeBox");
+        if (s.noticeType) {
+          notice.className = "notice-box visible " + s.noticeType;
+          notice.textContent = s.noticeText;
+        } else {
+          notice.className = "notice-box";
+          notice.textContent = "";
+        }
+
+        const payloadWithTs = { ...s.payload, timestamp_utc: nowIso };
+        document.getElementById("jsonPreview").textContent =
+          "// " + s.httpStatus + "\n" + JSON.stringify(payloadWithTs, null, 2);
+      }
+
+      document.querySelectorAll("[data-state]").forEach((btn) => {
+        btn.addEventListener("click", () => renderState(btn.dataset.state));
+      });
+
+      document.getElementById("recheckBtn").addEventListener("click", () => {
+        const badge = document.getElementById("statusBadge");
+        const recheckBtn = document.getElementById("recheckBtn");
+        badge.textContent = "Loading";
+        badge.className = "status-badge status-loading";
+        recheckBtn.disabled = true;
+        recheckBtn.textContent = "Checking...";
+        setTimeout(() => {
+          renderState(activeState);
+          recheckBtn.disabled = false;
+          recheckBtn.textContent = "Re-check Status";
+        }, 320);
+      });
+
+      document.getElementById("themeBtn").addEventListener("click", () => {
+        const html = document.documentElement;
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        html.setAttribute("data-theme", next);
+        document.getElementById("themeBtn").textContent =
+          next === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme";
+      });
+
+      renderState("connected");
+    </script>
+  </body>
+</html>

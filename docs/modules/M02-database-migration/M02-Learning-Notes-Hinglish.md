@@ -1,0 +1,108 @@
+# THREATNEX M02 — Learning Notes (Beginner-Friendly Hinglish)
+
+Yeh guide M02 ke sabhi core database concepts ko simple Hinglish me samjhati hai taaki aap sirf copy-paste na karein, balki har cheez ka **kyun (why)** aur **kaise (how)** samajh sakein.
+
+---
+
+## 1. PostgreSQL Kya Hai?
+PostgreSQL ek powerful, open-source **Relational Database Management System (RDBMS)** hai jo bilkul free (₹0) hai aur enterprise/defense cybersecurity tools me globally use hota hai. Yeh aapka data disk par structured tables (rows aur columns) ke roop me safely store karta hai — taaki laptop restart hone par bhi investigations, IOCs, aur reports save rahein.
+
+## 2. THREATNEX Ko Relational Database Kyun Chahiye?
+Cyber Threat Intelligence ka data naturally interconnected hota hai:
+- Ek **Organization** ke paas kai **Users** hote hain.
+- Ek **Investigation** me kai **IOCs**, **Evidence**, **Notes**, aur **MITRE ATT&CK Mappings** judte hain.
+Relational database (PostgreSQL) **Foreign Keys**, **Unique Constraints**, aur **Transactions** ke through guarantee karta hai ki data tootega nahi (no orphan records, no half-saved cases). Future me yehi PostgreSQL full-text search (`tsvector`), graph queries (recursive CTEs), aur **Row-Level Security (RLS)** bhi handle karega — bina Elasticsearch ya Neo4j ke extra RAM kharch kiye!
+
+## 3. SQLAlchemy Kya Karta Hai?
+SQLAlchemy Python ki sabse trusted database library hai. Yeh do kaam karti hai:
+1. **Core / Engine Layer:** PostgreSQL driver (`psycopg` 3) ke through database se connect hota hai aur **Connection Pool** manage karta hai.
+2. **ORM Layer:** Python classes ko PostgreSQL tables se jodta hai aur parameterized SQL queries generate karta hai (jisse SQL Injection se bachav hota hai).
+
+## 4. ORM (Object-Relational Mapping) Ka Matlab Kya Hai?
+ORM ek bridge hai Python objects aur SQL tables ke beech:
+- Python class `Organization` ↔ PostgreSQL table `organizations`
+- Python attribute `user.email` ↔ Table column `email`
+- Python object instance ↔ Table ki ek row
+Isse aapko har chhoti query ke liye raw SQL string jodne ki zaroorat nahi padti, aur TypeScript ki tarah Python me bhi type-safety (`Mapped[UUID]`, `Mapped[str]`) milti hai.
+
+## 5. Alembic Kya Karta Hai?
+Alembic SQLAlchemy ka official **schema migration tool** hai. Jaise **Git** aapke source code ka version history track karta hai, waise hi **Alembic** aapke database tables ka version history track karta hai (`alembic_version` table me).
+
+## 6. Database Migrations Kya Hoti Hain?
+Sochiye aaj M02 me `users` table me sirf `email` hai. Kal M03 me aapko `password_hash` column add karna hoga.
+- **Galat tareeka:** Purani table delete karke nayi bana dena (saara data udd jayega!).
+- **Sahi tareeka (Migration):** Ek versioned Python script (`upgrade()` aur `downgrade()`) likhna jo safely naya column add kare bina existing data khoye, aur zaroorat padne par wapas rollback (`downgrade`) kar sake.
+
+## 7. Connection Pooling Kya Hota Hai?
+Har HTTP request par naya PostgreSQL TCP connection banana aur band karna bahut slow aur heavy hota hai (especially mechanical HDD par).
+**Connection Pool (`QueuePool`)** pehle se kuch connections (`DATABASE_POOL_SIZE=5`) ready rakhta hai:
+- Request aati hai → Pool se ek ready connection udhaar milta hai → Query chalti hai → Connection wapas pool me laut jata hai.
+- `pool_pre_ping=True` check karta hai ki connection zinda hai ya nahi (stale connection errors rokta hai).
+- `pool_recycle=1800` 30 minute baad purane connections ko refresh kar deta hai.
+
+## 8. Database Session Kya Hota Hai?
+**Session** ek temporary "workspace / transaction basket" hai ek single request ke liye:
+- Request start → `get_db_session` naya session deta hai.
+- Aap data read/insert/update karte hain.
+- Agar beech me koi error aa jaye → `session.rollback()` saare adhure changes cancel kar deta hai (database clean rehta hai!).
+- Request khatam → `finally: session.close()` connection wapas pool ko lauta deta hai.
+
+## 9. Health Checks Database Se Kaise Interact Karte Hain?
+THREATNEX me do alag health endpoints hain:
+1. **`GET /api/v1/health/live` (Liveness):** Sirf check karta hai ki FastAPI server zinda hai. **Yeh kabhi PostgreSQL ko touch nahi karta.** Agar Postgres band bhi ho, `/live` `200 OK` dega.
+2. **`GET /api/v1/health/ready` (Readiness):** Real `SELECT 1` query chala kar PostgreSQL check karta hai:
+   - Agar `DATABASE_URL` khaali hai → `200 OK`, `database: "not_configured"` (UI dikhayega **Database Not Configured**).
+   - Agar `SELECT 1` pass ho jaye → `200 OK`, `database: "connected"` + latency in ms (UI dikhayega **Connected**).
+   - Agar `DATABASE_URL` set hai par Postgres band/galat hai → **`503 Service Unavailable`**, `status: "not_ready"`, `database: "unavailable"` (UI dikhayega **Database Unavailable** — kabhi jhoota "Connected" nahi!).
+
+## 10. Important Commands Aur Unka Matlab
+| Command | Kya Karta Hai? |
+| :--- | :--- |
+| `sudo systemctl status postgresql` | Check karta hai ki Ubuntu par native PostgreSQL chal raha hai ya nahi. |
+| `uv sync --dev` | `pyproject.toml` ke hisaab se `.venv` update karta hai aur real `uv.lock` banata hai. |
+| `uv run alembic upgrade head` | Sabhi pending migrations ko PostgreSQL me apply karta hai. |
+| `uv run alembic current` | Batata hai database abhi kis migration revision par hai. |
+| `uv run alembic downgrade -1` | Last migration ko safely reverse karta hai (dev/test DB par use karein). |
+| `uv run pytest -v` | Fast unit tests chalata hai (bina PostgreSQL ke). |
+| `THREATNEX_TEST_DATABASE_URL=... uv run pytest -v -m postgres_integration` | Live disposable test PostgreSQL par integration test chalata hai. |
+
+## 11. Common Errors Aur Unke Solutions
+1. **`DATABASE_URL must use the 'postgresql+psycopg://' dialect`**
+   - *Wajah:* Aapne `postgresql://...` likha hai; hum `psycopg` 3 use kar rahe hain.
+   - *Fix:* Prefix ko `postgresql+psycopg://` kar dein.
+2. **`psycopg.OperationalError: connection failed: Connection refused`**
+   - *Wajah:* PostgreSQL service band hai ya port galat hai.
+   - *Fix:* `sudo systemctl start postgresql` chalayein aur port `5432` check karein.
+3. **`password authentication failed for user "threatnex_app"`**
+   - *Wajah:* `.env` ka password aur `CREATE ROLE` ka password match nahi kar raha.
+   - *Fix:* Password check karein; agar password me `@`, `#`, ya `%` jaise special characters hon to URL-encode karein (e.g., `@` → `%40`).
+4. **`alembic` says `DATABASE_URL is not configured`**
+   - *Wajah:* `backend/.env` me `DATABASE_URL=` blank hai.
+   - *Fix:* `backend/.env` me valid `DATABASE_URL` set karein.
+
+
+---
+
+## 12. `v0.2.1` & `v0.2.2` Security + Quality Audit Update (Kya Fix Hua Aur Kya Pending Hai?)
+
+### A. Credential-Leakage Security Fix (`v0.2.1`, Preserved in `v0.2.2`)
+- **Problem kya thi?** Jab galat `DATABASE_URL` (jaise `postgresql+psycopg://user:secretpass@/threatnex`) pass hoti thi, Pydantic v2 default error message me poora `input_value` print kar deta tha — jisse password logs/terminal me leak ho sakta tha.
+- **Fix kya kiya?**
+  1. `SettingsConfigDict` me `hide_input_in_errors=True` set kiya.
+  2. `sanitize_validation_error()` helper banaya jo `Settings.__init__` aur `Settings.model_validate` dono se raw `input` ko `"[REDACTED]"` se replace karke naya `ValidationError` raise karta hai (`from None`).
+  3. `mask_database_url()` aur `logging.py` dono ko upgrade kiya taaki username aur password dono mask hon (`***:***` / `[REDACTED]`).
+
+### B. `v0.2.2` Code Audit Me Mile Real Defects & Fixes
+1. **Ruff `UP017` (`health.py`, `logging.py`):** `pyproject.toml` Python `3.12+` target karta hai, jahan `datetime.timezone.utc` ki jagah modern `datetime.UTC` use karna zaroori hai. Dono files fix kar di gayi hain.
+2. **Ruff `I001` (`app/db/__init__.py`):** Import sorting rule ke hisaab se constant `NAMING_CONVENTION` classes (`Base`, `TimestampMixin`) se pehle aana chahiye — fix kar diya gaya.
+3. **Frontend Unmount Guard (`SystemStatusPanel.tsx`):** `isMountedRef` add kiya taaki agar component unmount ho jaye aur health request baad me complete ho, to stale React state update na ho; saath hi `as` type cast hata kar clean `getWarningMessage()` switch likha.
+
+### C. Development Sandbox Me Actual Run Kiye Gaye Checks & Results
+- **Executed & PASSED:**
+  - `config.py` ke saare 17 invalid `DATABASE_URL` credential-leak tests + `model_validate` real **Pydantic `2.14.4`** par execute hokar **PASS** hue (zero leak).
+  - `logging.py` (`/usr/bin/python3.11` par `datetime.UTC` ke saath) URI + JSON log redaction **PASS** hua.
+  - Sabhi `25` Python files par `ast.parse` aur `py_compile` (Python `3.11.2`) **PASS** hua.
+  - Static Ruff rule audit (`UP017`, `I001`, `B904`, line length `<=100`) me **0 issues** bache.
+  - `THREATNEX-M02-v0.2.2.zip` integrity (`zipfile.testzip()`) aur zero-secret hygiene check **PASS** hua.
+- **Blocked (`NOT TESTED`) — Exact Reason:**
+  - Is offline packaging sandbox me internet (`pypi.org` / `registry.npmjs.org`), `uv`, `node`/`npm`, `pytest`, `ruff`, aur PostgreSQL server available nahi hain. Isliye `uv.lock`, `package-lock.json`, live `pytest`/`ruff`/`npm ci`/`tsc`/`eslint`/`vitest`/`vite build`, aur live PostgreSQL migration round-trip tests **fabricate nahi kiye gaye** aur honestly `NOT TESTED` mark kiye gaye hain.

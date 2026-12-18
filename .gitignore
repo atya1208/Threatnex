@@ -1,0 +1,42 @@
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend / Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# Local databases, dumps, uploads & exports
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*.dump
+data/
+uploads/
+exports/
+logs/
+*.log
+
+# OS & Editor noise
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp

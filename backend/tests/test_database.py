@@ -1,0 +1,189 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+from alembic.config import Config as AlembicConfig
+from alembic.script import ScriptDirectory
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
+
+from app.core.config import Settings
+from app.core.database import (
+    DatabaseManager,
+    DatabaseNotConfiguredError,
+    build_engine_kwargs,
+)
+from app.db import Base, Organization, User, session_scope
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+def test_engine_kwargs_reflect_settings_and_pre_ping() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_pool_size=4,
+        database_max_overflow=6,
+        database_pool_timeout=15,
+        database_pool_recycle=900,
+        database_connect_timeout=3,
+    )
+    kwargs = build_engine_kwargs(settings)
+
+    assert kwargs["pool_size"] == 4
+    assert kwargs["max_overflow"] == 6
+    assert kwargs["pool_timeout"] == 15
+    assert kwargs["pool_recycle"] == 900
+    assert kwargs["pool_pre_ping"] is True
+    assert kwargs["connect_args"] == {"connect_timeout": 3}
+
+
+def test_unconfigured_manager_reports_not_configured_and_blocks_sessions() -> None:
+    manager = DatabaseManager(Settings(_env_file=None))
+    manager.initialize()
+
+    assert manager.is_configured is False
+    assert manager.engine is None
+
+    health = manager.check_connection()
+    assert health.configured is False
+    assert health.status == "not_configured"
+
+    with pytest.raises(DatabaseNotConfiguredError):
+        manager.create_session()
+
+
+def test_connection_failure_is_handled_without_raising_or_leaking_credentials() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql+psycopg://app:UltraSecret@127.0.0.1:5432/threatnex_test",
+    )
+    manager = DatabaseManager(settings)
+    fake_engine = MagicMock()
+    fake_engine.connect.side_effect = OperationalError(
+        "SELECT 1", {}, Exception("connection refused")
+    )
+    manager._engine = fake_engine
+
+    result = manager.check_connection()
+
+    assert result.configured is True
+    assert result.status == "unavailable"
+    assert "UltraSecret" not in result.detail
+    assert "app:" not in result.detail
+    manager.dispose()
+    fake_engine.dispose.assert_called_once()
+
+
+def test_session_scope_closes_on_success_and_rolls_back_on_exception() -> None:
+    fake_session = MagicMock()
+    manager = MagicMock(spec=DatabaseManager)
+    manager.create_session.return_value = fake_session
+
+    with session_scope(manager) as session:
+        assert session is fake_session
+
+    fake_session.rollback.assert_not_called()
+    fake_session.close.assert_called_once()
+
+    fake_session_err = MagicMock()
+    manager.create_session.return_value = fake_session_err
+
+    with pytest.raises(RuntimeError, match="boom"):
+        with session_scope(manager):
+            raise RuntimeError("boom")
+
+    fake_session_err.rollback.assert_called_once()
+    fake_session_err.close.assert_called_once()
+
+
+def test_foundation_model_metadata_and_constraints() -> None:
+    tables = Base.metadata.tables
+    assert set(tables.keys()) == {"organizations", "users"}
+
+    org_table = tables["organizations"]
+    assert set(org_table.columns.keys()) == {
+        "id",
+        "name",
+        "slug",
+        "is_active",
+        "created_at",
+        "updated_at",
+    }
+    assert org_table.c.created_at.type.timezone is True
+    assert org_table.c.updated_at.type.timezone is True
+
+    user_table = tables["users"]
+    assert set(user_table.columns.keys()) == {
+        "id",
+        "organization_id",
+        "email",
+        "is_active",
+        "created_at",
+        "updated_at",
+    }
+    # Explicitly verify M02 has no fake password columns
+    assert "password" not in user_table.columns
+    assert "password_hash" not in user_table.columns
+    assert user_table.c.organization_id.nullable is True
+    assert user_table.c.created_at.type.timezone is True
+    assert user_table.c.updated_at.type.timezone is True
+
+    fk_targets = {fk.target_fullname for fk in user_table.foreign_keys}
+    assert fk_targets == {"organizations.id"}
+
+    # Verify Python-side normalizers
+    org = Organization(name="  CERT Analyst Unit  ", slug="  CERT-UNIT  ")
+    assert org.name == "CERT Analyst Unit"
+    assert org.slug == "cert-unit"
+
+    user = User(email="  Analyst@Threatnex.Local  ")
+    assert user.email == "analyst@threatnex.local"
+
+
+def test_alembic_configuration_and_initial_migration_chain() -> None:
+    alembic_ini = BACKEND_DIR / "alembic.ini"
+    assert alembic_ini.exists()
+
+    cfg = AlembicConfig(str(alembic_ini))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+
+    # Credentials must never be hardcoded in alembic.ini
+    assert cfg.get_main_option("sqlalchemy.url", "").strip() == ""
+
+    script = ScriptDirectory.from_config(cfg)
+    heads = script.get_heads()
+    assert heads == ["20261217_0001"]
+
+    initial = script.get_revision("20261217_0001")
+    assert initial is not None
+    assert initial.down_revision is None
+    assert callable(getattr(initial.module, "upgrade", None))
+    assert callable(getattr(initial.module, "downgrade", None))
+
+
+@pytest.mark.postgres_integration
+def test_postgres_live_connectivity_and_schema_smoke() -> None:
+    """Integration test — runs ONLY when THREATNEX_TEST_DATABASE_URL is explicitly set."""
+    test_db_url = os.environ.get("THREATNEX_TEST_DATABASE_URL", "").strip()
+    if not test_db_url:
+        pytest.skip(
+            "THREATNEX_TEST_DATABASE_URL not set; skipping live PostgreSQL integration test."
+        )
+
+    settings = Settings(_env_file=None, env="test", database_url=test_db_url)
+    manager = DatabaseManager(settings)
+    manager.initialize()
+    try:
+        health = manager.check_connection()
+        assert health.configured is True
+        assert health.status == "connected"
+        assert health.latency_ms is not None
+
+        with session_scope(manager) as session:
+            value = session.execute(text("SELECT 1")).scalar()
+            assert value == 1
+    finally:
+        manager.dispose()

@@ -1,0 +1,39 @@
+{
+  "name": "THREATNEX Phase 1 Dev Environment",
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "postStartCommand": "bash .devcontainer/post-start.sh",
+  "forwardPorts": [
+    5173,
+    8000,
+    5432
+  ],
+  "portsAttributes": {
+    "5173": {
+      "label": "THREATNEX Frontend (Vite)",
+      "onAutoForward": "notify"
+    },
+    "8000": {
+      "label": "THREATNEX Backend (FastAPI)",
+      "onAutoForward": "silent"
+    },
+    "5432": {
+      "label": "PostgreSQL (Local)",
+      "onAutoForward": "silent"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff",
+        "dbaeumer.vscode-eslint"
+      ]
+    },
+    "codespaces": {
+      "openFiles": [
+        "CODESPACES-START-HERE.md",
+        "AGENT-PHASE1-MASTER-PROMPT.md"
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>THREATNEX M01 — Supplementary HTML Preview</title>
+    <style>
+      body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1220; color: #e6eef8; padding: 1.5rem; }
+      .wrap { max-width: 720px; margin: 0 auto; }
+      .banner { background: #1e293b; border-left: 4px solid #22d3ee; padding: 0.75rem 1rem; margin-bottom: 1.25rem; font-size: 0.9rem; }
+      .card { background: #111c30; border: 1px solid #24344d; border-radius: 10px; padding: 1.25rem; }
+      .row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+      button { min-height: 44px; padding: 0.5rem 0.9rem; border-radius: 8px; border: 1px solid #22d3ee; background: transparent; color: #e6eef8; cursor: pointer; }
+      .badge { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 999px; font-weight: 700; }
+      .connected { background: #0c2e28; color: #5eead4; }
+      .loading { background: #16243d; color: #93c5fd; }
+      .degraded { background: #33250c; color: #fcd34d; }
+      .unreachable { background: #38141c; color: #fda4af; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="banner">
+        <strong>Supplementary Preview Only:</strong> Yeh static HTML file sirf visual preview ke liye hai — actual application source code <code>frontend/src/</code> me hai.
+      </div>
+      <h1>THREATNEX</h1>
+      <p style="color:#22d3ee;font-weight:600;">Investigate. Correlate. Hunt. Understand.</p>
+      <p style="color:#9ab0cc;">M01 — Project Foundation</p>
+
+      <div class="row" aria-label="Simulate M01 UI states">
+        <button type="button" onclick="setState('loading')">Preview: Loading</button>
+        <button type="button" onclick="setState('connected')">Preview: Connected</button>
+        <button type="button" onclick="setState('degraded')">Preview: Degraded</button>
+        <button type="button" onclick="setState('unreachable')">Preview: Unreachable</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+          <strong>Backend Connectivity</strong>
+          <span id="badge" class="badge connected">Connected</span>
+        </div>
+        <p id="msg" style="color:#9ab0cc;">Both liveness and readiness endpoints responded normally. Database: not_configured (M02).</p>
+      </div>
+    </div>
+    <script>
+      const states = {
+        loading: ["Loading", "loading", "Checking backend health endpoints..."],
+        connected: ["Connected", "connected", "Both liveness and readiness endpoints responded normally. Database: not_configured (M02)."],
+        degraded: ["Degraded", "degraded", "Backend responded partially or with an unexpected status."],
+        unreachable: ["Backend Unreachable", "unreachable", "Cannot connect to local backend (127.0.0.1:8000). Never falsely shows Healthy."]
+      };
+      function setState(k) {
+        const [label, cls, msg] = states[k];
+        const b = document.getElementById("badge");
+        b.textContent = label;
+        b.className = "badge " + cls;
+        document.getElementById("msg").textContent = msg;
+      }
+    </script>
+  </body>
+</html>
