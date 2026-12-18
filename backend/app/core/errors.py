@@ -33,9 +33,7 @@ def build_error_payload(code: str, message: str, request_id: str) -> dict[str, A
 
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
-    async def http_exception_handler(
-        request: Request, exc: StarletteHTTPException
-    ) -> JSONResponse:
+    async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         request_id = _resolve_request_id(request)
         code = "NOT_FOUND" if exc.status_code == 404 else f"HTTP_{exc.status_code}"
         message = (

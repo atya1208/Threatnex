@@ -1,5 +1,12 @@
 # THREATNEX M02 — Change Log (`v0.1.0` → `v0.2.2` + Verification Branch)
 
+## `feat/m02-lockfile-verification` (2026-12-18) — M02 Task 2: Full Backend & Frontend QA
+- **Ruff Lint & Format Fixes (Zero Logic Change):** Initial `ruff check .` caught `2` `I001` import-sorting issues (`alembic/env.py`, `alembic/versions/20261217_0001_initial_foundation_schema.py`), and `ruff format --check .` flagged `3` files (`alembic/env.py`, `app/core/config.py`, `app/core/errors.py`). Fixed with `ruff check --fix .` and `ruff format .`; re-verify passed (`All checks passed!`, `25 files already formatted`, `EXIT=0`).
+- **Backend `pytest`:** `43` collected — unit (`-m "not postgres_integration"`): `42 passed, 1 deselected` (`EXIT=0`); integration (`-m postgres_integration`): `1 skipped, 42 deselected` (`EXIT=0`, `THREATNEX_TEST_DATABASE_URL` unset); complete suite post-Ruff: `42 passed, 1 skipped, 2 deprecation warnings` (`EXIT=0`).
+- **Frontend QA:** `npx tsc --noEmit` (`EXIT=0`), `npm run lint` (`EXIT=0`), `vitest run` (`5/5` passed, `EXIT=0`), `npx vite build` (`32` modules, `dist/` built in `1.63s`, `EXIT=0`).
+- **Security Audit Re-Check:** `npm audit --json` unchanged (`1` moderate, `2` critical — same `3` dev-only packages; `0` new vulnerabilities; `npm audit fix --force` NOT run).
+- **Docs & Preview:** Updated `M02-Testing-Report.md`, `M02-Learning-Notes-Hinglish.md`, `M02-Change-Log.md`, and created evidence-based `docs/ROADMAP-STATUS.md`. `THREATNEX-M02-Preview.html` preserved untouched (no UI changes).
+
 ## `feat/m02-lockfile-verification` (2026-12-18) — M02 Task 1: Genuine Lockfiles & Locked Install Verification
 - **Branch Baseline:** Created from `main` at `7975d7a` (`origin/main` identical: `0` ahead, `0` behind). `main` left untouched.
 - **Generated `backend/uv.lock` (`128K`, `34` packages):** Executed `uv lock` and verified `uv sync --locked --dev` using `uv 0.13.17` and CPython `3.14.4` (`31` packages installed into `.venv`).

@@ -124,3 +124,27 @@ THREATNEX me do alag health endpoints hain:
   - **Git Baseline & Commit Reconciliation:** Branch `feat/m02-lockfile-verification` (`origin/main` at `7975d7a` untouched). Commit `955fee5` ne dono lockfiles add kiye (`backend/uv.lock`, `frontend/package-lock.json`), aur commit `a99393a` (full `a99393a0974b...`, *not* `a9993a`) ne docs me SHA-256 hashes & re-verification evidence add kiya.
   - **Version Label Note:** Is Git checkout me `pyproject.toml` aur `package.json` dono `0.2.2` (`M02 bootstrap`, `80` files) par hain. Root `ROADMAP-STATUS.md` alag archive (`THREATNEX-v0.7.1-M04-COMPLETE.zip`, `145` files) ko reference karta hai jo is checkout me nahi hai — isliye version label arbitrarily change nahi kiya gaya.
   - **Next Step (Pending Approval):** PostgreSQL migration tests, `pytest`/`ruff`, aur frontend `tsc`/`eslint`/`vitest`/`vite build` abhi next approved step ke liye pending hain. Risk register (`DEP-001`–`DEP-003`) `M02-Testing-Report.md` Section 2.2 me preserved hai.
+
+---
+
+## 14. M02 Task 2 Update (2026-12-18) — Backend & Frontend QA (Ruff, Pytest, TypeScript, ESLint, Vitest, Vite Build)
+
+- **Ruff (`ruff check` vs `ruff format`) kya karta hai?**
+  - `ruff check .` code ki mistakes, unused imports, aur import order (`I001`) pakadta hai.
+  - `ruff format --check .` check karta hai ki spacing, blank lines, aur line wrapping clean aur consistent hain ya nahi.
+  - **Real catch!** Static audit ne jo missed kar diya tha, live Ruff ne **2 real `I001` import-order issues** (`alembic/env.py`, `20261217_0001_initial_foundation_schema.py`) aur **3 formatting diffs** (`env.py`, `config.py`, `errors.py`) turant pakad liye! Pure formatting fix ke baad dono `EXIT=0` (**All checks passed / 25 files already formatted**). Logic bilkul change nahi hua.
+- **Pytest unit tests vs integration tests:**
+  - Total **`43`** tests mile: **`42` unit tests** (bina real PostgreSQL ke fast chalte hain) aur **`1` `postgres_integration` test** (jiske liye real disposable `THREATNEX_TEST_DATABASE_URL` chahiye).
+  - Unit tests: **`42 passed, 0 failed` (`0.84s`, `EXIT=0`)**.
+  - Integration test: **`1 skipped`** kyunki abhi real test PostgreSQL URL configured nahi hai.
+  - Post-Ruff full run: **`42 passed, 1 skipped, 2 deprecation warnings` (`0.73s`, `EXIT=0`)** — zero regressions!
+- **Pytest ke 2 warnings ka matlab (Errors nahi hain):**
+  1. `StarletteDeprecationWarning`: Future me `starlette.testclient` `httpx` ki jagah `httpx2` expect karega.
+  2. Alembic `path_separator` warning: `alembic.ini` me optional `path_separator = os` config nahi hai.
+- **Frontend ke 4 QA checks (Sab first attempt me PASS!):**
+  1. `npx tsc --noEmit` (`EXIT=0`) — TypeScript types compile karke check karta hai bina JS files banaye.
+  2. `npm run lint` (`eslint src tests`, `EXIT=0`) — React/TS bugs aur code-style rules check karta hai.
+  3. `npm test` (`vitest run`, `EXIT=0`) — `SystemStatusPanel.test.tsx` ke **`5/5` tests pass** (`2.33s`).
+  4. `npx vite build` (`EXIT=0`) — Production-ready bundle `dist/` me banata hai (`index.html` `0.61 kB`, CSS `3.71 kB`, JS `231.33 kB` / gzip `72.01 kB`).
+- **Security Check (`npm audit`):** Exact same `3` dev-only findings (`DEP-001`–`DEP-003`: `@vitest/mocker`, `vitest`, `tinypool`). **0 new vulnerabilities.** `npm audit fix --force` nahi chalaya gaya.
+- **M02 abhi `COMPLETE` kyun nahi hai?** Live PostgreSQL par Alembic `upgrade -> downgrade -> upgrade` round-trip aur `postgres_integration` test abhi run nahi hue hain — jab tak wo pass na hon, M02 `IN PROGRESS` hi rahega!

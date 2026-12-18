@@ -76,9 +76,7 @@ def validate_database_url_value(value: Any) -> SecretStr | None:
         raise ValueError("DATABASE_URL has an invalid URI or port format.") from None
 
     if parsed.scheme != "postgresql+psycopg":
-        raise ValueError(
-            "DATABASE_URL must use the 'postgresql+psycopg://' dialect for psycopg 3."
-        )
+        raise ValueError("DATABASE_URL must use the 'postgresql+psycopg://' dialect for psycopg 3.")
     if parsed.fragment:
         raise ValueError("DATABASE_URL must not contain a URI fragment.")
     if parsed.netloc.count("@") > 1:

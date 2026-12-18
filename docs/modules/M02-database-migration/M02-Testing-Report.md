@@ -48,16 +48,35 @@ Toolchain observed: `uv 0.13.17`, `Python 3.14.4`, `Node.js v22.22.1`, `npm 9.2.
 | `DEP-002` | `vitest 0.0.95 - 4.1.10` | **Critical** (via deps) | Dev-only | Transitive: depends on vulnerable `@vitest/mocker` & `tinypool` | Fix requires breaking jump to `vitest@5.1.2`. **OPEN — Deferred pending owner approval** |
 | `DEP-003` | `tinypool <=2.1.1` | **Critical** | Dev-only | `GHSA-5gmw-xhrv-c9v3`, `GHSA-85c8-ppgw-ccpr` | Fix requires breaking jump to `vitest@5.1.2`. **OPEN — Deferred pending owner approval** |
 
-## 3. Remaining Quality Gate Checks (`NOT TESTED` — Deferred Past Task 1)
+## 3. M02 Task 2 Executed — Full Backend & Frontend QA (`feat/m02-lockfile-verification`, 2026-12-18)
+
+Executed from baseline commit `516f913` on `feat/m02-lockfile-verification`. Frontend UI code was unchanged, so `THREATNEX-M02-Preview.html` is preserved as-is.
+
+| # | Required Quality Gate Check | Status | Actual Evidence (Outputs & Exit Codes) |
+| :-: | :--- | :---: | :--- |
+| 10a | Live `ruff check .` (initial) | **FAIL → FIXED** | Caught `2` real `I001` import-sorting errors missed by static audit (`alembic/env.py:1:1`, `alembic/versions/20261217_0001_initial_foundation_schema.py:8:1`), `EXIT=1`. Fixed via `ruff check --fix .` (pure import-order change; zero logic change). Re-verify: `All checks passed!`, `EXIT=0` |
+| 10b | Live `ruff format --check .` (initial) | **FAIL → FIXED** | `3 files would be reformatted, 22 files already formatted` (`alembic/env.py`, `app/core/config.py`, `app/core/errors.py`), `EXIT=1`. Fixed via `ruff format .` (line-wrap/blank-line only). Re-verify: `25 files already formatted`, `EXIT=0` |
+| 11a | Backend `pytest --collect-only -q` | **PASS** | `43 tests collected in 5.04s`, `EXIT=0` (`42` unit + `1` `postgres_integration`) |
+| 11b | Backend unit tests (`pytest -v -m "not postgres_integration"`) | **PASS** | `42 passed, 1 deselected, 0 failed, 2 warnings in 0.84s`, `EXIT=0` |
+| 11c | Backend PG integration (`pytest -v -m postgres_integration`) | **SKIPPED** | `0 passed, 1 skipped, 42 deselected, 0 failed, 1 warning in 0.64s`, `EXIT=0` (`THREATNEX_TEST_DATABASE_URL` not set; `test_postgres_live_connectivity_and_schema_smoke` skipped) |
+| 11d | Backend complete suite (`pytest -v`) — initial & post-Ruff | **PASS** | Initial: `42 passed, 1 skipped, 2 warnings in 0.80s` (`EXIT=0`). Post-Ruff: `42 passed, 1 skipped, 2 warnings in 0.73s` (`EXIT=0`) |
+| 13a | Frontend `npx tsc --noEmit` | **PASS** | Zero TypeScript errors, `EXIT=0` |
+| 13b | Frontend `npm run lint` (`eslint src tests`) | **PASS** | Zero ESLint errors or warnings, `EXIT=0` |
+| 13c | Frontend `npm test` (`vitest run`) | **PASS** | `1` test file (`tests/SystemStatusPanel.test.tsx`), `5 passed (5)`, `0` failed, `0` skipped, `2.33s`, `EXIT=0` |
+| 13d | Frontend production build (`npx vite build`) | **PASS** | `32 modules transformed`, built in `1.63s` (`dist/index.html` `0.61 kB`, `dist/assets/index-Dd1hFu9Z.css` `3.71 kB`, `dist/assets/index-CEEmKW8A.js` `231.33 kB` / gzip `72.01 kB`), `EXIT=0` |
+| 13e | Frontend `npm audit --json` re-check (read-only) | **UNCHANGED** | `{ info: 0, low: 0, moderate: 1, high: 0, critical: 2, total: 3 }` — exact same `3` dev-only packages (`@vitest/mocker`, `tinypool`, `vitest`); **`0` newly discovered vulnerabilities**. `npm audit fix --force` NOT run |
+
+**Pytest Warnings Recorded (Non-Blocking):**
+- `StarletteDeprecationWarning`: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead (`fastapi/testclient.py:1`).
+- `DeprecationWarning`: No `path_separator` found in `alembic.ini` (`alembic/config.py:604`).
+
+## 4. Remaining Quality Gate Checks (`NOT TESTED` — Mandatory Before M02 Sign-Off)
 
 | # | Required Quality Gate Check | Status | Exact Reason / Next Step |
 | :-: | :--- | :---: | :--- |
-| 10 | Live `ruff check` & `ruff format --check` | **NOT TESTED** | Deferred until after Task 1 approval |
-| 11 | Full backend `pytest` suite (`test_config`, `test_database`, `test_health`, `test_logging`, `test_middleware`) | **NOT TESTED** | Deferred until after Task 1 approval |
-| 13 | Frontend `tsc --noEmit`, `eslint`, `vitest`, `vite build` | **NOT TESTED** | Deferred until after Task 1 approval (and decision on `vitest` advisory) |
-| 14 | Live PostgreSQL Alembic `upgrade` / `downgrade` / `upgrade` round-trip | **NOT TESTED** | Explicitly paused pending owner approval |
-| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **NOT TESTED** | Explicitly paused pending owner approval |
+| 14 | Live PostgreSQL Alembic `upgrade` / `downgrade` / `upgrade` round-trip | **NOT TESTED** | Deferred pending owner approval & disposable PostgreSQL test DB |
+| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **NOT TESTED** | Deferred pending `THREATNEX_TEST_DATABASE_URL` |
 
-## 4. Quality Gate Verdict
-**M02 Completion Status: IN PROGRESS — Task 1 (Lockfiles & Locked Installs) PASS; Remaining Gates Pending.**
-Genuine `backend/uv.lock` and `frontend/package-lock.json` are generated and verified via `uv sync --locked --dev` and `npm ci`. M02 cannot be marked complete—and no release ZIP should be built—until checks #10, #11, #13, #14, and #15 pass and the dev-dependency `npm audit` findings are triaged/resolved.
+## 5. Quality Gate Verdict
+**M02 Completion Status: IN PROGRESS — Tasks 1 & 2 PASS; NOT COMPLETE.**
+Genuine lockfiles (`uv.lock`, `package-lock.json`), live `ruff check`/`format`, backend unit `pytest` (`42 passed, 1 skipped`), and frontend `tsc`/`eslint`/`vitest` (`5/5`)/`vite build` all pass. M02 must **not** be marked `COMPLETE`—and no release ZIP should be built or `M03` started—until checks #14 and #15 (live PostgreSQL migration round-trip & integration test) pass and Risk Register items `DEP-001`–`DEP-003` are dispositioned.
