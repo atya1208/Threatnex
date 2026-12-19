@@ -1,5 +1,11 @@
 # THREATNEX M02 — Change Log (`v0.1.0` → `v0.2.2` + Verification Branch)
 
+## `feat/m02-lockfile-verification` (2026-12-19, Uncommitted) — Neon `m02-test` Scheme Fix & Live Verification Blocker
+- **Local Ignored Config (`backend/.env.neon-test`, mode `600`, NOT committed):** Updated scheme prefix only (`postgresql://` → `postgresql+psycopg://`); confirmed direct host (no `-pooler`), DB `neondb`, `git check-ignore` verified.
+- **Live Connectivity & Integration Test:** Failed due to local DNS returning **`REFUSED`** for the Neon `*.aws.neon.tech` endpoint hostname (`DatabaseManager.check_connection()` → `unavailable`, zero credential leak; `pytest -v -m postgres_integration` → `1 failed, 42 deselected`, `PYTEST_PG_EXIT=1`). Alembic round-trip **NOT RUN**.
+- **Quality Checks Re-Verified:** `ruff check app alembic tests` (`EXIT=0`), `ruff format --check app alembic tests` (`EXIT=0`), `pytest -v` without test DB var (`42 passed, 1 skipped, 2 warnings`, `EXIT=0`).
+- **Status:** `M02` remains `IN PROGRESS`; awaiting owner resolution of DNS / endpoint reachability and commit approval.
+
 ## `feat/m02-lockfile-verification` (2026-12-18) — M02 Migration Check-Constraint Naming Fix
 - **Fixed Double-Prefixed Check Constraints (`backend/alembic/versions/20261217_0001_initial_foundation_schema.py`, `+3/-3` lines):** Aligned migration `CheckConstraint` names with `NAMING_CONVENTION["ck"]` and `app/db/models.py` (`name_not_blank` → `ck_organizations_name_not_blank`, `slug_normalized` → `ck_organizations_slug_normalized`, `email_normalized` → `ck_users_email_normalized`). Zero logic or architecture changes.
 - **Verified:** `alembic upgrade head --sql` (`EXIT=0`), `alembic downgrade 20261217_0001:base --sql` (`EXIT=0`), ORM `CreateTable` parity check (1:1 match), `ruff check .` (`EXIT=0`), `ruff format --check .` (`EXIT=0`), `pytest -v` (`42 passed, 1 skipped, 2 warnings`, `EXIT=0`). PostgreSQL not installed; `M02` remains `IN PROGRESS`.

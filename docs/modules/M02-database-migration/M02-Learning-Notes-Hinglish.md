@@ -165,6 +165,22 @@ THREATNEX me do alag health endpoints hain:
   - **Ek real chhota finding mila (Ab Fixed!):** `NAMING_CONVENTION` (`ck_%(table_name)s_%(constraint_name)s`) ki wajah se migration file me check constraint names do baar prefix ho gaye the (`ck_organizations_ck_organizations_*`, `ck_users_ck_users_*`), jabki `app/db/models.py` already short names (`name_not_blank`, `slug_normalized`, `email_normalized`) use kar raha tha.
   - **Fix:** `20261217_0001_initial_foundation_schema.py` me sirf 3 constraint names ko short kar diya gaya. Ab Alembic DDL aur SQLAlchemy ORM metadata bilkul match karte hain: `ck_organizations_name_not_blank`, `ck_organizations_slug_normalized`, `ck_users_email_normalized`!
   - **Re-Verification:** `alembic upgrade head --sql` (`EXIT=0`), `alembic downgrade 20261217_0001:base --sql` (`EXIT=0`), `ruff check .` (`EXIT=0`), `ruff format --check .` (`EXIT=0`), aur `pytest -v` (`42 passed, 1 skipped, 2 warnings`, `EXIT=0`).
+
+---
+
+## 16. M02 Neon `m02-test` Verification Update (2026-12-19) — Scheme Fix & DNS `REFUSED` Blocker
+
+- **Dialect fix kyun zaroori tha?**
+  - Neon `postgresql://...` URL deta hai, par THREATNEX ka `config.py` SQLAlchemy + `psycopg` 3 ke liye **`postgresql+psycopg://`** prefix require karta hai.
+  - `backend/.env.neon-test` (mode `600`, Git-ignored, direct host without `-pooler`, DB `neondb`) me sirf prefix update kiya gaya; password/host/SSL params bilkul safe aur unchanged rahe.
+- **Bash `source` trap (important learning!):**
+  - Agar `.env` file me URL query params (`&channel_binding=require`) bina quotes ke hon, to bash `source` command `&` par break ho jaata hai! Isliye `.env.neon-test` ko Python se safely line-by-line parse kiya gaya.
+- **Live connection kyun fail hua?**
+  - `DatabaseManager` aur `pytest -m postgres_integration` (`PYTEST_PG_EXIT=1`) dono ne safely connect try kiya (zero credential leak!), par DNS error mila: **`server or network returned error: REFUSED`** local router DNS (`192.168.29.1` / IPv6) se.
+  - `neon.tech`, `console.neon.tech`, aur `github.com` resolve ho rahe hain — sirf `*.aws.neon.tech` endpoint hostname ko local DNS refuse kar raha hai (ya endpoint rename/delete verify karna hoga).
+- **Alembic round-trip status:** `NOT RUN` (jab tak connectivity pass na ho, destructive round-trip start nahi kiya jata).
+- **Ruff & unit pytest:** `ruff check` (`EXIT=0`), `ruff format --check` (`EXIT=0`), `pytest -v` (`42 passed, 1 skipped`, `EXIT=0`).
+- **Safety note:** `backend/neon-download.txt` Git-ignored nahi hai — use securely delete karein ya repo se bahar rakhein!
 - **RLS aur Auth tables abhi kyun nahi dikh rahe?**
   - Is `0.2.2` M02 checkout me sirf foundation tables (`organizations` aur `users`) hain. Password hashing, sessions, audit log, aur RLS policies M03/M04/M08 me aati hain.
 - **Next Step:** Owner native PostgreSQL 18 install karein, disposable test role/DB banayein, aur `THREATNEX_TEST_DATABASE_URL` locally export karein — uske baad Phase 3 (`upgrade head` → `downgrade base` → `upgrade head`) aur Phase 4 (`pytest -m postgres_integration`) run honge.

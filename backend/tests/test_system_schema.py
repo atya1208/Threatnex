@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app.core.config import Settings
+from app.main import create_app
+
+
+def test_system_schema_returns_declared_metadata_without_database() -> None:
+    settings = Settings(_env_file=None, env="test")
+    client = TestClient(create_app(settings=settings))
+
+    response = client.get("/api/v1/system/schema")
+
+    assert response.status_code == 200
+    assert response.headers.get("X-Request-ID")
+    body = response.json()
+
+    assert body["app"] == "THREATNEX"
+    assert body["version"] == "0.2.2"
+    assert body["environment"] == "test"
+    assert body["source"] == "declared_metadata"
+    assert body["request_id"] == response.headers["X-Request-ID"]
+
+    db_cfg = body["database_config"]
+    assert db_cfg["configured"] is False
+    assert db_cfg["dialect"] is None
+    assert db_cfg["masked_url"] is None
+    assert db_cfg["pool_size"] == 5
+    assert db_cfg["max_overflow"] == 5
+    assert db_cfg["pool_timeout_seconds"] == 10
+    assert db_cfg["pool_recycle_seconds"] == 1800
+    assert db_cfg["connect_timeout_seconds"] == 5
+
+    migrations = body["migrations"]
+    assert migrations["head_revision"] == "20261217_0001"
+    assert migrations["total_revisions"] == 1
+    assert migrations["live_state"] == "not_verified_live"
+    assert migrations["revisions"][0]["revision"] == "20261217_0001"
+    assert migrations["revisions"][0]["down_revision"] is None
+    assert migrations["revisions"][0]["is_head"] is True
+
+    table_names = [t["name"] for t in body["tables"]]
+    assert table_names == ["organizations", "users"]
+
+    by_name = {t["name"]: t for t in body["tables"]}
+    org_checks = {
+        c["name"] for c in by_name["organizations"]["constraints"] if c["type"] == "CHECK"
+    }
+    assert org_checks == {
+        "ck_organizations_name_not_blank",
+        "ck_organizations_slug_normalized",
+    }
+
+    user_checks = {c["name"] for c in by_name["users"]["constraints"] if c["type"] == "CHECK"}
+    assert user_checks == {"ck_users_email_normalized"}
+
+    user_cols = {c["name"] for c in by_name["users"]["columns"]}
+    assert "password" not in user_cols
+    assert "password_hash" not in user_cols
+    user_fks = [c for c in by_name["users"]["constraints"] if c["type"] == "FOREIGN KEY"]
+    assert len(user_fks) == 1
+    assert "organizations.id" in user_fks[0]["definition"]
+
+
+def test_system_schema_masks_database_credentials() -> None:
+    secret_user = "leak_inspector_user"
+    secret_pass = "SuperSecretSchemaPass99!"
+    settings = Settings(
+        _env_file=None,
+        env="test",
+        database_url=(
+            f"postgresql+psycopg://{secret_user}:{secret_pass}"
+            "@db.example.invalid:5432/threatnex_test?sslmode=require"
+        ),
+        database_pool_size=3,
+        database_max_overflow=2,
+    )
+    client = TestClient(create_app(settings=settings))
+
+    response = client.get("/api/v1/system/schema")
+
+    assert response.status_code == 200
+    raw_text = response.text
+    assert secret_user not in raw_text
+    assert secret_pass not in raw_text
+
+    db_cfg = response.json()["database_config"]
+    assert db_cfg["configured"] is True
+    assert db_cfg["dialect"] == "postgresql+psycopg"
+    assert db_cfg["masked_url"] == (
+        "postgresql+psycopg://***:***@db.example.invalid:5432/threatnex_test?sslmode=require"
+    )
+    assert db_cfg["pool_size"] == 3
+    assert db_cfg["max_overflow"] == 2

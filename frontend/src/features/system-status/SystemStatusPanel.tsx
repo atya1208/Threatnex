@@ -60,6 +60,9 @@ function getWarningMessage(state: SystemConnectivityState): string | null {
 
 export function SystemStatusPanel() {
   const isMountedRef = useRef(true);
+  const copyTimerRef = useRef<number | null>(null);
+  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [snapshot, setSnapshot] = useState<StatusSnapshot>({
     state: "loading",
     backendLabel: "Checking...",
@@ -74,6 +77,9 @@ export function SystemStatusPanel() {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (copyTimerRef.current !== null) {
+        globalThis.clearTimeout(copyTimerRef.current);
+      }
     };
   }, []);
 
@@ -185,8 +191,45 @@ export function SystemStatusPanel() {
     void checkHealth();
   }, [checkHealth]);
 
+  useEffect(() => {
+    if (!autoRefresh) {
+      return undefined;
+    }
+    const intervalId = globalThis.setInterval(() => {
+      void checkHealth();
+    }, 30000);
+    return () => {
+      globalThis.clearInterval(intervalId);
+    };
+  }, [autoRefresh, checkHealth]);
+
   const activeMeta = snapshot.ready ?? snapshot.live;
   const warningMessage = getWarningMessage(snapshot.state);
+  const activeRequestId = activeMeta?.request_id ?? null;
+
+  const handleCopyRequestId = useCallback(async () => {
+    if (!activeRequestId) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(activeRequestId);
+      if (isMountedRef.current) {
+        setCopyState("copied");
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setCopyState("failed");
+      }
+    }
+    if (copyTimerRef.current !== null) {
+      globalThis.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = globalThis.setTimeout(() => {
+      if (isMountedRef.current) {
+        setCopyState("idle");
+      }
+    }, 2000);
+  }, [activeRequestId]);
 
   return (
     <section className="status-card" aria-labelledby="connectivity-heading">
@@ -249,7 +292,7 @@ export function SystemStatusPanel() {
         </div>
       </dl>
 
-      <div>
+      <div className="action-row">
         <button
           type="button"
           className="action-btn"
@@ -259,6 +302,32 @@ export function SystemStatusPanel() {
         >
           {snapshot.state === "loading" ? "Checking..." : "Re-check Status"}
         </button>
+
+        <button
+          type="button"
+          className={`action-btn action-btn-secondary ${
+            autoRefresh ? "action-btn-active" : ""
+          }`}
+          onClick={() => setAutoRefresh((prev) => !prev)}
+          aria-pressed={autoRefresh}
+        >
+          Auto-refresh (30s): {autoRefresh ? "On" : "Off"}
+        </button>
+
+        {activeRequestId && (
+          <button
+            type="button"
+            className="action-btn action-btn-secondary"
+            onClick={() => void handleCopyRequestId()}
+            aria-label="Copy current Request ID"
+          >
+            {copyState === "copied"
+              ? "Copied Request ID"
+              : copyState === "failed"
+                ? "Copy Failed"
+                : "Copy Request ID"}
+          </button>
+        )}
       </div>
     </section>
   );

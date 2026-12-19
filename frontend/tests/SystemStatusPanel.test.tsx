@@ -18,15 +18,52 @@ const LIVE_OK = {
   request_id: "req-live-02",
 };
 
+const MOCK_SCHEMA = {
+  app: "THREATNEX",
+  version: "0.2.2",
+  environment: "test",
+  source: "declared_metadata",
+  database_config: {
+    configured: false,
+    dialect: null,
+    masked_url: null,
+    pool_size: 5,
+    max_overflow: 5,
+    pool_timeout_seconds: 10,
+    pool_recycle_seconds: 1800,
+    connect_timeout_seconds: 5,
+  },
+  migrations: {
+    head_revision: "20261217_0001",
+    total_revisions: 1,
+    live_state: "not_verified_live",
+    revisions: [
+      {
+        revision: "20261217_0001",
+        down_revision: null,
+        description: "initial foundation schema (organizations and users)",
+        is_head: true,
+      },
+    ],
+  },
+  tables: [],
+  timestamp_utc: "2026-12-17T18:00:00Z",
+  request_id: "req-schema-01",
+};
+
 describe("THREATNEX M02 System Status Panel", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    globalThis.localStorage?.clear();
   });
 
   it("displays Connected when backend and PostgreSQL are both healthy", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/system/schema")) {
+        return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
+      }
       if (url.endsWith("/health/live")) {
         return Promise.resolve(mockJsonResponse(LIVE_OK));
       }
@@ -63,6 +100,9 @@ describe("THREATNEX M02 System Status Panel", () => {
   it("displays Database Not Configured when DATABASE_URL is unset", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/system/schema")) {
+        return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
+      }
       if (url.endsWith("/health/live")) {
         return Promise.resolve(mockJsonResponse(LIVE_OK));
       }
@@ -97,6 +137,9 @@ describe("THREATNEX M02 System Status Panel", () => {
   it("displays Database Unavailable on HTTP 503 when PostgreSQL is down", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/system/schema")) {
+        return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
+      }
       if (url.endsWith("/health/live")) {
         return Promise.resolve(mockJsonResponse(LIVE_OK));
       }
@@ -134,6 +177,9 @@ describe("THREATNEX M02 System Status Panel", () => {
   it("displays Degraded on unexpected readiness response", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/system/schema")) {
+        return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
+      }
       if (url.endsWith("/health/live")) {
         return Promise.resolve(mockJsonResponse(LIVE_OK));
       }
@@ -158,11 +204,59 @@ describe("THREATNEX M02 System Status Panel", () => {
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("Backend Unreachable");
     });
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole("button", { name: /re-check/i }));
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledTimes(4);
+      const healthCalls = fetchSpy.mock.calls.filter(([input]) =>
+        String(input).includes("/health/")
+      );
+      expect(healthCalls).toHaveLength(4);
     });
+  });
+
+  it("supports toggling Auto-refresh and copying Request ID", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/system/schema")) {
+        return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
+      }
+      if (url.endsWith("/health/live")) {
+        return Promise.resolve(mockJsonResponse(LIVE_OK));
+      }
+      return Promise.resolve(
+        mockJsonResponse({
+          app: "THREATNEX",
+          version: "0.2.2",
+          environment: "test",
+          status: "ready",
+          checks: { config: "ok", database: "not_configured" },
+          timestamp_utc: "2026-12-17T18:00:02Z",
+          request_id: "req-copy-42",
+        })
+      );
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /copy current request id/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /copy current request id/i }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("req-copy-42");
+      expect(screen.getByText("Copied Request ID")).toBeInTheDocument();
+    });
+
+    const autoBtn = screen.getByRole("button", { name: /auto-refresh/i });
+    expect(autoBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(autoBtn);
+    expect(autoBtn).toHaveAttribute("aria-pressed", "true");
+    expect(autoBtn).toHaveTextContent("On");
   });
 });

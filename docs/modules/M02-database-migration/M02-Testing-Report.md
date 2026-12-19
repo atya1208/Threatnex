@@ -95,13 +95,27 @@ Post-fix verification: `alembic upgrade head --sql` (`EXIT=0`), `alembic downgra
 2. Create an isolated disposable test role & DB (keep password out of chat/git; use `scram-sha-256` on `127.0.0.1`).
 3. Provide/export `THREATNEX_TEST_DATABASE_URL` locally in the shell environment (do **not** commit credentials) and approve resuming Phases 2–4.
 
-## 5. Remaining Quality Gate Checks (`BLOCKED` — Mandatory Before M02 Sign-Off)
+## 5. M02 Neon `m02-test` Verification Attempt (2026-12-19, Uncommitted — Awaiting Approval)
+
+| # | Check | Status | Actual Evidence (No Credentials Exposed) |
+| :-: | :--- | :---: | :--- |
+| N1 | `backend/.env.neon-test` ignore & permissions | **PASS** | `.gitignore:3:.env.* backend/.env.neon-test`; `chmod 600` verified (`600 atyanand:atyanand`) |
+| N2 | Direct host & `neondb` validation + scheme fix | **PASS** | Direct host (no `-pooler`), port `5432`, DB `neondb`, query keys `['channel_binding', 'sslmode']`. Scheme updated `postgresql://` → `postgresql+psycopg://` (all other parts preserved; mode `600` re-verified) |
+| N3 | Live Neon connectivity & `SELECT version()` / identity | **FAIL (BLOCKED — DNS)** | `DatabaseManager.check_connection()` → `unavailable` (`370.77ms`, zero credential leak). Underlying error: `psycopg.OperationalError: failed to resolve host ... [Errno -3] Temporary failure in name resolution`. `resolvectl query` reported **`server or network returned error: REFUSED`** from local router DNS (`2405:201:4027:1ca4::c0a8:1d01` / `192.168.29.1`). Note: `neon.tech`, `console.neon.tech`, and `github.com` resolved normally |
+| N4 | `uv run --locked pytest -v -m postgres_integration` (with `backend/.env.neon-test` loaded safely) | **FAIL** | `1 failed, 42 deselected, 1 warning in 6.18s`, `PYTEST_PG_EXIT=1` (`AssertionError: assert 'unavailable' == 'connected'` due to DNS `REFUSED`) |
+| N5 | Alembic `upgrade head` → `downgrade base` → `upgrade head` on Neon `m02-test` | **NOT RUN** | Halted safely after N3/N4 connectivity failure |
+| N6 | `uv run --locked ruff check app alembic tests` & `ruff format --check app alembic tests` | **PASS** | `All checks passed!` (`EXIT=0`); `25 files already formatted` (`EXIT=0`) |
+| N7 | `uv run --locked pytest -v` (without test DB env var) | **PASS (1 skip)** | `42 passed, 1 skipped, 2 warnings in 1.11s`, `PYTEST_ALL_EXIT=0` |
+
+## 6. Remaining Quality Gate Checks (`BLOCKED` — Mandatory Before M02 Sign-Off)
 
 | # | Required Quality Gate Check | Status | Exact Reason / Next Step |
 | :-: | :--- | :---: | :--- |
-| 14 | Live PostgreSQL Alembic `upgrade head` / `downgrade base` / `upgrade head` round-trip | **BLOCKED** | Native PostgreSQL is not installed on this host and `sudo` requires interactive authentication |
-| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **BLOCKED** | Blocked on native PostgreSQL installation & `THREATNEX_TEST_DATABASE_URL` |
+| 14 | Live PostgreSQL Alembic `upgrade head` / `downgrade base` / `upgrade head` round-trip | **BLOCKED** | Local DNS resolver returned `REFUSED` for the Neon `*.aws.neon.tech` test endpoint (and native PostgreSQL is not installed locally) |
+| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **FAIL (BLOCKED)** | `PYTEST_PG_EXIT=1` due to DNS `REFUSED` on the configured Neon test endpoint |
 
-## 6. Quality Gate Verdict
-**M02 Completion Status: IN PROGRESS — Tasks 1 & 2 PASS; Task 3 BLOCKED on Native PostgreSQL Installation (NOT COMPLETE).**
-Genuine lockfiles (`uv.lock`, `package-lock.json`), live `ruff check`/`format`, backend unit `pytest` (`42 passed, 1 skipped`), offline Alembic DDL dry-run, and frontend `tsc`/`eslint`/`vitest` (`5/5`)/`vite build` all pass. M02 must **not** be marked `COMPLETE`—and no release ZIP should be built or `M03` started—until checks #14 and #15 pass on an isolated native PostgreSQL test database and Risk Register items `DEP-001`–`DEP-003` are dispositioned.
+## 7. Quality Gate Verdict
+**M02 Completion Status: IN PROGRESS — Tasks 1 & 2 PASS; Live PostgreSQL Gate BLOCKED (NOT COMPLETE).**
+Genuine lockfiles (`uv.lock`, `package-lock.json`), live `ruff check`/`format`, backend unit `pytest` (`42 passed, 1 skipped`), offline Alembic DDL dry-run with fixed `ck_*` names, and frontend `tsc`/`eslint`/`vitest` (`5/5`)/`vite build` all pass. M02 must **not** be marked `COMPLETE`—and no release ZIP should be built or `M03` started—until checks #14 and #15 pass on an isolated PostgreSQL test database and Risk Register items `DEP-001`–`DEP-003` are dispositioned.
+
+*Hygiene reminder:* untracked `backend/neon-download.txt` (`PGUSER`/`PGPASSWORD`, not Git-ignored) must be deleted or moved out of the repository before committing anything.
