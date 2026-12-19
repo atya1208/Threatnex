@@ -24,6 +24,7 @@ from app.db.models import (
     IOCEnrichmentRecord,
     IOCImportBatch,
     IOCRiskAssessment,
+    ThreatActor,
     User,
     UserSession,
 )
@@ -76,6 +77,8 @@ def get_dashboard_summary(
                 "enrichment_failures": 0,
                 "high_risk_iocs": 0,
                 "unknown_risk_iocs": 0,
+                "total_threat_actors": 0,
+                "active_threat_actors": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -314,6 +317,21 @@ def get_dashboard_summary(
         for r in latest_risk_by_ioc.values()
         if r.risk_band == "unknown" or r.data_completeness == "insufficient"
     )
+    visible_actors = or_(
+        ThreatActor.organization_id.is_(None),
+        ThreatActor.organization_id == org_id,
+    )
+    total_threat_actors = int(
+        db.execute(select(func.count(ThreatActor.id)).where(visible_actors)).scalar_one() or 0
+    )
+    active_threat_actors = int(
+        db.execute(
+            select(func.count(ThreatActor.id))
+            .where(visible_actors)
+            .where(ThreatActor.activity_status == "active")
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -383,6 +401,8 @@ def get_dashboard_summary(
             "enrichment_failures": enrichment_failures,
             "high_risk_iocs": high_risk_iocs,
             "unknown_risk_iocs": unknown_risk_iocs,
+            "total_threat_actors": total_threat_actors,
+            "active_threat_actors": active_threat_actors,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

@@ -75,6 +75,8 @@ describe("M06 DashboardView", () => {
           enrichment_failures: 23,
           high_risk_iocs: 27,
           unknown_risk_iocs: 29,
+          total_threat_actors: 31,
+          active_threat_actors: 33,
         },
         recent_audit_events: [
           {
@@ -141,6 +143,8 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Enrichment Failures")).toBeInTheDocument();
     expect(screen.getByText("High-Risk IOCs")).toBeInTheDocument();
     expect(screen.getByText("Unknown-Risk IOCs")).toBeInTheDocument();
+    expect(screen.getByText("Threat Actors")).toBeInTheDocument();
+    expect(screen.getByText("Active Threat Actors")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -177,6 +181,8 @@ describe("M06 DashboardView", () => {
           enrichment_failures: 0,
           high_risk_iocs: 0,
           unknown_risk_iocs: 0,
+          total_threat_actors: 0,
+          active_threat_actors: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

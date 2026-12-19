@@ -34,6 +34,8 @@ interface DashboardSummary {
     enrichment_failures: number;
     high_risk_iocs: number;
     unknown_risk_iocs: number;
+    total_threat_actors: number;
+    active_threat_actors: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -273,6 +275,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Unknown-Risk IOCs</dt>
               <dd>{data.kpis.unknown_risk_iocs}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Threat Actors</dt>
+              <dd>{data.kpis.total_threat_actors}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Active Threat Actors</dt>
+              <dd>{data.kpis.active_threat_actors}</dd>
             </div>
           </div>
 

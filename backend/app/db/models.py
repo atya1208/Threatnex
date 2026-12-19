@@ -1977,3 +1977,211 @@ class IOCRiskAssessment(TimestampMixin, Base):
     assessed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class ThreatActor(TimestampMixin, Base):
+    """Hybrid shared / org-private Threat Actor intelligence profile (M24)."""
+
+    __tablename__ = "threat_actors"
+    __table_args__ = (
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        CheckConstraint("btrim(slug) <> '' AND slug = lower(slug)", name="slug_normalized"),
+        CheckConstraint(
+            "actor_type IN ('nation_state', 'cybercrime', 'hacktivist', 'insider', 'unknown')",
+            name="actor_type_valid",
+        ),
+        CheckConstraint(
+            "sophistication IN ('none', 'minimal', 'intermediate', 'advanced', "
+            "'expert', 'strategic', 'unknown')",
+            name="sophistication_valid",
+        ),
+        CheckConstraint(
+            "primary_motivation IN ('espionage', 'financial', 'sabotage', "
+            "'ideology', 'notoriety', 'unknown')",
+            name="motivation_valid",
+        ),
+        CheckConstraint(
+            "activity_status IN ('active', 'dormant', 'historic', 'unknown')",
+            name="activity_status_valid",
+        ),
+        CheckConstraint(
+            "attribution_confidence >= 0 AND attribution_confidence <= 100",
+            name="attr_confidence_range",
+        ),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        CheckConstraint(
+            "classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="classification_valid",
+        ),
+        Index(
+            "uq_threat_actors_shared_slug",
+            "slug",
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_threat_actors_org_slug",
+            "organization_id",
+            "slug",
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+        Index("ix_threat_actors_actor_type", "actor_type"),
+        Index("ix_threat_actors_activity_status", "activity_status"),
+        Index("ix_threat_actors_motivation", "primary_motivation"),
+        Index("ix_threat_actors_org_updated_at", "organization_id", "updated_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    slug: Mapped[str] = mapped_column(String(160), nullable=False)
+    aliases: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    actor_type: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    sophistication: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    primary_motivation: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    suspected_origin: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    target_sectors: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    target_regions: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    mitre_techniques: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    activity_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attribution_confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="analyst_assessment",
+        server_default=text("'analyst_assessment'"),
+    )
+    classification: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="tlp_amber",
+        server_default=text("'tlp_amber'"),
+    )
+
+
+class ThreatActorEvidence(TimestampMixin, Base):
+    """Provenance-backed attribution evidence linked to a Threat Actor (M24)."""
+
+    __tablename__ = "threat_actor_evidence"
+    __table_args__ = (
+        CheckConstraint(
+            "evidence_type IN ('ioc_link', 'intel_item', 'certin_advisory', "
+            "'external_report', 'analyst_note')",
+            name="evidence_type_valid",
+        ),
+        CheckConstraint(
+            "(evidence_type = 'ioc_link' AND intelligence_item_id IS NULL "
+            "AND certin_advisory_id IS NULL) OR "
+            "(evidence_type = 'intel_item' AND ioc_id IS NULL "
+            "AND certin_advisory_id IS NULL) OR "
+            "(evidence_type = 'certin_advisory' AND ioc_id IS NULL "
+            "AND intelligence_item_id IS NULL) OR "
+            "(evidence_type IN ('external_report', 'analyst_note') AND ioc_id IS NULL "
+            "AND intelligence_item_id IS NULL AND certin_advisory_id IS NULL)",
+            name="target_fk_consistency",
+        ),
+        CheckConstraint("btrim(source_name) <> ''", name="source_name_not_blank"),
+        CheckConstraint("btrim(summary) <> ''", name="summary_not_blank"),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        Index("ix_threat_actor_ev_actor_created", "actor_id", "created_at"),
+        Index("ix_threat_actor_ev_ioc_id", "ioc_id"),
+        Index("ix_threat_actor_ev_intel_id", "intelligence_item_id"),
+        Index("ix_threat_actor_ev_certin_id", "certin_advisory_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    actor_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_actors.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    evidence_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    ioc_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("iocs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    intelligence_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    certin_advisory_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("certin_advisories.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

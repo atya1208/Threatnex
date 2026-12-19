@@ -122,6 +122,8 @@ def test_foundation_model_metadata_and_constraints() -> None:
         "iocs",
         "organizations",
         "saved_searches",
+        "threat_actor_evidence",
+        "threat_actors",
         "user_sessions",
         "user_settings",
         "users",
@@ -192,7 +194,7 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
 
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261219_0018"]
+    assert heads == ["20261219_0019"]
 
     initial = script.get_revision("20261217_0001")
     assert initial is not None
@@ -301,6 +303,12 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
     assert risk_rev.down_revision == "20261219_0017"
     assert callable(getattr(risk_rev.module, "upgrade", None))
     assert callable(getattr(risk_rev.module, "downgrade", None))
+
+    ta_rev = script.get_revision("20261219_0019")
+    assert ta_rev is not None
+    assert ta_rev.down_revision == "20261219_0018"
+    assert callable(getattr(ta_rev.module, "upgrade", None))
+    assert callable(getattr(ta_rev.module, "downgrade", None))
 
 
 @pytest.mark.postgres_integration
