@@ -12,6 +12,7 @@ from app.core.database import DatabaseManager
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.modules.security.headers import SecurityHeadersMiddleware
 
 
 def create_app(
@@ -53,6 +54,7 @@ def create_app(
         allow_methods=["GET", "OPTIONS"],
         allow_headers=["X-Request-ID", "Content-Type"],
     )
+    app.add_middleware(SecurityHeadersMiddleware, env=resolved_settings.env)
     app.add_middleware(RequestContextMiddleware)
 
     register_exception_handlers(app)
