@@ -845,3 +845,38 @@ body {
 :root[data-density="compact"] .schema-table td {
   padding: 0.35rem 0.55rem;
 }
+
+.filter-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.6rem;
+}
+
+.epistemic-badge {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.epistemic-fact {
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+}
+
+.epistemic-claim {
+  background: var(--status-load-bg);
+  color: var(--status-load-text);
+}
+
+.epistemic-assessment {
+  background: var(--status-warn-bg);
+  color: var(--status-warn-text);
+}
+
+.epistemic-hypothesis {
+  background: var(--status-err-bg);
+  color: var(--status-err-text);
+}

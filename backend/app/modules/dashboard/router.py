@@ -11,7 +11,7 @@ from app.api.v1.system import _inspect_migrations
 from app.core.config import Settings
 from app.core.database import DatabaseManager
 from app.core.logging import redact_sensitive
-from app.db.models import AuditLog, User, UserSession
+from app.db.models import AnalystNote, AnalystTask, AuditLog, User, UserSession
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session, get_current_session
 from app.modules.users.rbac import Permission, has_permission
@@ -34,6 +34,9 @@ def get_dashboard_summary(
                 "active_users": 0,
                 "active_sessions": 0,
                 "audit_events_last_7d": 0,
+                "open_tasks": 0,
+                "high_priority_tasks": 0,
+                "total_notes": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -63,6 +66,29 @@ def get_dashboard_summary(
             .where(UserSession.organization_id == org_id)
             .where(UserSession.revoked_at.is_(None))
             .where(UserSession.expires_at > now)
+        ).scalar_one()
+        or 0
+    )
+    open_tasks = int(
+        db.execute(
+            select(func.count(AnalystTask.id))
+            .where(AnalystTask.organization_id == org_id)
+            .where(AnalystTask.status != "done")
+        ).scalar_one()
+        or 0
+    )
+    high_priority_tasks = int(
+        db.execute(
+            select(func.count(AnalystTask.id))
+            .where(AnalystTask.organization_id == org_id)
+            .where(AnalystTask.status != "done")
+            .where(AnalystTask.priority.in_(("high", "critical")))
+        ).scalar_one()
+        or 0
+    )
+    total_notes = int(
+        db.execute(
+            select(func.count(AnalystNote.id)).where(AnalystNote.organization_id == org_id)
         ).scalar_one()
         or 0
     )
@@ -109,6 +135,9 @@ def get_dashboard_summary(
             "active_users": active_users,
             "active_sessions": active_sessions,
             "audit_events_last_7d": audit_events_7d,
+            "open_tasks": open_tasks,
+            "high_priority_tasks": high_priority_tasks,
+            "total_notes": total_notes,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

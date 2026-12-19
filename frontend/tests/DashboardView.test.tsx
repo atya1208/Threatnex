@@ -49,6 +49,9 @@ describe("M06 DashboardView", () => {
           active_users: 6,
           active_sessions: 3,
           audit_events_last_7d: 14,
+          open_tasks: 5,
+          high_priority_tasks: 2,
+          total_notes: 8,
         },
         recent_audit_events: [
           {
@@ -81,6 +84,10 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("20261219_0004")).toBeInTheDocument();
     expect(screen.getByText("18.2 ms")).toBeInTheDocument();
     expect(screen.getByText("settings.updated")).toBeInTheDocument();
+    expect(screen.getByText("Open Tasks")).toBeInTheDocument();
+    expect(screen.getByText("High-Priority Tasks")).toBeInTheDocument();
+    expect(screen.getByText("Analyst Notes")).toBeInTheDocument();
+    expect(screen.getByText("8")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -91,6 +98,9 @@ describe("M06 DashboardView", () => {
           active_users: 3,
           active_sessions: 1,
           audit_events_last_7d: 0,
+          open_tasks: 1,
+          high_priority_tasks: 0,
+          total_notes: 2,
         },
         recent_audit_events: [],
         audit_restricted: true,

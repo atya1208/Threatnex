@@ -11,6 +11,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     func,
     text,
 )
@@ -277,3 +278,116 @@ class UserSettings(TimestampMixin, Base):
         default=False,
         server_default=text("false"),
     )
+
+
+class AnalystTask(TimestampMixin, Base):
+    """Org-scoped analyst task record (M07), protected by fail-closed RLS."""
+
+    __tablename__ = "analyst_tasks"
+    __table_args__ = (
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint(
+            "status IN ('todo', 'in_progress', 'blocked', 'done')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "priority IN ('low', 'medium', 'high', 'critical')",
+            name="priority_valid",
+        ),
+        Index("ix_analyst_tasks_organization_id", "organization_id"),
+        Index("ix_analyst_tasks_owner_user_id", "owner_user_id"),
+        Index("ix_analyst_tasks_org_status_priority", "organization_id", "status", "priority"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    owner_user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="todo",
+        server_default=text("'todo'"),
+    )
+    priority: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="medium",
+        server_default=text("'medium'"),
+    )
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @validates("title")
+    def _normalize_title(self, _key: str, value: str) -> str:
+        return value.strip()
+
+
+class AnalystNote(TimestampMixin, Base):
+    """Org-scoped analyst note with explicit epistemic label (M07), protected by RLS."""
+
+    __tablename__ = "analyst_notes"
+    __table_args__ = (
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint("btrim(content) <> ''", name="content_not_blank"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        Index("ix_analyst_notes_organization_id", "organization_id"),
+        Index("ix_analyst_notes_author_user_id", "author_user_id"),
+        Index("ix_analyst_notes_task_id", "task_id"),
+        Index("ix_analyst_notes_epistemic_label", "epistemic_label"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    author_user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    task_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("analyst_tasks.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="observed_fact",
+        server_default=text("'observed_fact'"),
+    )
+
+    @validates("title")
+    def _normalize_title(self, _key: str, value: str) -> str:
+        return value.strip()
+
+    @validates("content")
+    def _normalize_content(self, _key: str, value: str) -> str:
+        return value.strip()

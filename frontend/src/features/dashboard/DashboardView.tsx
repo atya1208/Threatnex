@@ -8,6 +8,9 @@ interface DashboardSummary {
     active_users: number;
     active_sessions: number;
     audit_events_last_7d: number;
+    open_tasks: number;
+    high_priority_tasks: number;
+    total_notes: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -143,6 +146,18 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Audit Events (7d)</dt>
               <dd>{data.audit_restricted ? "Restricted" : data.kpis.audit_events_last_7d}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Open Tasks</dt>
+              <dd>{data.kpis.open_tasks}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>High-Priority Tasks</dt>
+              <dd>{data.kpis.high_priority_tasks}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Analyst Notes</dt>
+              <dd>{data.kpis.total_notes}</dd>
             </div>
           </div>
 

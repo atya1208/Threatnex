@@ -9,9 +9,18 @@ import { SettingsView } from "../features/settings/SettingsView";
 import type { UserPreferences } from "../features/settings/SettingsView";
 import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
 import { UsersManagementView } from "../features/users/UsersManagementView";
+import { WorkspaceView } from "../features/workspace/WorkspaceView";
 
 type ThemeMode = "dark" | "light";
-type RouteId = "status" | "dashboard" | "schema" | "auth" | "users" | "audit" | "settings";
+type RouteId =
+  | "status"
+  | "dashboard"
+  | "workspace"
+  | "schema"
+  | "auth"
+  | "users"
+  | "audit"
+  | "settings";
 
 interface NavItem {
   id: RouteId;
@@ -25,6 +34,12 @@ const THEME_STORAGE_KEY = "threatnex-theme";
 const NAV_ITEMS: NavItem[] = [
   { id: "status", label: "System Status", protected: false, subtitle: "Live backend & DB probes" },
   { id: "dashboard", label: "Dashboard", protected: true, subtitle: "Org KPIs & activity" },
+  {
+    id: "workspace",
+    label: "Workspace",
+    protected: true,
+    subtitle: "Tasks & epistemic notes",
+  },
   {
     id: "schema",
     label: "Schema & Migrations",
@@ -60,6 +75,7 @@ function parseRouteFromHash(): RouteId {
   if (
     raw === "status" ||
     raw === "dashboard" ||
+    raw === "workspace" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -226,7 +242,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">M05 Shell · M08 Audit (v0.2.2)</span>
+          <span className="module-pill">Phase 1 Foundation · M01–M10 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -285,6 +301,12 @@ export function App() {
             ) : (
               renderProtectedNotice("Dashboard")
             ))}
+          {route === "workspace" &&
+            (currentUser ? (
+              <WorkspaceView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Workspace")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -312,8 +334,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          M02–M06, M08–M10 foundation active. Analyst Workspace (M07) and Phase 2 (M11+) remain
-          paused awaiting owner sign-off.
+          Phase 1 (M01–M10) foundation active. Phase 2 (M11+) remains paused awaiting owner
+          review.
         </footer>
       </div>
     </div>
