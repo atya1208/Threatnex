@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.db.models import User, UserSession
+from app.db.rls import auth_lookup_scope, set_tenant_context
 from app.modules.auth import repository
 from app.modules.security.crypto import (
     generate_csrf_token,
@@ -104,10 +105,16 @@ def authenticate_user(
 ) -> IssuedSession:
     """Authenticate an active user with Argon2id, lockout (423), and SHA-256 session storage."""
     now = _utcnow()
-    user = repository.get_user_by_email_for_login(db, email)
+    with auth_lookup_scope(db):
+        user = repository.get_user_by_email_for_login(db, email)
     if user is None or not user.password_hash:
         verify_password(password, _DUMMY_PASSWORD_HASH)
         raise AuthError(401, "INVALID_CREDENTIALS", "Invalid email or password.")
+
+    # Bind transaction-local tenant RLS context before any user/session mutation.
+    if user.organization_id is None:
+        raise AuthError(403, "TENANT_REQUIRED", "Account is not assigned to an organization.")
+    set_tenant_context(db, user.organization_id, actor_user_id=user.id)
 
     if user.locked_until is not None:
         locked_until = user.locked_until
@@ -171,7 +178,14 @@ def resolve_active_session(
     if not raw_session_token:
         return None
     token_hash = hash_token_sha256(raw_session_token)
-    return repository.get_active_session_by_token_hash(db, token_hash, now=_utcnow())
+    with auth_lookup_scope(db):
+        resolved = repository.get_active_session_by_token_hash(db, token_hash, now=_utcnow())
+    if resolved is None:
+        return None
+    sess, user = resolved
+    if user.organization_id is not None:
+        set_tenant_context(db, user.organization_id, actor_user_id=user.id)
+    return sess, user
 
 
 def verify_session_csrf(session_record: UserSession, provided_csrf_token: str | None) -> bool:

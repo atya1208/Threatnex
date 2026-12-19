@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AuthPanel } from "../features/auth/AuthPanel";
+import type { AuthUser } from "../features/auth/types";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
 import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
+import { UsersManagementView } from "../features/users/UsersManagementView";
 
 type ThemeMode = "dark" | "light";
 
@@ -27,6 +29,13 @@ function getInitialTheme(): ThemeMode {
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [csrfToken, setCsrfToken] = useState<string | null>(null);
+
+  const handleAuthChange = useCallback((user: AuthUser | null, token: string | null) => {
+    setCurrentUser(user);
+    setCsrfToken(token);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -58,19 +67,20 @@ export function App() {
             {theme === "dark" ? "Light Mode" : "Dark Mode"}
           </button>
         </div>
-        <span className="module-pill">M03 — Authentication &amp; M09 Security Foundation (v0.2.2)</span>
+        <span className="module-pill">M04 — User &amp; Role Management + RLS (v0.2.2)</span>
       </header>
 
       <main className="main-stack">
-        <AuthPanel />
+        <AuthPanel onAuthChange={handleAuthChange} />
+        <UsersManagementView currentUser={currentUser} csrfToken={csrfToken} />
         <SystemStatusPanel />
         <SchemaInspectorPanel />
       </main>
 
       <footer className="footer-note">
-        M02 database foundation, M09 security baseline, and M03 authentication active. RBAC &amp;
-        RLS (M04), operations shell (M05), audit log (M08), and cross-platform PWA validation (M45)
-        arrive in later modules.
+        M02 database, M09 security, M03 authentication, and M04 RBAC/RLS active. Operations shell
+        (M05), dashboard (M06), audit log UI (M08), and PWA validation (M45) arrive in later
+        modules.
       </footer>
     </div>
   );

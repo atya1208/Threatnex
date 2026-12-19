@@ -51,6 +51,7 @@ def _to_public_user(user: User) -> PublicUserResponse:
         id=user.id,
         email=user.email,
         display_name=user.display_name,
+        role=user.role,
         organization_id=user.organization_id,
         is_active=user.is_active,
         last_login_at=user.last_login_at,

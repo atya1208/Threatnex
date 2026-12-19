@@ -11,8 +11,10 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
@@ -68,8 +70,10 @@ class User(TimestampMixin, Base):
             name="email_normalized",
         ),
         CheckConstraint("failed_login_attempts >= 0", name="failed_login_non_negative"),
+        CheckConstraint("role IN ('admin', 'analyst', 'viewer')", name="role_valid"),
         Index("ix_users_organization_id", "organization_id"),
         Index("ix_users_is_active", "is_active"),
+        Index("ix_users_org_role_active", "organization_id", "role", "is_active"),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -85,6 +89,12 @@ class User(TimestampMixin, Base):
     )
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="viewer",
+        server_default=text("'viewer'"),
+    )
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     failed_login_attempts: Mapped[int] = mapped_column(
         Integer,
@@ -164,4 +174,47 @@ class WorkspaceState(TimestampMixin, Base):
         PG_UUID(as_uuid=True),
         ForeignKey("organizations.id", ondelete="SET NULL"),
         nullable=True,
+    )
+
+
+class AuditLog(Base):
+    """Append-only, org-scoped audit event record with redacted JSONB details."""
+
+    __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("ix_audit_logs_organization_id", "organization_id"),
+        Index("ix_audit_logs_actor_user_id", "actor_user_id"),
+        Index("ix_audit_logs_action", "action"),
+        Index("ix_audit_logs_created_at", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    actor_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    action: Mapped[str] = mapped_column(String(80), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    details: Mapped[dict[str, object]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )

@@ -2,6 +2,7 @@ export interface AuthUser {
   id: string;
   email: string;
   display_name: string | null;
+  role?: "admin" | "analyst" | "viewer";
   organization_id: string | null;
   is_active: boolean;
   last_login_at: string | null;

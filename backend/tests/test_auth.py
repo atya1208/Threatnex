@@ -116,6 +116,7 @@ class _InMemoryAuthStore:
             organization_id=org.id,
             email=email,
             display_name=display_name,
+            role="admin",
             password_hash=password_hash,
             failed_login_attempts=0,
             is_active=True,

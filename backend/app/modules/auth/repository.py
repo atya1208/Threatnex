@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import Organization, User, UserSession, WorkspaceState
+from app.db.rls import set_tenant_context
 
 
 def get_workspace_state(session: Session, *, for_update: bool = False) -> WorkspaceState | None:
@@ -79,10 +80,14 @@ def create_bootstrap_workspace(
     session.add(org)
     session.flush()
 
+    # Bind RLS tenant context to the new org before inserting admin user & session.
+    set_tenant_context(session, org.id)
+
     user = User(
         organization_id=org.id,
         email=email.strip().lower(),
         display_name=display_name.strip(),
+        role="admin",
         password_hash=password_hash,
         is_active=True,
         failed_login_attempts=0,

@@ -603,3 +603,44 @@ body {
 .form-field-wide {
   grid-column: 1 / -1;
 }
+
+.ok-box {
+  border: 1px solid var(--status-ok-text);
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  border-radius: 8px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+.invite-block {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 1rem;
+}
+
+.compact-select {
+  width: auto;
+  min-width: 6.5rem;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 50;
+}
+
+.modal-card {
+  width: min(100%, 28rem);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}

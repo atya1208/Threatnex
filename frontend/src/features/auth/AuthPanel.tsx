@@ -7,11 +7,15 @@ import {
   submitLogin,
   submitLogout,
 } from "./authApi";
-import type { AuthStatusResponse } from "./types";
+import type { AuthStatusResponse, AuthUser } from "./types";
 
 type PanelState = "loading" | "ready" | "error";
 
-export function AuthPanel() {
+interface AuthPanelProps {
+  onAuthChange?: (user: AuthUser | null, csrfToken: string | null) => void;
+}
+
+export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
   const isMountedRef = useRef(true);
   const [panelState, setPanelState] = useState<PanelState>("loading");
   const [status, setStatus] = useState<AuthStatusResponse | null>(null);
@@ -31,7 +35,7 @@ export function AuthPanel() {
     return () => {
       isMountedRef.current = false;
     };
-  }, []);
+  }, [onAuthChange]);
 
   const loadStatus = useCallback(async () => {
     setPanelState("loading");
@@ -41,6 +45,7 @@ export function AuthPanel() {
       if (!isMountedRef.current) return;
       setStatus(data);
       setCsrfToken(data.csrf_token ?? null);
+      onAuthChange?.(data.authenticated ? data.user : null, data.csrf_token ?? null);
       setPanelState("ready");
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
@@ -50,7 +55,7 @@ export function AuthPanel() {
         err instanceof AuthApiError ? err.message : "Unable to load authentication status."
       );
     }
-  }, []);
+  }, [onAuthChange]);
 
   useEffect(() => {
     void loadStatus();
@@ -78,6 +83,7 @@ export function AuthPanel() {
         user: result.user,
         csrf_token: result.csrf_token,
       });
+      onAuthChange?.(result.user, result.csrf_token);
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof AuthApiError ? err.message : "Bootstrap setup failed.");
@@ -102,6 +108,7 @@ export function AuthPanel() {
         user: result.user,
         csrf_token: result.csrf_token,
       });
+      onAuthChange?.(result.user, result.csrf_token);
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof AuthApiError ? err.message : "Sign-in failed.");
@@ -128,6 +135,7 @@ export function AuthPanel() {
         user: null,
         csrf_token: null,
       });
+      onAuthChange?.(null, null);
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof AuthApiError ? err.message : "Sign-out failed.");

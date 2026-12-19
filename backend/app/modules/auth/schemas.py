@@ -58,6 +58,7 @@ class PublicUserResponse(BaseModel):
     id: UUID
     email: str
     display_name: str | None
+    role: str
     organization_id: UUID | None
     is_active: bool
     last_login_at: datetime | None

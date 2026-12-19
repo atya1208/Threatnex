@@ -101,7 +101,13 @@ def test_session_scope_closes_on_success_and_rolls_back_on_exception() -> None:
 
 def test_foundation_model_metadata_and_constraints() -> None:
     tables = Base.metadata.tables
-    assert set(tables.keys()) == {"organizations", "user_sessions", "users", "workspace_state"}
+    assert set(tables.keys()) == {
+        "audit_logs",
+        "organizations",
+        "user_sessions",
+        "users",
+        "workspace_state",
+    }
 
     org_table = tables["organizations"]
     assert set(org_table.columns.keys()) == {
@@ -121,6 +127,7 @@ def test_foundation_model_metadata_and_constraints() -> None:
         "organization_id",
         "email",
         "display_name",
+        "role",
         "password_hash",
         "failed_login_attempts",
         "locked_until",
@@ -166,7 +173,7 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
 
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261219_0002"]
+    assert heads == ["20261219_0003"]
 
     initial = script.get_revision("20261217_0001")
     assert initial is not None
@@ -179,6 +186,12 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
     assert auth_rev.down_revision == "20261217_0001"
     assert callable(getattr(auth_rev.module, "upgrade", None))
     assert callable(getattr(auth_rev.module, "downgrade", None))
+
+    rbac_rev = script.get_revision("20261219_0003")
+    assert rbac_rev is not None
+    assert rbac_rev.down_revision == "20261219_0002"
+    assert callable(getattr(rbac_rev.module, "upgrade", None))
+    assert callable(getattr(rbac_rev.module, "downgrade", None))
 
 
 @pytest.mark.postgres_integration
