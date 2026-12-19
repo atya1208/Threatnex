@@ -85,6 +85,9 @@ const MalwareView = lazy(() =>
 const ProcessingView = lazy(() =>
   import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
 );
+const ReportsView = lazy(() =>
+  import("../features/reports/ReportsView").then((m) => ({ default: m.ReportsView }))
+);
 const RiskAssessmentView = lazy(() =>
   import("../features/risk-assessment/RiskAssessmentView").then((m) => ({
     default: m.RiskAssessmentView,
@@ -122,7 +125,7 @@ const WorkspaceView = lazy(() =>
 );
 
 type ThemeMode = "dark" | "light";
-type NavGroupId = "Command" | "Collection" | "Analysis" | "System";
+type NavGroupId = "Command" | "Collection" | "Analysis" | "Reporting" | "System";
 type RouteId =
   | "status"
   | "dashboard"
@@ -144,6 +147,7 @@ type RouteId =
   | "malware"
   | "campaigns"
   | "vulnerabilities"
+  | "reports"
   | "schema"
   | "auth"
   | "users"
@@ -161,7 +165,13 @@ interface NavItem {
 }
 
 const THEME_STORAGE_KEY = "threatnex-theme";
-const NAV_GROUP_ORDER: NavGroupId[] = ["Command", "Collection", "Analysis", "System"];
+const NAV_GROUP_ORDER: NavGroupId[] = [
+  "Command",
+  "Collection",
+  "Analysis",
+  "Reporting",
+  "System",
+];
 
 const NAV_ITEMS: NavItem[] = [
   // Command
@@ -319,6 +329,15 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "CVE registry, KEV & links (M27)",
     icon: IconAlertTriangle,
   },
+  // Reporting
+  {
+    id: "reports",
+    group: "Reporting",
+    label: "Report Studio",
+    protected: true,
+    subtitle: "16 templates & DOCX/PDF/HTML (P2)",
+    icon: IconWorkspace,
+  },
   // System
   {
     id: "status",
@@ -415,6 +434,7 @@ export function App() {
     Command: true,
     Collection: true,
     Analysis: true,
+    Reporting: true,
     System: true,
   });
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
@@ -718,7 +738,7 @@ export function App() {
 
           <div className="sidebar-footer">
             {!sidebarCollapsed && (
-              <span className="module-pill">M01–M27 · P1 Visual Foundation</span>
+              <span className="module-pill">M01–M27 · P1–P2 Report Studio</span>
             )}
             <button
               type="button"
@@ -931,6 +951,12 @@ export function App() {
                 ) : (
                   renderProtectedNotice("Vulnerability Intelligence")
                 ))}
+              {route === "reports" &&
+                (currentUser ? (
+                  <ReportsView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Report Studio")
+                ))}
               {route === "schema" && <SchemaInspectorPanel />}
               {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
               {route === "users" &&
@@ -959,9 +985,8 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M27 · P1 Visual Foundation (CTI Ops Center, optional low-resource snow,
-            command palette). P2 Report Studio &amp; Export Engine (M36–M37) next awaiting owner
-            review.
+            THREATNEX M01–M27 · P1 Visual Foundation · P2 Report Studio &amp; Export Engine
+            (M36–M37). P3 Threat Hunting Room (M30–M35) next awaiting owner review.
           </footer>
         </div>
       </div>

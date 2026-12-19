@@ -18,6 +18,9 @@ export default defineConfig({
           ) {
             return "phase3-intel";
           }
+          if (id.includes("/features/reports/")) {
+            return "p2-reports";
+          }
           if (
             id.includes("/features/iocs/") ||
             id.includes("/features/ioc-imports/") ||

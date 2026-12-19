@@ -27,6 +27,7 @@ from app.db.models import (
     IOCRiskAssessment,
     MalwareFamily,
     ThreatActor,
+    ThreatReport,
     User,
     UserSession,
     Vulnerability,
@@ -88,6 +89,8 @@ def get_dashboard_summary(
                 "active_campaigns": 0,
                 "total_vulnerabilities": 0,
                 "kev_vulnerabilities": 0,
+                "total_reports": 0,
+                "approved_reports": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -386,6 +389,20 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    total_reports = int(
+        db.execute(
+            select(func.count(ThreatReport.id)).where(ThreatReport.organization_id == org_id)
+        ).scalar_one()
+        or 0
+    )
+    approved_reports = int(
+        db.execute(
+            select(func.count(ThreatReport.id))
+            .where(ThreatReport.organization_id == org_id)
+            .where(ThreatReport.workflow_status == "approved")
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -463,6 +480,8 @@ def get_dashboard_summary(
             "active_campaigns": active_campaigns,
             "total_vulnerabilities": total_vulnerabilities,
             "kev_vulnerabilities": kev_vulnerabilities,
+            "total_reports": total_reports,
+            "approved_reports": approved_reports,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

@@ -1006,6 +1006,17 @@ export function VulnerabilitiesView({ currentUser, csrfToken }: VulnerabilitiesV
                 <p className="muted-line">Select a CVE record to inspect details and links.</p>
               ) : (
                 <>
+                  <div className="action-row">
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary action-btn-compact"
+                      onClick={() => {
+                        globalThis.location.hash = `#/reports?context=vulnerability&id=${encodeURIComponent(detail.id)}`;
+                      }}
+                    >
+                      Draft Report
+                    </button>
+                  </div>
                   <dl className="compact-dl">
                     <div>
                       <dt>CVE ID</dt>

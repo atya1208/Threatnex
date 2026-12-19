@@ -760,9 +760,20 @@ export function ThreatActorsView({ currentUser, csrfToken }: ThreatActorsViewPro
 
           {detail && (
             <div className="sub-card">
-              <h3 className="sub-card-title">
-                Attribution Evidence Ledger — {detail.name}
-              </h3>
+              <div className="sub-card-header">
+                <h3 className="sub-card-title">
+                  Attribution Evidence Ledger — {detail.name}
+                </h3>
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary action-btn-compact"
+                  onClick={() => {
+                    globalThis.location.hash = `#/reports?context=threat_actor&id=${encodeURIComponent(detail.id)}`;
+                  }}
+                >
+                  Draft Report
+                </button>
+              </div>
               <div className="flag-row">
                 <span className="epistemic-badge epistemic-claim">{detail.epistemic_label}</span>
                 <span className="tiny-pill tiny-pill-muted">

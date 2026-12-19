@@ -83,6 +83,8 @@ describe("M06 DashboardView", () => {
           active_campaigns: 41,
           total_vulnerabilities: 43,
           kev_vulnerabilities: 45,
+          total_reports: 47,
+          approved_reports: 49,
         },
         recent_audit_events: [
           {
@@ -159,6 +161,10 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("43")).toBeInTheDocument();
     expect(screen.getByText("KEV CVEs")).toBeInTheDocument();
     expect(screen.getByText("45")).toBeInTheDocument();
+    expect(screen.getByText("Reports")).toBeInTheDocument();
+    expect(screen.getByText("47")).toBeInTheDocument();
+    expect(screen.getByText("Approved Reports")).toBeInTheDocument();
+    expect(screen.getByText("49")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -203,6 +209,8 @@ describe("M06 DashboardView", () => {
           active_campaigns: 0,
           total_vulnerabilities: 0,
           kev_vulnerabilities: 0,
+          total_reports: 0,
+          approved_reports: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

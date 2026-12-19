@@ -43,6 +43,8 @@ interface DashboardSummary {
     active_campaigns: number;
     total_vulnerabilities: number;
     kev_vulnerabilities: number;
+    total_reports: number;
+    approved_reports: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -363,6 +365,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               <h3 className="kpi-band-title">Workspace &amp; Organization</h3>
               <div className="action-row">
                 <QuickJump label="Workspace" route="workspace" onNavigate={onNavigate} />
+                <QuickJump label="Reports" route="reports" onNavigate={onNavigate} />
                 <QuickJump label="Audit Log" route="audit" onNavigate={onNavigate} />
               </div>
             </div>
@@ -394,6 +397,14 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               <div className="meta-item">
                 <dt>Analyst Notes</dt>
                 <dd>{data.kpis.total_notes}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Reports</dt>
+                <dd>{data.kpis.total_reports}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Approved Reports</dt>
+                <dd>{data.kpis.approved_reports}</dd>
               </div>
             </div>
           </div>

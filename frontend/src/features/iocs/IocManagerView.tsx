@@ -788,6 +788,15 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
                         >
                           Assess Risk
                         </button>
+                        <button
+                          type="button"
+                          className="action-btn action-btn-secondary action-btn-compact"
+                          onClick={() => {
+                            globalThis.location.hash = `#/reports?context=ioc&id=${encodeURIComponent(ioc.id)}`;
+                          }}
+                        >
+                          Draft Report
+                        </button>
                         {canManage && (
                           <>
                             <button

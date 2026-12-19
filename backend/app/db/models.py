@@ -2882,3 +2882,332 @@ class VulnerabilityLink(TimestampMixin, Base):
         server_default=text("'source_claim'"),
     )
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ThreatReport(TimestampMixin, Base):
+    """Org-private threat report record (P2 M36 Report Studio)."""
+
+    __tablename__ = "threat_reports"
+    __table_args__ = (
+        CheckConstraint("btrim(report_number) <> ''", name="report_num_not_blank"),
+        CheckConstraint("btrim(template_key) <> ''", name="template_not_blank"),
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint(
+            "workflow_status IN ('draft', 'reviewed', 'approved', 'superseded')",
+            name="status_valid",
+        ),
+        CheckConstraint("version_number >= 1", name="version_positive"),
+        CheckConstraint(
+            "classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="classification_valid",
+        ),
+        CheckConstraint(
+            "reporting_period_start IS NULL OR reporting_period_end IS NULL "
+            "OR reporting_period_end >= reporting_period_start",
+            name="period_valid",
+        ),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        CheckConstraint(
+            "source_context_type IN ('blank', 'ioc', 'threat_actor', 'malware', 'campaign', "
+            "'vulnerability', 'certin_advisory', 'intel_item', 'hunt_case')",
+            name="context_type_valid",
+        ),
+        Index(
+            "uq_threat_reports_org_num_ver",
+            "organization_id",
+            "report_number",
+            "version_number",
+            unique=True,
+        ),
+        Index(
+            "ix_threat_reports_org_status_updated",
+            "organization_id",
+            "workflow_status",
+            "updated_at",
+        ),
+        Index("ix_threat_reports_template_key", "template_key"),
+        Index("ix_threat_reports_context", "source_context_type", "source_context_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    parent_report_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_reports.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    report_number: Mapped[str] = mapped_column(String(64), nullable=False)
+    template_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    subtitle: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    workflow_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="draft", server_default=text("'draft'")
+    )
+    version_number: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    classification: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="tlp_amber", server_default=text("'tlp_amber'")
+    )
+    handling_note: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    reporting_period_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reporting_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="analyst_assessment",
+        server_default=text("'analyst_assessment'"),
+    )
+    source_context_type: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="blank", server_default=text("'blank'")
+    )
+    source_context_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    sections: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    detection_artifacts: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    visuals_config: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    author_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewer_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    approver_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_preserved: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    retention_hold_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ReportEvidenceLink(Base):
+    """Immutable provenance citation attached to a threat report (P2 M36)."""
+
+    __tablename__ = "report_evidence_links"
+    __table_args__ = (
+        CheckConstraint("btrim(citation_key) <> ''", name="citation_not_blank"),
+        CheckConstraint("btrim(title_snapshot) <> ''", name="title_not_blank"),
+        CheckConstraint("btrim(source_name_snapshot) <> ''", name="source_not_blank"),
+        CheckConstraint(
+            "entity_type IN ('ioc', 'intel_item', 'certin_advisory', 'threat_actor', "
+            "'malware', 'campaign', 'vulnerability', 'external_reference', 'analyst_note')",
+            name="entity_type_valid",
+        ),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        Index("uq_report_evidence_citation", "report_id", "citation_key", unique=True),
+        Index("ix_report_evidence_report_created", "report_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    report_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_reports.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    citation_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    ioc_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("iocs.id", ondelete="SET NULL"), nullable=True
+    )
+    intelligence_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    certin_advisory_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("certin_advisories.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    threat_actor_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_actors.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    malware_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("malware_families.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    campaign_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("campaigns.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    vulnerability_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("vulnerabilities.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    title_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    source_name_snapshot: Mapped[str] = mapped_column(String(160), nullable=False)
+    reference_url_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    defanged_indicator_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    observed_at_snapshot: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    collected_at_snapshot: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ReportVersion(Base):
+    """Immutable SHA-256 version snapshot of a threat report (P2 M36)."""
+
+    __tablename__ = "report_versions"
+    __table_args__ = (
+        CheckConstraint("version_number >= 1", name="version_positive"),
+        CheckConstraint(
+            "workflow_status IN ('draft', 'reviewed', 'approved', 'superseded')",
+            name="status_valid",
+        ),
+        CheckConstraint("snapshot_sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
+        Index("uq_report_versions_report_ver", "report_id", "version_number", unique=True),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    report_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_reports.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    workflow_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    snapshot_payload: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    snapshot_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    recorded_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    change_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ReportExportJob(Base):
+    """Audit ledger of DOCX/PDF/HTML report exports with SHA-256 integrity (P2 M37)."""
+
+    __tablename__ = "report_export_jobs"
+    __table_args__ = (
+        CheckConstraint("version_number >= 1", name="version_positive"),
+        CheckConstraint("export_format IN ('docx', 'pdf', 'html')", name="format_valid"),
+        CheckConstraint("visual_style IN ('monochrome_print', 'color_ops')", name="style_valid"),
+        CheckConstraint("status IN ('completed', 'failed')", name="status_valid"),
+        CheckConstraint("btrim(filename) <> ''", name="filename_not_blank"),
+        CheckConstraint(
+            "sha256_checksum IS NULL OR sha256_checksum ~ '^[0-9a-f]{64}$'",
+            name="sha256_hex",
+        ),
+        CheckConstraint("file_size_bytes >= 0", name="size_non_negative"),
+        Index("ix_report_export_jobs_report_exported", "report_id", "exported_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    report_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_reports.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    export_format: Mapped[str] = mapped_column(String(10), nullable=False)
+    visual_style: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="monochrome_print",
+        server_default=text("'monochrome_print'"),
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    sha256_checksum: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    file_size_bytes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    exported_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    exported_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

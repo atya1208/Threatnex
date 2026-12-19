@@ -590,6 +590,15 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
                       <span className={severityBadgeClass(adv.severity)}>{adv.severity}</span>
                       <span className="epistemic-badge epistemic-claim">{adv.epistemic_label}</span>
                       <span className="tiny-pill tiny-pill-muted">{adv.scope}</span>
+                      <button
+                        type="button"
+                        className="action-btn action-btn-secondary action-btn-compact"
+                        onClick={() => {
+                          globalThis.location.hash = `#/reports?context=certin_advisory&id=${encodeURIComponent(adv.id)}`;
+                        }}
+                      >
+                        Draft Report
+                      </button>
                     </div>
                     <div>
                       {href ? (
