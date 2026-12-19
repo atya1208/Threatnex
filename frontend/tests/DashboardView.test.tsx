@@ -56,6 +56,8 @@ describe("M06 DashboardView", () => {
           enabled_sources: 4,
           total_intel_items: 15,
           failing_sources: 1,
+          total_certin_advisories: 9,
+          critical_high_certin_advisories: 4,
         },
         recent_audit_events: [
           {
@@ -97,6 +99,9 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Intel Items")).toBeInTheDocument();
     expect(screen.getByText("15")).toBeInTheDocument();
     expect(screen.getByText("Failing Sources")).toBeInTheDocument();
+    expect(screen.getByText("CERT-In Advisories")).toBeInTheDocument();
+    expect(screen.getByText("9")).toBeInTheDocument();
+    expect(screen.getByText("CERT-In Crit/High")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -114,6 +119,8 @@ describe("M06 DashboardView", () => {
           enabled_sources: 6,
           total_intel_items: 0,
           failing_sources: 0,
+          total_certin_advisories: 0,
+          critical_high_certin_advisories: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

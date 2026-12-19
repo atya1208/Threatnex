@@ -637,3 +637,121 @@ class FeedFetchRun(Base):
         server_default=func.now(),
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CertInAdvisory(TimestampMixin, Base):
+    """CERT-In advisory record with hybrid shared/org-scoped RLS (M13)."""
+
+    __tablename__ = "certin_advisories"
+    __table_args__ = (
+        CheckConstraint("btrim(advisory_id) <> ''", name="advisory_id_not_blank"),
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint("btrim(original_url) <> ''", name="original_url_not_blank"),
+        CheckConstraint(
+            "advisory_type IN ('vulnerability_note', 'security_advisory', 'alert', 'guideline')",
+            name="advisory_type_valid",
+        ),
+        CheckConstraint(
+            "severity IN ('critical', 'high', 'medium', 'low', 'info', 'unknown')",
+            name="severity_valid",
+        ),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        CheckConstraint(
+            "triage_status IN ('new', 'reviewing', 'actionable', 'mitigated', 'archived')",
+            name="triage_status_valid",
+        ),
+        Index("ix_certin_advisories_severity", "severity"),
+        Index("ix_certin_advisories_advisory_type", "advisory_type"),
+        Index("ix_certin_advisories_triage_status", "triage_status"),
+        Index("ix_certin_advisories_published_at", "published_at"),
+        Index("ix_certin_advisories_organization_id", "organization_id"),
+        Index(
+            "uq_certin_advisories_shared_id",
+            text("upper(advisory_id)"),
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_certin_advisories_org_id",
+            "organization_id",
+            text("upper(advisory_id)"),
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    source_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_sources.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    intelligence_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    advisory_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    advisory_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    severity: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="unknown",
+        server_default=text("'unknown'"),
+    )
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    affected_software: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    cve_ids: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    original_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    triage_status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="new",
+        server_default=text("'new'"),
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    @validates("advisory_id")
+    def _normalize_advisory_id(self, _key: str, value: str) -> str:
+        return value.strip().upper()

@@ -99,6 +99,7 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
     # Order: total_users, active_users, active_sessions,
     # open_tasks, high_priority_tasks, total_notes,
     # total_sources, enabled_sources, total_intel_items, failing_sources,
+    # total_certin_advisories, critical_high_certin_advisories,
     # audit_events_7d, recent_rows
     responses = [
         _ExecResult(scalar=5),
@@ -111,6 +112,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         _ExecResult(scalar=5),
         _ExecResult(scalar=42),
         _ExecResult(scalar=1),
+        _ExecResult(scalar=10),
+        _ExecResult(scalar=4),
         _ExecResult(scalar=11),
         _ExecResult(rows=[audit_entry]),
     ]
@@ -133,14 +136,16 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         "enabled_sources": 5,
         "total_intel_items": 42,
         "failing_sources": 1,
+        "total_certin_advisories": 10,
+        "critical_high_certin_advisories": 4,
     }
     assert body["audit_restricted"] is False
     assert len(body["recent_audit_events"]) == 1
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0007"
-    assert body["system"]["total_migrations"] == 7
+    assert body["system"]["schema_head"] == "20261219_0008"
+    assert body["system"]["total_migrations"] == 8
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(
@@ -168,6 +173,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
         _ExecResult(4),
         _ExecResult(19),
         _ExecResult(1),
+        _ExecResult(8),
+        _ExecResult(3),
     ]
     client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
 
@@ -185,6 +192,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
     assert body["kpis"]["enabled_sources"] == 4
     assert body["kpis"]["total_intel_items"] == 19
     assert body["kpis"]["failing_sources"] == 1
+    assert body["kpis"]["total_certin_advisories"] == 8
+    assert body["kpis"]["critical_high_certin_advisories"] == 3
 
 
 def test_dashboard_summary_without_org_returns_empty_restricted() -> None:

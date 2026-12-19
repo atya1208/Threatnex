@@ -15,6 +15,7 @@ from app.db.models import (
     AnalystNote,
     AnalystTask,
     AuditLog,
+    CertInAdvisory,
     IntelligenceItem,
     IntelligenceSource,
     User,
@@ -49,6 +50,8 @@ def get_dashboard_summary(
                 "enabled_sources": 0,
                 "total_intel_items": 0,
                 "failing_sources": 0,
+                "total_certin_advisories": 0,
+                "critical_high_certin_advisories": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -135,6 +138,21 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    visible_certin = or_(
+        CertInAdvisory.organization_id.is_(None),
+        CertInAdvisory.organization_id == org_id,
+    )
+    total_certin_advisories = int(
+        db.execute(select(func.count(CertInAdvisory.id)).where(visible_certin)).scalar_one() or 0
+    )
+    critical_high_certin_advisories = int(
+        db.execute(
+            select(func.count(CertInAdvisory.id))
+            .where(visible_certin)
+            .where(CertInAdvisory.severity.in_(("critical", "high")))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -185,6 +203,8 @@ def get_dashboard_summary(
             "enabled_sources": enabled_sources,
             "total_intel_items": total_intel_items,
             "failing_sources": failing_sources,
+            "total_certin_advisories": total_certin_advisories,
+            "critical_high_certin_advisories": critical_high_certin_advisories,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

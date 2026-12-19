@@ -3,6 +3,7 @@ import { AuditLogView } from "../features/audit/AuditLogView";
 import { AuthPanel } from "../features/auth/AuthPanel";
 import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
 import type { AuthUser } from "../features/auth/types";
+import { CertInView } from "../features/certin/CertInView";
 import { DashboardView } from "../features/dashboard/DashboardView";
 import { FeedsView } from "../features/feeds/FeedsView";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
@@ -20,6 +21,7 @@ type RouteId =
   | "workspace"
   | "sources"
   | "feeds"
+  | "certin"
   | "schema"
   | "auth"
   | "users"
@@ -55,6 +57,12 @@ const NAV_ITEMS: NavItem[] = [
     label: "Feed Engine",
     protected: true,
     subtitle: "Ingested items & health (M12)",
+  },
+  {
+    id: "certin",
+    label: "CERT-In Center",
+    protected: true,
+    subtitle: "India CERT advisories (M13)",
   },
   {
     id: "schema",
@@ -94,6 +102,7 @@ function parseRouteFromHash(): RouteId {
     raw === "workspace" ||
     raw === "sources" ||
     raw === "feeds" ||
+    raw === "certin" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -260,7 +269,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 2 Active · M01–M12 (v0.2.2)</span>
+          <span className="module-pill">Phase 2 Active · M01–M13 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -337,6 +346,12 @@ export function App() {
             ) : (
               renderProtectedNotice("Feed Engine")
             ))}
+          {route === "certin" &&
+            (currentUser ? (
+              <CertInView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("CERT-In Center")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -364,8 +379,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10), M11 Source Registry &amp; M12 Feed Engine active. Normalization &amp;
-          entity extraction (M13+) remain paused awaiting owner review.
+          Phase 1 (M01–M10) &amp; Phase 2 M11–M13 (CERT-In Advisory Center) active. Global
+          Intelligence Feed (M14+) remains paused awaiting owner review.
         </footer>
       </div>
     </div>
