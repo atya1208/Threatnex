@@ -62,6 +62,8 @@ describe("M06 DashboardView", () => {
           stale_sources: 2,
           processed_intel_items: 18,
           pending_processing_items: 4,
+          total_correlations: 11,
+          duplicate_links: 6,
         },
         recent_audit_events: [
           {
@@ -112,6 +114,9 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Processed Items")).toBeInTheDocument();
     expect(screen.getByText("18")).toBeInTheDocument();
     expect(screen.getByText("Pending Processing")).toBeInTheDocument();
+    expect(screen.getByText("Correlations")).toBeInTheDocument();
+    expect(screen.getByText("11")).toBeInTheDocument();
+    expect(screen.getByText("Duplicate Links")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -135,6 +140,8 @@ describe("M06 DashboardView", () => {
           stale_sources: 0,
           processed_intel_items: 0,
           pending_processing_items: 0,
+          total_correlations: 0,
+          duplicate_links: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

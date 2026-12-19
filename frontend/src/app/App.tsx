@@ -4,6 +4,7 @@ import { AuthPanel } from "../features/auth/AuthPanel";
 import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
 import type { AuthUser } from "../features/auth/types";
 import { CertInView } from "../features/certin/CertInView";
+import { CorrelationView } from "../features/correlation/CorrelationView";
 import { DashboardView } from "../features/dashboard/DashboardView";
 import { FeedsView } from "../features/feeds/FeedsView";
 import { GlobalFeedView } from "../features/global-feed/GlobalFeedView";
@@ -28,6 +29,7 @@ type RouteId =
   | "global-feed"
   | "search"
   | "processing"
+  | "correlations"
   | "schema"
   | "auth"
   | "users"
@@ -89,6 +91,12 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "Normalize & extract IOCs (M16)",
   },
   {
+    id: "correlations",
+    label: "Correlations",
+    protected: true,
+    subtitle: "Dedup & shared signals (M17)",
+  },
+  {
     id: "schema",
     label: "Schema & Migrations",
     protected: false,
@@ -130,6 +138,7 @@ function parseRouteFromHash(): RouteId {
     raw === "global-feed" ||
     raw === "search" ||
     raw === "processing" ||
+    raw === "correlations" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -296,7 +305,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 2 Active · M01–M16 (v0.2.2)</span>
+          <span className="module-pill">Phase 2 Active · M01–M17 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -397,6 +406,12 @@ export function App() {
             ) : (
               renderProtectedNotice("Content Processing")
             ))}
+          {route === "correlations" &&
+            (currentUser ? (
+              <CorrelationView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Correlations")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -424,8 +439,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10) &amp; Phase 2 M11–M16 (Content Processing Engine) active. Deduplication
-          &amp; Correlation (M17+) remains paused awaiting owner review.
+          Phase 1 (M01–M10) &amp; Phase 2 M11–M17 (Deduplication &amp; Correlation) active.
+          Intelligence Bookmark &amp; Archive (M18+) remains paused awaiting owner review.
         </footer>
       </div>
     </div>

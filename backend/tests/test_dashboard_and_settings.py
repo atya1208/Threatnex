@@ -102,6 +102,7 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
     # total_certin_advisories, critical_high_certin_advisories,
     # global_feed_items, all_visible_sources (for stale count),
     # processed_intel_items, pending_processing_items,
+    # total_correlations, duplicate_links,
     # audit_events_7d, recent_rows
     class _SourcesExec:
         def scalars(self) -> _SourcesExec:
@@ -127,6 +128,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         _SourcesExec(),
         _ExecResult(scalar=30),
         _ExecResult(scalar=12),
+        _ExecResult(scalar=8),
+        _ExecResult(scalar=3),
         _ExecResult(scalar=11),
         _ExecResult(rows=[audit_entry]),
     ]
@@ -155,14 +158,16 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         "stale_sources": 0,
         "processed_intel_items": 30,
         "pending_processing_items": 12,
+        "total_correlations": 8,
+        "duplicate_links": 3,
     }
     assert body["audit_restricted"] is False
     assert len(body["recent_audit_events"]) == 1
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0011"
-    assert body["system"]["total_migrations"] == 11
+    assert body["system"]["schema_head"] == "20261219_0012"
+    assert body["system"]["total_migrations"] == 12
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(
@@ -203,6 +208,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
         _SourcesExec(),
         _ExecResult(15),
         _ExecResult(4),
+        _ExecResult(5),
+        _ExecResult(2),
     ]
     client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
 
@@ -226,6 +233,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
     assert body["kpis"]["stale_sources"] == 0
     assert body["kpis"]["processed_intel_items"] == 15
     assert body["kpis"]["pending_processing_items"] == 4
+    assert body["kpis"]["total_correlations"] == 5
+    assert body["kpis"]["duplicate_links"] == 2
 
 
 def test_dashboard_summary_without_org_returns_empty_restricted() -> None:

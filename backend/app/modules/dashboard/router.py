@@ -16,6 +16,7 @@ from app.db.models import (
     AnalystTask,
     AuditLog,
     CertInAdvisory,
+    IntelligenceCorrelation,
     IntelligenceItem,
     IntelligenceSource,
     User,
@@ -57,6 +58,8 @@ def get_dashboard_summary(
                 "stale_sources": 0,
                 "processed_intel_items": 0,
                 "pending_processing_items": 0,
+                "total_correlations": 0,
+                "duplicate_links": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -188,6 +191,24 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    visible_correlations = or_(
+        IntelligenceCorrelation.organization_id.is_(None),
+        IntelligenceCorrelation.organization_id == org_id,
+    )
+    total_correlations = int(
+        db.execute(
+            select(func.count(IntelligenceCorrelation.id)).where(visible_correlations)
+        ).scalar_one()
+        or 0
+    )
+    duplicate_links = int(
+        db.execute(
+            select(func.count(IntelligenceCorrelation.id))
+            .where(visible_correlations)
+            .where(IntelligenceCorrelation.relation_type.in_(("exact_duplicate", "near_duplicate")))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -244,6 +265,8 @@ def get_dashboard_summary(
             "stale_sources": stale_sources,
             "processed_intel_items": processed_intel_items,
             "pending_processing_items": pending_processing_items,
+            "total_correlations": total_correlations,
+            "duplicate_links": duplicate_links,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

@@ -21,6 +21,8 @@ interface DashboardSummary {
     stale_sources: number;
     processed_intel_items: number;
     pending_processing_items: number;
+    total_correlations: number;
+    duplicate_links: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -208,6 +210,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Pending Processing</dt>
               <dd>{data.kpis.pending_processing_items}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Correlations</dt>
+              <dd>{data.kpis.total_correlations}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Duplicate Links</dt>
+              <dd>{data.kpis.duplicate_links}</dd>
             </div>
           </div>
 

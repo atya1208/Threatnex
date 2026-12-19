@@ -7,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -981,6 +982,168 @@ class ContentProcessingRun(Base):
         Integer, nullable=False, default=0, server_default=text("0")
     )
     items_failed: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IntelligenceCorrelation(TimestampMixin, Base):
+    """Transparent deduplication & correlation link between two intelligence items (M17)."""
+
+    __tablename__ = "intelligence_correlations"
+    __table_args__ = (
+        CheckConstraint("left_item_id < right_item_id", name="left_lt_right"),
+        CheckConstraint(
+            "relation_type IN "
+            "('exact_duplicate', 'near_duplicate', 'shared_ioc', 'shared_cve', 'shared_mitre')",
+            name="relation_type_valid",
+        ),
+        CheckConstraint(
+            "similarity_score >= 0.0 AND similarity_score <= 1.0",
+            name="similarity_score_range",
+        ),
+        CheckConstraint(
+            "review_status IN ('auto_detected', 'confirmed', 'dismissed')",
+            name="review_status_valid",
+        ),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        Index(
+            "uq_intel_corr_shared_pair",
+            "left_item_id",
+            "right_item_id",
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_intel_corr_org_pair",
+            "organization_id",
+            "left_item_id",
+            "right_item_id",
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+        Index("ix_intelligence_correlations_left_item_id", "left_item_id"),
+        Index("ix_intelligence_correlations_right_item_id", "right_item_id"),
+        Index("ix_intelligence_correlations_relation_type", "relation_type"),
+        Index("ix_intelligence_correlations_review_status", "review_status"),
+        Index("ix_intelligence_correlations_organization_id", "organization_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    left_item_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    right_item_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    relation_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    similarity_score: Mapped[float] = mapped_column(Float, nullable=False)
+    match_reasons: Mapped[dict[str, object]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+    review_status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="auto_detected",
+        server_default=text("'auto_detected'"),
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="hypothesis",
+        server_default=text("'hypothesis'"),
+    )
+    detector_version: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="m17.1",
+        server_default=text("'m17.1'"),
+    )
+    reviewed_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CorrelationRun(Base):
+    """Audit/telemetry record for M17 deduplication & correlation runs (hybrid RLS)."""
+
+    __tablename__ = "correlation_runs"
+    __table_args__ = (
+        CheckConstraint("scope IN ('org', 'all')", name="scope_valid"),
+        CheckConstraint("status IN ('ok', 'error')", name="status_valid"),
+        CheckConstraint("items_compared >= 0", name="items_compared_non_negative"),
+        CheckConstraint("links_created >= 0", name="links_created_non_negative"),
+        CheckConstraint("links_updated >= 0", name="links_updated_non_negative"),
+        CheckConstraint(
+            "exact_duplicates_found >= 0",
+            name="exact_duplicates_found_non_negative",
+        ),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
+        Index("ix_correlation_runs_started_at", "started_at"),
+        Index("ix_correlation_runs_organization_id", "organization_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    triggered_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    scope: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    items_compared: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    links_created: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    links_updated: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    exact_duplicates_found: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )
     duration_ms: Mapped[int] = mapped_column(
