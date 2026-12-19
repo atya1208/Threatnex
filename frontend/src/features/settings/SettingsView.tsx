@@ -16,6 +16,33 @@ export interface UserPreferences {
   ai_assistant_enabled: boolean;
   background_effect: BackgroundEffect;
   reduced_motion_override: ReducedMotionOverride;
+  preferred_sectors?: string[];
+  preferred_regions?: string[];
+}
+
+const QUICK_INTEREST_SECTORS = [
+  "defence",
+  "government",
+  "bfsi",
+  "telecom",
+  "energy",
+  "healthcare",
+  "education",
+  "manufacturing",
+];
+const QUICK_INTEREST_REGIONS = ["india", "south_asia", "apac", "global"];
+
+function parseSlugList(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(",")) {
+    const slug = part.trim().toLowerCase();
+    if (slug && !seen.has(slug) && out.length < 20) {
+      seen.add(slug);
+      out.push(slug);
+    }
+  }
+  return out;
 }
 
 interface SettingsViewProps {
@@ -48,6 +75,8 @@ export function SettingsView({
   const [aiEnabled, setAiEnabled] = useState(false);
   const [backgroundEffect, setBackgroundEffect] = useState<BackgroundEffect>("none");
   const [motionOverride, setMotionOverride] = useState<ReducedMotionOverride>("system");
+  const [preferredSectorsText, setPreferredSectorsText] = useState("");
+  const [preferredRegionsText, setPreferredRegionsText] = useState("");
   const osReduced = readPrefersReducedMotion();
 
   const [loading, setLoading] = useState(false);
@@ -86,6 +115,8 @@ export function SettingsView({
       setAiEnabled(data.ai_assistant_enabled);
       setBackgroundEffect(data.background_effect ?? "none");
       setMotionOverride(data.reduced_motion_override ?? "system");
+      setPreferredSectorsText((data.preferred_sectors ?? []).join(", "));
+      setPreferredRegionsText((data.preferred_regions ?? []).join(", "));
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof Error ? err.message : "Unable to load preferences.");
@@ -128,6 +159,8 @@ export function SettingsView({
           ai_assistant_enabled: aiEnabled,
           background_effect: backgroundEffect,
           reduced_motion_override: motionOverride,
+          preferred_sectors: parseSlugList(preferredSectorsText),
+          preferred_regions: parseSlugList(preferredRegionsText),
         }),
         signal: controller.signal,
       });
@@ -151,6 +184,8 @@ export function SettingsView({
       setAiEnabled(saved.ai_assistant_enabled);
       setBackgroundEffect(saved.background_effect ?? "none");
       setMotionOverride(saved.reduced_motion_override ?? "system");
+      setPreferredSectorsText((saved.preferred_sectors ?? []).join(", "));
+      setPreferredRegionsText((saved.preferred_regions ?? []).join(", "));
       onPreferencesApplied?.(saved);
       setSavedNotice("Preferences saved.");
     } catch (err: unknown) {
@@ -285,6 +320,74 @@ export function SettingsView({
             )}
           </div>
 
+          <div className="sub-card">
+            <h3 className="sub-card-title">Analyst Intelligence Interests (P4)</h3>
+            <div className="form-grid">
+              <label className="form-field form-field-wide">
+                <span>Preferred Sectors (comma-separated, max 20)</span>
+                <input
+                  type="text"
+                  className="filter-input"
+                  placeholder="defence, government, bfsi"
+                  value={preferredSectorsText}
+                  disabled={loading || saving}
+                  onChange={(e) => setPreferredSectorsText(e.target.value)}
+                />
+              </label>
+              <label className="form-field form-field-wide">
+                <span>Preferred Regions (comma-separated, max 20)</span>
+                <input
+                  type="text"
+                  className="filter-input"
+                  placeholder="india, south_asia, global"
+                  value={preferredRegionsText}
+                  disabled={loading || saving}
+                  onChange={(e) => setPreferredRegionsText(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="flag-row">
+              {QUICK_INTEREST_SECTORS.map((sec) => {
+                const active = parseSlugList(preferredSectorsText).includes(sec);
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    className={`tab-btn ${active ? "tab-btn-active" : ""}`}
+                    onClick={() => {
+                      const current = parseSlugList(preferredSectorsText);
+                      const next = active
+                        ? current.filter((x) => x !== sec)
+                        : [...current, sec].slice(0, 20);
+                      setPreferredSectorsText(next.join(", "));
+                    }}
+                  >
+                    {sec}
+                  </button>
+                );
+              })}
+              {QUICK_INTEREST_REGIONS.map((reg) => {
+                const active = parseSlugList(preferredRegionsText).includes(reg);
+                return (
+                  <button
+                    key={reg}
+                    type="button"
+                    className={`tab-btn ${active ? "tab-btn-active" : ""}`}
+                    onClick={() => {
+                      const current = parseSlugList(preferredRegionsText);
+                      const next = active
+                        ? current.filter((x) => x !== reg)
+                        : [...current, reg].slice(0, 20);
+                      setPreferredRegionsText(next.join(", "));
+                    }}
+                  >
+                    {reg}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <label className="checkbox-row">
             <input
               type="checkbox"
@@ -294,6 +397,74 @@ export function SettingsView({
             />
             <span>Auto-defang IOCs when displaying indicators</span>
           </label>
+
+          <div className="sub-card">
+            <h3 className="sub-card-title">Analyst Intelligence Interests (P4)</h3>
+            <div className="form-grid">
+              <label className="form-field form-field-wide">
+                <span>Preferred Sectors (comma-separated, max 20)</span>
+                <input
+                  type="text"
+                  className="filter-input"
+                  placeholder="defence, government, bfsi"
+                  value={preferredSectorsText}
+                  disabled={loading || saving}
+                  onChange={(e) => setPreferredSectorsText(e.target.value)}
+                />
+              </label>
+              <label className="form-field form-field-wide">
+                <span>Preferred Regions (comma-separated, max 20)</span>
+                <input
+                  type="text"
+                  className="filter-input"
+                  placeholder="india, south_asia, global"
+                  value={preferredRegionsText}
+                  disabled={loading || saving}
+                  onChange={(e) => setPreferredRegionsText(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="flag-row">
+              {QUICK_INTEREST_SECTORS.map((sec) => {
+                const active = parseSlugList(preferredSectorsText).includes(sec);
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    className={`tab-btn ${active ? "tab-btn-active" : ""}`}
+                    onClick={() => {
+                      const current = parseSlugList(preferredSectorsText);
+                      const next = active
+                        ? current.filter((x) => x !== sec)
+                        : [...current, sec].slice(0, 20);
+                      setPreferredSectorsText(next.join(", "));
+                    }}
+                  >
+                    {sec}
+                  </button>
+                );
+              })}
+              {QUICK_INTEREST_REGIONS.map((reg) => {
+                const active = parseSlugList(preferredRegionsText).includes(reg);
+                return (
+                  <button
+                    key={reg}
+                    type="button"
+                    className={`tab-btn ${active ? "tab-btn-active" : ""}`}
+                    onClick={() => {
+                      const current = parseSlugList(preferredRegionsText);
+                      const next = active
+                        ? current.filter((x) => x !== reg)
+                        : [...current, reg].slice(0, 20);
+                      setPreferredRegionsText(next.join(", "));
+                    }}
+                  >
+                    {reg}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <label className="checkbox-row">
             <input

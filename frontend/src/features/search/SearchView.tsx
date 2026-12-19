@@ -411,9 +411,23 @@ export function SearchView({ currentUser, csrfToken }: SearchViewProps) {
           </p>
         </div>
         {currentUser && (
-          <span className="tiny-pill tiny-pill-muted">
-            {total} result(s) · {engine}
-          </span>
+          <div className="action-row">
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => {
+                const qParam = queryText.trim()
+                  ? `?q=${encodeURIComponent(queryText.trim())}`
+                  : "";
+                globalThis.location.hash = `#/recommendations${qParam}`;
+              }}
+            >
+              Explore Topic Recommendations
+            </button>
+            <span className="tiny-pill tiny-pill-muted">
+              {total} result(s) · {engine}
+            </span>
+          </div>
         )}
       </div>
 

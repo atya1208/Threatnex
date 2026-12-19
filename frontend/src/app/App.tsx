@@ -88,6 +88,11 @@ const MalwareView = lazy(() =>
 const ProcessingView = lazy(() =>
   import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
 );
+const TopicRecommenderView = lazy(() =>
+  import("../features/recommendations/TopicRecommenderView").then((m) => ({
+    default: m.TopicRecommenderView,
+  }))
+);
 const ReportsView = lazy(() =>
   import("../features/reports/ReportsView").then((m) => ({ default: m.ReportsView }))
 );
@@ -132,6 +137,7 @@ type NavGroupId = "Command" | "Collection" | "Analysis" | "Hunting" | "Reporting
 type RouteId =
   | "status"
   | "dashboard"
+  | "recommendations"
   | "workspace"
   | "sources"
   | "feeds"
@@ -187,6 +193,14 @@ const NAV_ITEMS: NavItem[] = [
     protected: true,
     subtitle: "Org KPIs & activity",
     icon: IconDashboard,
+  },
+  {
+    id: "recommendations",
+    group: "Command",
+    label: "Topic Recommender",
+    protected: true,
+    subtitle: "Deterministic CTI leads (P4)",
+    icon: IconCrosshair,
   },
   {
     id: "workspace",
@@ -858,6 +872,12 @@ export function App() {
                 ) : (
                   renderProtectedNotice("Dashboard")
                 ))}
+              {route === "recommendations" &&
+                (currentUser ? (
+                  <TopicRecommenderView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Topic Recommender")
+                ))}
               {route === "workspace" &&
                 (currentUser ? (
                   <WorkspaceView currentUser={currentUser} csrfToken={csrfToken} />
@@ -1007,7 +1027,7 @@ export function App() {
 
           <footer className="footer-note shell-footer">
             THREATNEX M01–M27 · P1 Visual Foundation · P2 Report Studio (M36–M37) · P3 Threat
-            Hunting Room (M30–M35). P4 Topic Recommender next awaiting owner review.
+            Hunting Room (M30–M35) · P4 Topic Recommender. P5 Provider-Adapter Hardening next.
           </footer>
         </div>
       </div>

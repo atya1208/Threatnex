@@ -87,6 +87,8 @@ describe("M06 DashboardView", () => {
           approved_reports: 49,
           total_hunt_cases: 51,
           active_hunt_cases: 53,
+          open_recommendations: 55,
+          converted_recommendations: 57,
         },
         recent_audit_events: [
           {
@@ -171,6 +173,11 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("51")).toBeInTheDocument();
     expect(screen.getByText("Active Hunts")).toBeInTheDocument();
     expect(screen.getByText("53")).toBeInTheDocument();
+    expect(screen.getByText("Open Topics")).toBeInTheDocument();
+    expect(screen.getByText("55")).toBeInTheDocument();
+    expect(screen.getByText("Converted Topics")).toBeInTheDocument();
+    expect(screen.getByText("57")).toBeInTheDocument();
+    expect(screen.getByText("Top Recommended Topics")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -219,6 +226,8 @@ describe("M06 DashboardView", () => {
           approved_reports: 0,
           total_hunt_cases: 0,
           active_hunt_cases: 0,
+          open_recommendations: 0,
+          converted_recommendations: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

@@ -24,6 +24,8 @@ def _to_response(record: UserSettings | None) -> UserSettingsResponse:
         ai_assistant_enabled=record.ai_assistant_enabled,
         background_effect=record.background_effect,  # type: ignore[arg-type]
         reduced_motion_override=record.reduced_motion_override,  # type: ignore[arg-type]
+        preferred_sectors=list(record.preferred_sectors or []),
+        preferred_regions=list(record.preferred_regions or []),
     )
 
 
@@ -67,6 +69,8 @@ def update_my_settings(
             ai_assistant_enabled=False,
             background_effect="none",
             reduced_motion_override="system",
+            preferred_sectors=[],
+            preferred_regions=[],
         )
         db.add(record)
 
@@ -79,6 +83,8 @@ def update_my_settings(
         "ai_assistant_enabled",
         "background_effect",
         "reduced_motion_override",
+        "preferred_sectors",
+        "preferred_regions",
     ):
         val = getattr(payload, field)
         if val is not None and getattr(record, field) != val:

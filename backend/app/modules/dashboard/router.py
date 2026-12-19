@@ -29,6 +29,8 @@ from app.db.models import (
     MalwareFamily,
     ThreatActor,
     ThreatReport,
+    TopicRecommendation,
+    TopicRecommendationDecision,
     User,
     UserSession,
     Vulnerability,
@@ -94,6 +96,8 @@ def get_dashboard_summary(
                 "approved_reports": 0,
                 "total_hunt_cases": 0,
                 "active_hunt_cases": 0,
+                "open_recommendations": 0,
+                "converted_recommendations": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -420,6 +424,39 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    total_recs = int(
+        db.execute(
+            select(func.count(TopicRecommendation.id)).where(
+                TopicRecommendation.organization_id == org_id
+            )
+        ).scalar_one()
+        or 0
+    )
+    closed_recs = int(
+        db.execute(
+            select(func.count(TopicRecommendationDecision.id))
+            .where(TopicRecommendationDecision.organization_id == org_id)
+            .where(
+                TopicRecommendationDecision.decision.in_(
+                    ("dismissed", "converted_to_hunt", "converted_to_report")
+                )
+            )
+        ).scalar_one()
+        or 0
+    )
+    converted_recommendations = int(
+        db.execute(
+            select(func.count(TopicRecommendationDecision.id))
+            .where(TopicRecommendationDecision.organization_id == org_id)
+            .where(
+                TopicRecommendationDecision.decision.in_(
+                    ("converted_to_hunt", "converted_to_report")
+                )
+            )
+        ).scalar_one()
+        or 0
+    )
+    open_recommendations = max(0, total_recs - closed_recs)
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -501,6 +538,8 @@ def get_dashboard_summary(
             "approved_reports": approved_reports,
             "total_hunt_cases": total_hunt_cases,
             "active_hunt_cases": active_hunt_cases,
+            "open_recommendations": open_recommendations,
+            "converted_recommendations": converted_recommendations,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

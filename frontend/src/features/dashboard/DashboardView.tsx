@@ -47,6 +47,8 @@ interface DashboardSummary {
     approved_reports: number;
     total_hunt_cases: number;
     active_hunt_cases: number;
+    open_recommendations: number;
+    converted_recommendations: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -97,6 +99,9 @@ function QuickJump({
 export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   const isMountedRef = useRef(true);
   const [data, setData] = useState<DashboardSummary | null>(null);
+  const [topRecs, setTopRecs] = useState<
+    Array<{ id: string; title: string; category: string; relevance_score: number; confidence: number }>
+  >([]);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -130,6 +135,28 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
       const json = (await resp.json()) as DashboardSummary;
       if (!isMountedRef.current) return;
       setData(json);
+      try {
+        const recResp = await globalThis.fetch(
+          `${apiBaseUrl}/recommendations?decision_state=active&limit=3`,
+          { method: "GET", headers: { Accept: "application/json" }, credentials: "include" }
+        );
+        if (recResp.ok) {
+          const recBody = (await recResp.json()) as {
+            items?: Array<{
+              id: string;
+              title: string;
+              category: string;
+              relevance_score: number;
+              confidence: number;
+            }>;
+          };
+          if (isMountedRef.current && Array.isArray(recBody.items)) {
+            setTopRecs(recBody.items.slice(0, 3));
+          }
+        }
+      } catch {
+        // Optional widget failure must not break Dashboard summary
+      }
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setData(null);
@@ -417,7 +444,47 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
                 <dt>Active Hunts</dt>
                 <dd>{data.kpis.active_hunt_cases}</dd>
               </div>
+              <div className="meta-item">
+                <dt>Open Topics</dt>
+                <dd>{data.kpis.open_recommendations}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Converted Topics</dt>
+                <dd>{data.kpis.converted_recommendations}</dd>
+              </div>
             </div>
+          </div>
+
+          <div className="sub-card">
+            <div className="sub-card-header">
+              <h3 className="sub-card-title">Top Recommended Topics</h3>
+              <a
+                href="#/recommendations"
+                className="action-btn action-btn-secondary action-btn-compact"
+              >
+                View All
+              </a>
+            </div>
+            {topRecs.length === 0 ? (
+              <p className="muted-line">
+                No active topic recommendations yet. Open Topic Recommender to generate leads from
+                local intelligence.
+              </p>
+            ) : (
+              <ul className="revision-list">
+                {topRecs.map((rec) => (
+                  <li key={rec.id} className="revision-item">
+                    <div className="revision-top">
+                      <span className="tiny-pill">{rec.category}</span>
+                      <span className="tiny-pill tiny-pill-muted">
+                        Score {rec.relevance_score} · Conf {rec.confidence}%
+                      </span>
+                    </div>
+                    <div className="revision-desc">{rec.title}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="summary-split">

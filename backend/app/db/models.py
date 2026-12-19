@@ -297,6 +297,18 @@ class UserSettings(TimestampMixin, Base):
         default="system",
         server_default=text("'system'"),
     )
+    preferred_sectors: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    preferred_regions: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
 
 
 class AnalystTask(TimestampMixin, Base):
@@ -3613,4 +3625,175 @@ class RetentionPolicy(TimestampMixin, Base):
     )
     updated_by_user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class TopicRecommendation(TimestampMixin, Base):
+    """Org-scoped deterministic intelligence topic recommendation (P4)."""
+
+    __tablename__ = "topic_recommendations"
+    __table_args__ = (
+        CheckConstraint("btrim(dedup_key) <> ''", name="dedup_not_blank"),
+        CheckConstraint(
+            "category IN ('threat_actor_apt', 'malware_rat_loader', "
+            "'ransomware_extortion', 'phishing_fraud_bec', "
+            "'vulnerability_exploitation', 'ioc_infrastructure', "
+            "'campaign_intelligence', 'sector_geography', 'cloud_identity', "
+            "'threat_hunting_detection', 'certin_gov_advisory', "
+            "'strategic_executive_brief')",
+            name="category_valid",
+        ),
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint("btrim(why_suggested) <> ''", name="why_not_blank"),
+        CheckConstraint("relevance_score >= 0 AND relevance_score <= 100", name="relevance_range"),
+        CheckConstraint(
+            "severity IN ('critical', 'high', 'medium', 'low', 'info', 'unknown')",
+            name="severity_valid",
+        ),
+        CheckConstraint(
+            "source_reliability IS NULL OR source_reliability IN ('A', 'B', 'C', 'D', 'E', 'F')",
+            name="reliability_valid",
+        ),
+        CheckConstraint("confidence >= 0 AND confidence <= 90", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        CheckConstraint(
+            "data_freshness IN ('fresh', 'aging', 'stale', 'unknown')",
+            name="freshness_valid",
+        ),
+        CheckConstraint(
+            "date_range_start IS NULL OR date_range_end IS NULL "
+            "OR date_range_end >= date_range_start",
+            name="date_window_valid",
+        ),
+        CheckConstraint("btrim(recommended_template_key) <> ''", name="template_not_blank"),
+        Index("uq_topic_recs_org_dedup", "organization_id", "dedup_key", unique=True),
+        Index(
+            "ix_topic_recs_org_cat_score",
+            "organization_id",
+            "category",
+            "relevance_score",
+        ),
+        Index("ix_topic_recs_org_generated_at", "organization_id", "generated_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    generated_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    dedup_key: Mapped[str] = mapped_column(String(180), nullable=False)
+    category: Mapped[str] = mapped_column(String(40), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    why_suggested: Mapped[str] = mapped_column(Text, nullable=False)
+    relevance_score: Mapped[int] = mapped_column(Integer, nullable=False)
+    severity: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    source_reliability: Mapped[str | None] = mapped_column(String(1), nullable=True)
+    confidence: Mapped[int] = mapped_column(Integer, nullable=False)
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="hypothesis", server_default=text("'hypothesis'")
+    )
+    data_freshness: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    date_range_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    date_range_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sectors: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    regions: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    trigger_entities: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    suggested_questions: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    recommended_pivots: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    recommended_template_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    limitations: Mapped[str | None] = mapped_column(Text, nullable=True)
+    signal_breakdown: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    engine_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="p4.1", server_default=text("'p4.1'")
+    )
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class TopicRecommendationDecision(TimestampMixin, Base):
+    """Org-shared analyst triage decision linked to a topic recommendation (P4)."""
+
+    __tablename__ = "topic_recommendation_decisions"
+    __table_args__ = (
+        CheckConstraint(
+            "decision IN ('accepted', 'dismissed', 'bookmarked', "
+            "'converted_to_hunt', 'converted_to_report')",
+            name="decision_valid",
+        ),
+        Index(
+            "uq_topic_rec_decisions_org_rec",
+            "organization_id",
+            "recommendation_id",
+            unique=True,
+        ),
+        Index(
+            "ix_topic_rec_decisions_org_dec_at",
+            "organization_id",
+            "decision",
+            "decided_at",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    recommendation_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("topic_recommendations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    linked_hunt_case_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="SET NULL"), nullable=True
+    )
+    linked_report_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("threat_reports.id", ondelete="SET NULL"), nullable=True
+    )
+    linked_bookmark_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_bookmarks.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    decided_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )

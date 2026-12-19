@@ -24,6 +24,9 @@ export default defineConfig({
           if (id.includes("/features/hunting/")) {
             return "p3-hunting";
           }
+          if (id.includes("/features/recommendations/")) {
+            return "p4-recommender";
+          }
           if (
             id.includes("/features/iocs/") ||
             id.includes("/features/ioc-imports/") ||

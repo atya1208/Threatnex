@@ -155,6 +155,9 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         _ExecResult(scalar=4),
         _ExecResult(scalar=13),
         _ExecResult(scalar=5),
+        _ExecResult(scalar=18),
+        _ExecResult(scalar=4),
+        _ExecResult(scalar=3),
         _ExecResult(scalar=11),
         _ExecResult(rows=[audit_entry]),
     ]
@@ -208,14 +211,16 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         "approved_reports": 4,
         "total_hunt_cases": 13,
         "active_hunt_cases": 5,
+        "open_recommendations": 14,
+        "converted_recommendations": 3,
     }
     assert body["audit_restricted"] is False
     assert len(body["recent_audit_events"]) == 1
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0025"
-    assert body["system"]["total_migrations"] == 25
+    assert body["system"]["schema_head"] == "20261219_0026"
+    assert body["system"]["total_migrations"] == 26
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(
@@ -280,6 +285,9 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
         _ExecResult(6),
         _ExecResult(17),
         _ExecResult(7),
+        _ExecResult(10),
+        _ExecResult(3),
+        _ExecResult(2),
     ]
     client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
 
@@ -328,6 +336,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
     assert body["kpis"]["approved_reports"] == 6
     assert body["kpis"]["total_hunt_cases"] == 17
     assert body["kpis"]["active_hunt_cases"] == 7
+    assert body["kpis"]["open_recommendations"] == 7
+    assert body["kpis"]["converted_recommendations"] == 2
 
 
 def test_dashboard_summary_without_org_returns_empty_restricted() -> None:
@@ -358,6 +368,8 @@ def test_settings_me_defaults_and_org_required(monkeypatch: pytest.MonkeyPatch) 
         "ai_assistant_enabled": False,
         "background_effect": "none",
         "reduced_motion_override": "system",
+        "preferred_sectors": [],
+        "preferred_regions": [],
     }
 
     no_org_client, _, _ = _build_client("analyst", with_org=False)
@@ -420,6 +432,13 @@ def test_settings_patch_validates_and_persists_with_audit(
     )
     assert bad_motion.status_code == 422
 
+    too_many_sectors = client.patch(
+        "/api/v1/settings/me",
+        headers={CSRF_HEADER_NAME: "valid-csrf"},
+        json={"preferred_sectors": [f"s{i}" for i in range(21)]},
+    )
+    assert too_many_sectors.status_code == 422
+
     extra_field = client.patch(
         "/api/v1/settings/me",
         headers={CSRF_HEADER_NAME: "valid-csrf"},
@@ -444,6 +463,8 @@ def test_settings_patch_validates_and_persists_with_audit(
             "ai_assistant_enabled": False,
             "background_effect": "snow",
             "reduced_motion_override": "reduce",
+            "preferred_sectors": ["BFSI", "defence"],
+            "preferred_regions": ["India"],
         },
     )
     assert resp.status_code == 200
@@ -455,6 +476,8 @@ def test_settings_patch_validates_and_persists_with_audit(
         "ai_assistant_enabled": False,
         "background_effect": "snow",
         "reduced_motion_override": "reduce",
+        "preferred_sectors": ["bfsi", "defence"],
+        "preferred_regions": ["india"],
     }
     fake_db.add.assert_called_once()
     fake_db.commit.assert_called_once()
@@ -467,4 +490,6 @@ def test_settings_patch_validates_and_persists_with_audit(
         "auto_defang_iocs": False,
         "background_effect": "snow",
         "reduced_motion_override": "reduce",
+        "preferred_sectors": ["bfsi", "defence"],
+        "preferred_regions": ["india"],
     }
