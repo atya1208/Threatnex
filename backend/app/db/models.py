@@ -851,3 +851,43 @@ class CertInAdvisory(TimestampMixin, Base):
     @validates("advisory_id")
     def _normalize_advisory_id(self, _key: str, value: str) -> str:
         return value.strip().upper()
+
+
+class SavedSearch(TimestampMixin, Base):
+    """Strictly org-private saved search query & filter preset (M15)."""
+
+    __tablename__ = "saved_searches"
+    __table_args__ = (
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        Index("ix_saved_searches_org_created_at", "organization_id", "created_at"),
+        Index("ix_saved_searches_owner_user_id", "owner_user_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    owner_user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    query_text: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    filters: Mapped[dict[str, object]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+
+    @validates("name")
+    def _normalize_name(self, _key: str, value: str) -> str:
+        return value.strip()

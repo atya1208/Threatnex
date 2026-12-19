@@ -33,11 +33,11 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
     assert db_cfg["connect_timeout_seconds"] == 5
 
     migrations = body["migrations"]
-    assert migrations["head_revision"] == "20261219_0009"
-    assert migrations["total_revisions"] == 9
+    assert migrations["head_revision"] == "20261219_0010"
+    assert migrations["total_revisions"] == 10
     assert migrations["live_state"] == "not_verified_live"
-    assert migrations["revisions"][0]["revision"] == "20261219_0009"
-    assert migrations["revisions"][0]["down_revision"] == "20261219_0008"
+    assert migrations["revisions"][0]["revision"] == "20261219_0010"
+    assert migrations["revisions"][0]["down_revision"] == "20261219_0009"
     assert migrations["revisions"][0]["is_head"] is True
 
     table_names = [t["name"] for t in body["tables"]]
@@ -50,6 +50,7 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
         "intelligence_items",
         "intelligence_sources",
         "organizations",
+        "saved_searches",
         "user_sessions",
         "user_settings",
         "users",
