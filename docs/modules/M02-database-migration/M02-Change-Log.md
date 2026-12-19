@@ -1,5 +1,11 @@
 # THREATNEX M02 — Change Log (`v0.1.0` → `v0.2.2` + Verification Branch)
 
+## `feat/m02-lockfile-verification` (2026-12-19, Uncommitted) — Task B: Offline M02 Completion
+- **Hardened `scripts/verify-m02.sh`:** Replaced unsafe bash `source` with Python `read_env_value_safe` + `validate_postgres_url_safe` (zero credential printing, safe `&` handling, `-pooler` warning, scheme/`@` validation, `--validate-env-only` mode). Enforced `uv sync --locked --dev` / `uv run --locked`, removed silent `sudo`, replaced predictable `/tmp` smoke log with `mktemp`, and added `/api/v1/system/schema` smoke check. Verified with `bash -n` + 6 offline synthetic URL tests.
+- **Added `M02-Backup-Restore-Guide.md`:** Beginner-friendly guide for `pg_dump` (`-Fc`/`-Fp`), `pg_restore`/`psql`, verification (`sha256sum`, `--list`, `alembic current`), security (`chmod 600`, encryption, `.gitignore`), and Neon branching note (live execution marked `PENDING`).
+- **Refreshed `THREATNEX-M02-Preview.html`:** Self-contained safe-DOM preview (zero external URLs, zero `innerHTML`) aligned with real `a3ed3ef` UI (Status Panel, Schema & Migration Inspector, `organizations`/`users` tabs, fixed `ck_*` constraints, masked pool config, Dark/Light theme, simulated states).
+- **Added `M02-Acceptance-Report.md` & Updated Docs:** Updated `M02-Testing-Report.md`, `M02-Learning-Notes-Hinglish.md`, `M02-Change-Log.md`, and `docs/ROADMAP-STATUS.md`. Re-verified Ruff (`EXIT=0`), `pytest` (`44 passed, 1 skipped`), `tsc` (`EXIT=0`), `eslint` (`EXIT=0`), `vitest` (`9/9`), `vite build` (`EXIT=0`). **M02 remains `IN PROGRESS`.**
+
 ## `feat/m02-lockfile-verification` (2026-12-19, Uncommitted) — Neon `m02-test` Scheme Fix & Live Verification Blocker
 - **Local Ignored Config (`backend/.env.neon-test`, mode `600`, NOT committed):** Updated scheme prefix only (`postgresql://` → `postgresql+psycopg://`); confirmed direct host (no `-pooler`), DB `neondb`, `git check-ignore` verified.
 - **Live Connectivity & Integration Test:** Failed due to local DNS returning **`REFUSED`** for the Neon `*.aws.neon.tech` endpoint hostname (`DatabaseManager.check_connection()` → `unavailable`, zero credential leak; `pytest -v -m postgres_integration` → `1 failed, 42 deselected`, `PYTEST_PG_EXIT=1`). Alembic round-trip **NOT RUN**.

@@ -180,7 +180,24 @@ THREATNEX me do alag health endpoints hain:
   - `neon.tech`, `console.neon.tech`, aur `github.com` resolve ho rahe hain — sirf `*.aws.neon.tech` endpoint hostname ko local DNS refuse kar raha hai (ya endpoint rename/delete verify karna hoga).
 - **Alembic round-trip status:** `NOT RUN` (jab tak connectivity pass na ho, destructive round-trip start nahi kiya jata).
 - **Ruff & unit pytest:** `ruff check` (`EXIT=0`), `ruff format --check` (`EXIT=0`), `pytest -v` (`42 passed, 1 skipped`, `EXIT=0`).
-- **Safety note:** `backend/neon-download.txt` Git-ignored nahi hai — use securely delete karein ya repo se bahar rakhein!
+- **Safety note:** `backend/neon-download.txt` Git-ignored nahi hai — use securely delete karein ya repo se bahar rakhein! *(Update: ab file remove ho chuki hai.)*
+
+---
+
+## 17. M02 Task B Update (2026-12-19) — Safe Verification Script, Backup/Restore & Preview Refresh
+
+- **`scripts/verify-m02.sh` me kya fix hua?**
+  - Pehle script `source backend/.env.test` use karta tha — agar Neon URL me `&channel_binding=require` ho to bash `&` par break ho jata hai aur credentials risk me aa sakte hain.
+  - Ab Python ka safe line-by-line parser (`read_env_value_safe`) + URL validator (`validate_postgres_url_safe`) use hota hai jo password print kiye bina scheme (`postgresql+psycopg://`), unencoded `@`, missing host/DB, aur `-pooler` warning check karta hai.
+  - Silent `sudo service postgresql start` hata diya gaya, `uv lock` ki jagah strict `uv sync --locked --dev` / `uv run --locked` use hota hai, aur temporary log file `mktemp` se safely banti hai.
+  - `verify-m02.sh --validate-env-only` se bina database touch kiye safe offline validation test kiya ja sakta hai (`6/6` cases PASS).
+- **Backup & Restore (`M02-Backup-Restore-Guide.md`) kyun zaroori hai?**
+  - Database crash ya galat migration se bachne ke liye `pg_dump -Fc` (recommended compressed custom format) aur `pg_dump -Fp` (plain SQL) ke exact steps, `sha256sum` integrity check, `pg_restore --list`, aur disposable DB par restore verify karne ka checklist likha gaya hai.
+  - Live PostgreSQL na hone ki wajah se ye commands abhi sirf documented hain — tested tabhi maani jayengi jab real PostgreSQL par run hongi.
+- **M02 Preview (`THREATNEX-M02-Preview.html`) refresh:**
+  - Ab preview actual `a3ed3ef` UI se match karta hai: **System & Database Status**, **Schema & Migration Inspector**, **`organizations` / `users` tabs**, exact fixed `ck_*` constraints, masked pool config, **Dark/Light theme toggle**, aur simulated states — zero external CDNs, zero `innerHTML`, aur zero fake live DB results!
+- **All Task B Checks:** Ruff (`EXIT=0`), `pytest` (`44 passed, 1 skipped, 1 warning`), `tsc` (`EXIT=0`), `eslint` (`EXIT=0`), `vitest` (`9/9`), `vite build` (`EXIT=0`).
+- **M02 Status:** Abhi bhi **`IN PROGRESS`** — live PostgreSQL round-trip, `postgres_integration`, aur backup/restore execution pending hain.
 - **RLS aur Auth tables abhi kyun nahi dikh rahe?**
   - Is `0.2.2` M02 checkout me sirf foundation tables (`organizations` aur `users`) hain. Password hashing, sessions, audit log, aur RLS policies M03/M04/M08 me aati hain.
 - **Next Step:** Owner native PostgreSQL 18 install karein, disposable test role/DB banayein, aur `THREATNEX_TEST_DATABASE_URL` locally export karein — uske baad Phase 3 (`upgrade head` → `downgrade base` → `upgrade head`) aur Phase 4 (`pytest -m postgres_integration`) run honge.

@@ -107,15 +107,31 @@ Post-fix verification: `alembic upgrade head --sql` (`EXIT=0`), `alembic downgra
 | N6 | `uv run --locked ruff check app alembic tests` & `ruff format --check app alembic tests` | **PASS** | `All checks passed!` (`EXIT=0`); `25 files already formatted` (`EXIT=0`) |
 | N7 | `uv run --locked pytest -v` (without test DB env var) | **PASS (1 skip)** | `42 passed, 1 skipped, 2 warnings in 1.11s`, `PYTEST_ALL_EXIT=0` |
 
-## 6. Remaining Quality Gate Checks (`BLOCKED` — Mandatory Before M02 Sign-Off)
+## 6. M02 Development Task B — Offline Completion Verification (2026-12-19, Uncommitted)
+
+Baseline: `feat/m02-lockfile-verification` @ `a3ed3ef` (`main` untouched at `7975d7a`). Zero Neon/DB operations, zero DNS changes, zero commits.
+
+| # | Check | Status | Actual Output & Exit Code |
+| :-: | :--- | :---: | :--- |
+| B1 | `bash -n scripts/verify-m02.sh` | **PASS** | `BASH_SYNTAX=OK`, `EXIT=0` |
+| B2 | `scripts/verify-m02.sh --validate-env-only` (6 offline synthetic tests) | **PASS** | `&` query params parsed safely with zero leak (`GOOD_CASE_NO_LEAK=PASS`), `-pooler` warning emitted (`POOLER_WARNING=PASS`), bad scheme rejected (`BAD_SCHEME_REJECTED=PASS`), unencoded `@` rejected (`BAD_AT_REJECTED=PASS`), missing file handled (`MISSING_FILE_HANDLED=PASS`), `EXIT=0` |
+| B3 | `THREATNEX-M02-Preview.html` self-containment & safe DOM | **PASS** | `PREVIEW_CLEAN: zero external URLs, zero innerHTML/outerHTML/document.write` |
+| B4 | `uv run --locked ruff check app alembic tests` | **PASS** | `All checks passed!`, `RUFF_CHECK_EXIT=0` |
+| B5 | `uv run --locked ruff format --check app alembic tests` | **PASS** | `27 files already formatted`, `RUFF_FORMAT_EXIT=0` |
+| B6 | `uv run --locked pytest -v` | **PASS (1 skip)** | **`44 passed, 1 skipped, 1 warning in 1.39s`**, `PYTEST_EXIT=0` (`postgres_integration` skipped without env var; Alembic `path_separator` warning cleared; only `StarletteDeprecationWarning` remains) |
+| B7 | `npm run typecheck` (`tsc --noEmit`) | **PASS** | Clean, `TSC_EXIT=0` |
+| B8 | `npm run lint` (`eslint src tests`) | **PASS** | Clean, `ESLINT_EXIT=0` |
+| B9 | `npm run test` (`vitest run`) | **PASS** | `Test Files 2 passed (2)`, **`Tests 9 passed (9)`** (`3.86s`), `VITEST_EXIT=0` |
+| B10 | `npm run build` (`tsc --noEmit && vite build`) | **PASS** | `33 modules transformed`, built in `1.32s` (`dist/index.html` `0.61 kB`, CSS `8.95 kB`, JS `241.93 kB` / gzip `74.54 kB`), `VITE_BUILD_EXIT=0` |
+
+## 7. Remaining Quality Gate Checks (`BLOCKED` — Mandatory Before M02 Sign-Off)
 
 | # | Required Quality Gate Check | Status | Exact Reason / Next Step |
 | :-: | :--- | :---: | :--- |
 | 14 | Live PostgreSQL Alembic `upgrade head` / `downgrade base` / `upgrade head` round-trip | **BLOCKED** | Local DNS resolver returned `REFUSED` for the Neon `*.aws.neon.tech` test endpoint (and native PostgreSQL is not installed locally) |
-| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **FAIL (BLOCKED)** | `PYTEST_PG_EXIT=1` due to DNS `REFUSED` on the configured Neon test endpoint |
+| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **FAIL (BLOCKED)** | Prior live attempt `PYTEST_PG_EXIT=1` due to DNS `REFUSED` on the configured Neon test endpoint |
+| 16 | Live PostgreSQL `pg_dump` / `pg_restore` verification test | **NOT RUN** | Guide written (`M02-Backup-Restore-Guide.md`); live execution requires PostgreSQL server/client |
 
-## 7. Quality Gate Verdict
-**M02 Completion Status: IN PROGRESS — Tasks 1 & 2 PASS; Live PostgreSQL Gate BLOCKED (NOT COMPLETE).**
-Genuine lockfiles (`uv.lock`, `package-lock.json`), live `ruff check`/`format`, backend unit `pytest` (`42 passed, 1 skipped`), offline Alembic DDL dry-run with fixed `ck_*` names, and frontend `tsc`/`eslint`/`vitest` (`5/5`)/`vite build` all pass. M02 must **not** be marked `COMPLETE`—and no release ZIP should be built or `M03` started—until checks #14 and #15 pass on an isolated PostgreSQL test database and Risk Register items `DEP-001`–`DEP-003` are dispositioned.
-
-*Hygiene reminder:* untracked `backend/neon-download.txt` (`PGUSER`/`PGPASSWORD`, not Git-ignored) must be deleted or moved out of the repository before committing anything.
+## 8. Quality Gate Verdict
+**M02 Completion Status: IN PROGRESS — All Offline M02 Work PASS; Live PostgreSQL Gate BLOCKED (NOT COMPLETE).**
+See [M02-Acceptance-Report.md](M02-Acceptance-Report.md) for the full criterion-by-criterion sign-off matrix. Risk Register items `DEP-001`–`DEP-003` remain open (`npm audit fix --force` NOT run).
