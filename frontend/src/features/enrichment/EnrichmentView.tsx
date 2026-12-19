@@ -9,8 +9,48 @@ type EnrichmentStatus =
   | "unsupported"
   | "timeout"
   | "rate_limited"
+  | "quota_exhausted"
+  | "provider_error"
+  | "partial"
   | "error"
   | "ssrf_blocked";
+
+interface ProviderConfigItem {
+  adapter_key: string;
+  display_name: string;
+  category: string;
+  group: string;
+  official_endpoint: string;
+  auth_mode: string;
+  secret_env_var_name: string | null;
+  secret_configured: boolean;
+  is_enabled: boolean;
+  timeout_seconds: number;
+  max_retries: number;
+  quota_per_minute: number | null;
+  quota_per_day: number | null;
+  daily_requests_used: number;
+  quota_remaining: number | null;
+  terms_url: string | null;
+  privacy_classification: string;
+  limitations: string | null;
+  last_health_status: string;
+}
+
+interface ProviderHealthSummary {
+  total_providers: number;
+  enabled_count: number;
+  healthy_count: number;
+  degraded_or_rate_limited: number;
+  disabled_count: number;
+  missing_key_count: number;
+}
+
+interface PrivacyGatePrompt {
+  classification: string;
+  providers: string[];
+  message: string;
+}
 
 interface ProviderCatalogItem {
   id: ProviderId;
@@ -119,8 +159,12 @@ function renderNormalizedValue(value: unknown): string {
 export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) {
   const isMountedRef = useRef(true);
   const canEnrich = currentUser?.role === "admin" || currentUser?.role === "analyst";
+  const isAdmin = currentUser?.role === "admin";
 
   const [providers, setProviders] = useState<ProviderCatalogItem[]>([]);
+  const [catalogConfigs, setCatalogConfigs] = useState<ProviderConfigItem[]>([]);
+  const [healthSummary, setHealthSummary] = useState<ProviderHealthSummary | null>(null);
+  const [privacyPrompt, setPrivacyPrompt] = useState<PrivacyGatePrompt | null>(null);
   const [iocs, setIocs] = useState<IOCSummaryOption[]>([]);
   const [selectedIocId, setSelectedIocId] = useState<string>(readInitialIocIdFromHash);
   const [selectedProviders, setSelectedProviders] = useState<ProviderId[]>([]);
@@ -161,10 +205,12 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
     setErrorMessage(null);
     const { apiBaseUrl } = getFrontendEnv();
     try {
-      const [provResp, iocResp, runsResp] = await Promise.all([
+      const [provResp, iocResp, runsResp, catResp, healthResp] = await Promise.all([
         globalThis.fetch(`${apiBaseUrl}/enrichment/providers`, { credentials: "include" }),
         globalThis.fetch(`${apiBaseUrl}/iocs?limit=100`, { credentials: "include" }),
         globalThis.fetch(`${apiBaseUrl}/enrichment/runs?limit=20`, { credentials: "include" }),
+        globalThis.fetch(`${apiBaseUrl}/enrichment/catalog`, { credentials: "include" }),
+        globalThis.fetch(`${apiBaseUrl}/enrichment/health`, { credentials: "include" }),
       ]);
       if (!provResp.ok) {
         throw new Error(extractApiError(await provResp.json().catch(() => null), provResp.status));
@@ -176,11 +222,23 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
       const runsData = runsResp.ok
         ? ((await runsResp.json()) as { items: EnrichmentRun[] })
         : { items: [] };
+      const catData = catResp.ok
+        ? ((await catResp.json()) as { items?: ProviderConfigItem[] })
+        : { items: [] };
+      const healthData = healthResp.ok
+        ? ((await healthResp.json()) as Partial<ProviderHealthSummary>)
+        : null;
 
       if (!isMountedRef.current) return;
       setProviders(provData.providers);
       setIocs(iocData.items);
       setRuns(runsData.items);
+      setCatalogConfigs(Array.isArray(catData.items) ? catData.items : []);
+      setHealthSummary(
+        healthData && typeof healthData.total_providers === "number"
+          ? (healthData as ProviderHealthSummary)
+          : null
+      );
       setSelectedIocId((prev) => {
         if (prev && iocData.items.some((i) => i.id === prev)) return prev;
         return iocData.items[0]?.id ?? prev;
@@ -236,7 +294,7 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
     );
   };
 
-  const handleRunEnrichment = async () => {
+  const handleRunEnrichment = async (confirmPublicLookup = false) => {
     if (!selectedIocId) {
       setErrorMessage("Select an organization IOC first.");
       return;
@@ -250,8 +308,13 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
     setNotice(null);
     const { apiBaseUrl } = getFrontendEnv();
     try {
-      const payload: { providers?: ProviderId[]; force_refresh: boolean } = {
+      const payload: {
+        providers?: ProviderId[];
+        force_refresh: boolean;
+        confirm_public_lookup: boolean;
+      } = {
         force_refresh: forceRefresh,
+        confirm_public_lookup: confirmPublicLookup,
       };
       if (selectedProviders.length > 0) {
         payload.providers = selectedProviders;
@@ -267,9 +330,33 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
         body: JSON.stringify(payload),
       });
       const body = await resp.json().catch(() => null);
+      if (
+        resp.status === 409 &&
+        body &&
+        typeof body === "object" &&
+        "detail" in body &&
+        body.detail &&
+        typeof body.detail === "object" &&
+        (body.detail as { code?: string }).code === "PRIVACY_CONFIRMATION_REQUIRED"
+      ) {
+        const gate = body.detail as {
+          classification?: string;
+          providers?: string[];
+          message?: string;
+        };
+        if (isMountedRef.current) {
+          setPrivacyPrompt({
+            classification: gate.classification || "tlp_red",
+            providers: Array.isArray(gate.providers) ? gate.providers : [],
+            message: gate.message || "Confirm before sending confidential IOC externally.",
+          });
+        }
+        return;
+      }
       if (!resp.ok) {
         throw new Error(extractApiError(body, resp.status));
       }
+      setPrivacyPrompt(null);
       const data = body as {
         run: EnrichmentRun;
         results: EnrichmentRecord[];
@@ -287,6 +374,40 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof Error ? err.message : "Enrichment run failed.");
+    } finally {
+      if (isMountedRef.current) setBusy(false);
+    }
+  };
+
+  const handleToggleCatalogProvider = async (cfg: ProviderConfigItem) => {
+    if (!csrfToken) return;
+    setBusy(true);
+    setErrorMessage(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(
+        `${apiBaseUrl}/enrichment/catalog/${encodeURIComponent(cfg.adapter_key)}`,
+        {
+          method: "PATCH",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrfToken,
+          },
+          credentials: "include",
+          body: JSON.stringify({ is_enabled: !cfg.is_enabled }),
+        }
+      );
+      const body = await resp.json().catch(() => null);
+      if (!resp.ok) throw new Error(extractApiError(body, resp.status));
+      if (!isMountedRef.current) return;
+      setNotice(
+        `${cfg.display_name} ${!cfg.is_enabled ? "enabled" : "disabled"}.`
+      );
+      await loadBootstrap();
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setErrorMessage(err instanceof Error ? err.message : "Failed to update provider.");
     } finally {
       if (isMountedRef.current) setBusy(false);
     }
@@ -336,6 +457,43 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
 
       {currentUser && (
         <>
+          {healthSummary && (
+            <div className="meta-grid" aria-label="Provider health telemetry">
+              <div className="meta-item"><dt>Enabled</dt><dd>{healthSummary.enabled_count}</dd></div>
+              <div className="meta-item"><dt>Healthy</dt><dd>{healthSummary.healthy_count}</dd></div>
+              <div className="meta-item"><dt>Degraded / Rate-Limited</dt><dd>{healthSummary.degraded_or_rate_limited}</dd></div>
+              <div className="meta-item"><dt>Missing Key</dt><dd>{healthSummary.missing_key_count}</dd></div>
+              <div className="meta-item"><dt>Disabled</dt><dd>{healthSummary.disabled_count}</dd></div>
+            </div>
+          )}
+
+          {privacyPrompt && (
+            <div className="error-box" role="dialog" aria-label="Confidential IOC privacy confirmation">
+              <strong>Confidential Indicator Confirmation ({privacyPrompt.classification.toUpperCase()})</strong>
+              <p className="revision-desc">{privacyPrompt.message}</p>
+              <p className="revision-meta">
+                External public lookup providers: {privacyPrompt.providers.join(", ")}
+              </p>
+              <div className="action-row">
+                <button
+                  type="button"
+                  className="action-btn action-btn-compact"
+                  disabled={busy}
+                  onClick={() => void handleRunEnrichment(true)}
+                >
+                  Confirm &amp; Send Public Lookup
+                </button>
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary action-btn-compact"
+                  onClick={() => setPrivacyPrompt(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="sub-card">
             <h3 className="sub-card-title">Free Zero-Key Provider Catalog</h3>
             <div className="meta-grid" aria-label="Configured enrichment providers">
@@ -499,6 +657,57 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
                   ))}
                 </ul>
               )}
+            </div>
+          )}
+
+          {catalogConfigs.length > 0 && (
+            <div className="sub-card" aria-label="Adapter registry catalog">
+              <h3 className="sub-card-title">
+                Provider-Adapter Registry (P5 — Server Env Vars Only, Zero Browser Keys)
+              </h3>
+              <ul className="revision-list">
+                {catalogConfigs.map((cfg) => (
+                  <li key={cfg.adapter_key} className="revision-item">
+                    <div className="revision-top">
+                      <strong>{cfg.display_name}</strong>
+                      <span className="tiny-pill">{cfg.group}</span>
+                      <span className="tiny-pill tiny-pill-muted">{cfg.auth_mode}</span>
+                      {cfg.secret_env_var_name && (
+                        <span className="tiny-pill tiny-pill-muted">
+                          {cfg.secret_env_var_name}: {cfg.secret_configured ? "Configured" : "Missing"}
+                        </span>
+                      )}
+                      <span className="tiny-pill tiny-pill-muted">{cfg.privacy_classification}</span>
+                      <span className="tiny-pill tiny-pill-muted">
+                        health: {cfg.last_health_status}
+                      </span>
+                      {cfg.quota_per_day !== null && (
+                        <span className="tiny-pill tiny-pill-muted">
+                          quota: {cfg.daily_requests_used}/{cfg.quota_per_day}
+                        </span>
+                      )}
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className="action-btn action-btn-secondary action-btn-compact"
+                          disabled={busy}
+                          onClick={() => void handleToggleCatalogProvider(cfg)}
+                        >
+                          {cfg.is_enabled ? "Disable" : "Enable"}
+                        </button>
+                      )}
+                    </div>
+                    <div className="revision-meta">
+                      {cfg.limitations}{" "}
+                      {cfg.terms_url && (
+                        <a href={cfg.terms_url} target="_blank" rel="noopener noreferrer">
+                          Terms
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 

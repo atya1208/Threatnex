@@ -163,6 +163,10 @@ class VulnerabilityResponse(BaseModel):
     exploitation_status: ExploitationStatus
     is_kev: bool
     kev_due_date: str | None
+    epss_score: float | None = None
+    epss_percentile: float | None = None
+    epss_date: str | None = None
+    epss_updated_at: str | None = None
     remediation_status: RemediationStatus
     remediation_notes: str | None
     source_name: str

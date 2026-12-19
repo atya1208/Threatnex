@@ -36,6 +36,9 @@ interface IntelligenceSource {
   last_fetched_at: string | null;
   last_status: SourceStatus;
   last_error: string | null;
+  auth_mode?: string;
+  privacy_classification?: string;
+  last_health_status?: string;
   created_by_user_id: string | null;
   created_at: string;
   updated_at: string;
@@ -654,6 +657,9 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
                           <div>{STATUS_LABELS[src.last_status]}</div>
                           <div className="revision-meta">
                             {src.is_enabled ? "Enabled" : "Disabled"} · {src.poll_interval_minutes}m
+                            {src.auth_mode && src.auth_mode !== "none" ? ` · ${src.auth_mode}` : ""}
+                            {src.privacy_classification ? ` · ${src.privacy_classification}` : ""}
+                            {src.last_health_status ? ` · ${src.last_health_status}` : ""}
                           </div>
                         </td>
                         <td>

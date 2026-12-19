@@ -5,20 +5,33 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import httpx
+from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import IOC, IOCEnrichmentRecord, IOCEnrichmentRun
+from app.db.models import (
+    IOC,
+    EnrichmentProviderConfig,
+    IOCEnrichmentRecord,
+    IOCEnrichmentRun,
+)
 from app.modules.enrichment.providers import (
     ALL_PROVIDERS,
     DEFAULT_TTL_HOURS,
     default_providers_for_ioc,
     run_provider_for_ioc,
 )
+from app.modules.enrichment.registry import (
+    check_daily_quota_available,
+    record_provider_usage_and_health,
+)
 from app.modules.security.ssrf import ResolverFn, default_dns_resolver
 from app.modules.users.audit import record_audit_event
 
-FAILED_STATUSES: frozenset[str] = frozenset({"timeout", "rate_limited", "error", "ssrf_blocked"})
+FAILED_STATUSES: frozenset[str] = frozenset(
+    {"timeout", "rate_limited", "quota_exhausted", "provider_error", "error", "ssrf_blocked"}
+)
+CONFIDENTIAL_CLASSIFICATIONS: frozenset[str] = frozenset({"tlp_amber_strict", "tlp_red"})
 DATA_INTEGRITY_NOTICE = (
     "Unavailable or missing enrichment data is unknown and must never be treated "
     "as proof that an indicator is benign."
@@ -79,6 +92,9 @@ def enrich_org_ioc(
     actor_user_id: UUID | None,
     providers: list[str] | None = None,
     force_refresh: bool = False,
+    confirm_public_lookup: bool = False,
+    enforce_privacy_gate: bool = False,
+    provider_configs: dict[str, EnrichmentProviderConfig] | None = None,
     transport: httpx.BaseTransport | None = None,
     resolver: ResolverFn = default_dns_resolver,
 ) -> tuple[IOCEnrichmentRun, list[tuple[IOCEnrichmentRecord, bool]]]:
@@ -86,6 +102,57 @@ def enrich_org_ioc(
     started_at = datetime.now(UTC)
     start_mono = time.monotonic()
     selected = _select_providers(ioc.ioc_type, providers)
+    cfg_map = provider_configs or {}
+
+    if enforce_privacy_gate and ioc.classification in CONFIDENTIAL_CLASSIFICATIONS:
+        gated = [
+            pid
+            for pid in selected
+            if (
+                (
+                    pid in cfg_map
+                    and cfg_map[pid].privacy_classification == "public_lookup"
+                    and cfg_map[pid].requires_analyst_confirmation_for_confidential
+                )
+                or pid not in cfg_map
+            )
+        ]
+        if gated and not confirm_public_lookup:
+            record_audit_event(
+                db,
+                organization_id=actor_org_id,
+                actor_user_id=actor_user_id,
+                action="enrichment.privacy_gate_blocked",
+                target_type="ioc",
+                target_id=str(ioc.id),
+                details={
+                    "classification": ioc.classification,
+                    "providers": gated,
+                },
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "PRIVACY_CONFIRMATION_REQUIRED",
+                    "message": (
+                        f"IOC is marked {ioc.classification.upper()}. Confirm before sending "
+                        "it to external public lookup providers."
+                    ),
+                    "classification": ioc.classification,
+                    "providers": gated,
+                },
+            )
+        if gated and confirm_public_lookup:
+            record_audit_event(
+                db,
+                organization_id=actor_org_id,
+                actor_user_id=actor_user_id,
+                action="enrichment.public_lookup_confirmed",
+                target_type="ioc",
+                target_id=str(ioc.id),
+                details={"classification": ioc.classification, "providers": gated},
+            )
 
     existing_rows = list(
         db.execute(
@@ -109,10 +176,55 @@ def enrich_org_ioc(
     output: list[tuple[IOCEnrichmentRecord, bool]] = []
 
     for provider_id in selected:
+        cfg = cfg_map.get(provider_id)
         cached = latest_ok_by_provider.get(provider_id)
         if not force_refresh and cached is not None and not is_record_stale(cached, now=started_at):
             succeeded += 1
             output.append((cached, True))
+            continue
+
+        if cfg is not None and not cfg.is_enabled:
+            rec = IOCEnrichmentRecord(
+                organization_id=actor_org_id,
+                ioc_id=ioc.id,
+                triggered_by_user_id=actor_user_id,
+                provider=provider_id,
+                lookup_target=ioc.normalized_value,
+                status="unsupported",
+                summary=f"Provider '{provider_id}' is disabled by organization admin.",
+                normalized_data={},
+                limitations="Enable provider in Provider Catalog to run lookup.",
+                epistemic_label="source_claim",
+                http_status=None,
+                duration_ms=0,
+                queried_at=datetime.now(UTC),
+                expires_at=None,
+            )
+            db.add(rec)
+            output.append((rec, False))
+            unsupported += 1
+            continue
+
+        if not check_daily_quota_available(cfg, now=started_at):
+            rec = IOCEnrichmentRecord(
+                organization_id=actor_org_id,
+                ioc_id=ioc.id,
+                triggered_by_user_id=actor_user_id,
+                provider=provider_id,
+                lookup_target=ioc.normalized_value,
+                status="quota_exhausted",
+                summary=f"Daily quota exhausted for provider '{provider_id}'.",
+                normalized_data={},
+                limitations="Quota resets at 00:00 UTC or increase limit in Provider Catalog.",
+                epistemic_label="source_claim",
+                http_status=429,
+                duration_ms=0,
+                queried_at=datetime.now(UTC),
+                expires_at=None,
+            )
+            db.add(rec)
+            output.append((rec, False))
+            failed += 1
             continue
 
         result = run_provider_for_ioc(
@@ -121,6 +233,12 @@ def enrich_org_ioc(
             normalized_value=ioc.normalized_value,
             transport=transport,
             resolver=resolver,
+        )
+        record_provider_usage_and_health(
+            cfg,
+            result_status=result.status,
+            error_summary=result.summary if result.status in FAILED_STATUSES else None,
+            now=started_at,
         )
         queried_at = datetime.now(UTC)
         expires_at = (

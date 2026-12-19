@@ -49,6 +49,8 @@ interface DashboardSummary {
     active_hunt_cases: number;
     open_recommendations: number;
     converted_recommendations: number;
+    enabled_providers: number;
+    degraded_providers: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -451,6 +453,14 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               <div className="meta-item">
                 <dt>Converted Topics</dt>
                 <dd>{data.kpis.converted_recommendations}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Enabled Providers</dt>
+                <dd>{data.kpis.enabled_providers}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Degraded Providers</dt>
+                <dd>{data.kpis.degraded_providers}</dd>
               </div>
             </div>
           </div>

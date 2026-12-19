@@ -9,6 +9,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from app.modules.enrichment.adapter_base import AdapterResult, BaseProviderAdapter
 from app.modules.security.ssrf import (
     ResolverFn,
     SSRFBlockedError,
@@ -840,3 +841,51 @@ def run_provider_for_ioc(
         summary=f"Provider '{provider_id}' only supports public routable IPv4/IPv6 indicators.",
         limitations=spec.limitations,
     )
+
+
+class M22ZeroKeyAdapter(BaseProviderAdapter):
+    """BaseProviderAdapter wrapper for existing M22 zero-key passive providers."""
+
+    allowlisted_hosts = ALLOWLISTED_INITIAL_HOSTS
+
+    def __init__(self, spec: ProviderSpec) -> None:
+        self.adapter_key = spec.id
+        self.display_name = spec.display_name
+
+    def lookup(
+        self,
+        target: str,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        resolver: ResolverFn = default_dns_resolver,
+        timeout_seconds: float = TIMEOUT_SECONDS,
+        max_retries: int = 1,
+    ) -> AdapterResult:
+        ioc_type = (
+            "ipv6"
+            if ":" in target and "@" not in target and "://" not in target
+            else ("ipv4" if _parse_ip_literal(target) is not None else "domain")
+        )
+        res = run_provider_for_ioc(
+            self.adapter_key,
+            ioc_type=ioc_type,
+            normalized_value=target,
+            transport=transport,
+            resolver=resolver,
+        )
+        return AdapterResult(
+            adapter_key=res.provider,
+            lookup_target=res.lookup_target,
+            status=res.status,
+            summary=res.summary,
+            normalized_data=dict(res.normalized_data),
+            limitations=res.limitations,
+            epistemic_label=res.epistemic_label,
+            http_status=res.http_status,
+            duration_ms=res.duration_ms,
+        )
+
+
+ADAPTER_INSTANCES: dict[str, BaseProviderAdapter] = {
+    spec.id: M22ZeroKeyAdapter(spec) for spec in PROVIDER_CATALOG
+}

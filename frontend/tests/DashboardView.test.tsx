@@ -89,6 +89,8 @@ describe("M06 DashboardView", () => {
           active_hunt_cases: 53,
           open_recommendations: 55,
           converted_recommendations: 57,
+          enabled_providers: 59,
+          degraded_providers: 61,
         },
         recent_audit_events: [
           {
@@ -177,6 +179,10 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("55")).toBeInTheDocument();
     expect(screen.getByText("Converted Topics")).toBeInTheDocument();
     expect(screen.getByText("57")).toBeInTheDocument();
+    expect(screen.getByText("Enabled Providers")).toBeInTheDocument();
+    expect(screen.getByText("59")).toBeInTheDocument();
+    expect(screen.getByText("Degraded Providers")).toBeInTheDocument();
+    expect(screen.getByText("61")).toBeInTheDocument();
     expect(screen.getByText("Top Recommended Topics")).toBeInTheDocument();
   });
 
@@ -228,6 +234,8 @@ describe("M06 DashboardView", () => {
           active_hunt_cases: 0,
           open_recommendations: 0,
           converted_recommendations: 0,
+          enabled_providers: 0,
+          degraded_providers: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

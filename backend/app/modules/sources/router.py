@@ -44,6 +44,20 @@ def _to_response(src: IntelligenceSource) -> SourceResponse:
         last_fetched_at=src.last_fetched_at.isoformat() if src.last_fetched_at else None,
         last_status=src.last_status,  # type: ignore[arg-type]
         last_error=src.last_error,
+        adapter_key=getattr(src, "adapter_key", None),
+        auth_mode=getattr(src, "auth_mode", None) or "none",
+        secret_env_var_name=getattr(src, "secret_env_var_name", None),
+        terms_url=getattr(src, "terms_url", None),
+        attribution_notice=getattr(src, "attribution_notice", None),
+        quota_per_minute=getattr(src, "quota_per_minute", None),
+        quota_per_day=getattr(src, "quota_per_day", None),
+        privacy_classification=getattr(src, "privacy_classification", None) or "public_feed",
+        last_health_status=getattr(src, "last_health_status", None) or "unknown",
+        last_health_checked_at=(
+            src.last_health_checked_at.isoformat()
+            if getattr(src, "last_health_checked_at", None)
+            else None
+        ),
         created_by_user_id=str(src.created_by_user_id) if src.created_by_user_id else None,
         created_at=src.created_at.isoformat(),
         updated_at=src.updated_at.isoformat(),

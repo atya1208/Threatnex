@@ -1026,8 +1026,8 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M27 · P1 Visual Foundation · P2 Report Studio (M36–M37) · P3 Threat
-            Hunting Room (M30–M35) · P4 Topic Recommender. P5 Provider-Adapter Hardening next.
+            THREATNEX M01–M27 · P1 Visual Foundation · P2 Report Studio · P3 Hunting Room · P4
+            Topic Recommender · P5 Provider-Adapter Framework. P6 release hardening next.
           </footer>
         </div>
       </div>

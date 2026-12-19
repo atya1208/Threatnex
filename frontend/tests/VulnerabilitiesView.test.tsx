@@ -187,5 +187,21 @@ describe("M27 VulnerabilitiesView", () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/Create CVE Record/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Attach Link" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enrich EPSS / KEV" })).not.toBeInTheDocument();
+  });
+
+  it("displays honest EPSS Not fetched state when unscored", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/vulnerabilities/v-1")) {
+        return mockJsonResponse(SAMPLE_DETAIL);
+      }
+      return mockJsonResponse(SAMPLE_LIST);
+    });
+    render(<VulnerabilitiesView currentUser={VIEWER_USER} csrfToken="csrf-v" />);
+    await waitFor(() => {
+      expect(screen.getByText("EPSS Score")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Not fetched")).toBeInTheDocument();
   });
 });

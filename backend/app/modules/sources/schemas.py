@@ -139,6 +139,16 @@ class SourceResponse(BaseModel):
     last_fetched_at: str | None
     last_status: SourceStatus
     last_error: str | None
+    adapter_key: str | None = None
+    auth_mode: str = "none"
+    secret_env_var_name: str | None = None
+    terms_url: str | None = None
+    attribution_notice: str | None = None
+    quota_per_minute: int | None = None
+    quota_per_day: int | None = None
+    privacy_classification: str = "public_feed"
+    last_health_status: str = "unknown"
+    last_health_checked_at: str | None = None
     created_by_user_id: str | None
     created_at: str
     updated_at: str

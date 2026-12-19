@@ -162,6 +162,132 @@ describe("M22 EnrichmentView", () => {
     expect(container.querySelectorAll("a").length).toBe(0);
   });
 
+  it("renders P5 health telemetry, adapter registry without API key inputs, and privacy confirmation modal", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/enrichment/providers")) {
+        return mockJsonResponse({ providers: PROVIDERS });
+      }
+      if (url.endsWith("/enrichment/catalog")) {
+        return mockJsonResponse({
+          items: [
+            {
+              adapter_key: "abusech_threatfox",
+              display_name: "abuse.ch ThreatFox",
+              category: "reputation",
+              group: "free_key_community",
+              official_endpoint: "https://threatfox-api.abuse.ch/api/v1/",
+              auth_mode: "api_key_env",
+              secret_env_var_name: "ABUSECH_AUTH_KEY",
+              secret_configured: false,
+              is_enabled: false,
+              timeout_seconds: 8,
+              max_retries: 1,
+              quota_per_minute: 20,
+              quota_per_day: 1000,
+              daily_requests_used: 0,
+              quota_remaining: 1000,
+              terms_url: "https://threatfox.abuse.ch/api/",
+              privacy_classification: "public_lookup",
+              limitations: "Community IOCs.",
+              last_health_status: "disabled",
+            },
+          ],
+          total: 1,
+        });
+      }
+      if (url.endsWith("/enrichment/health")) {
+        return mockJsonResponse({
+          total_providers: 17,
+          enabled_count: 7,
+          healthy_count: 5,
+          degraded_or_rate_limited: 1,
+          disabled_count: 10,
+          missing_key_count: 4,
+          providers: [],
+        });
+      }
+      if (url.includes("/iocs?limit=100")) {
+        return mockJsonResponse({
+          items: [{ id: "ioc-red", ioc_type: "domain", defanged_value: "secret[.]test" }],
+          total: 1,
+        });
+      }
+      if (url.endsWith("/enrichment/iocs/ioc-red") && init?.method === "POST") {
+        const parsed = JSON.parse(String(init.body || "{}"));
+        if (!parsed.confirm_public_lookup) {
+          return mockJsonResponse(
+            {
+              detail: {
+                code: "PRIVACY_CONFIRMATION_REQUIRED",
+                classification: "tlp_red",
+                providers: ["dns_doh"],
+                message: "IOC is marked TLP_RED. Confirm before external lookup.",
+              },
+            },
+            409
+          );
+        }
+        return mockJsonResponse({
+          ioc_id: "ioc-red",
+          ioc_type: "domain",
+          defanged_value: "secret[.]test",
+          run: {
+            id: "r-2",
+            ioc_id: "ioc-red",
+            providers_requested: ["dns_doh"],
+            status: "ok",
+            succeeded_count: 1,
+            no_data_count: 0,
+            unsupported_count: 0,
+            failed_count: 0,
+            duration_ms: 5,
+            started_at: "2026-12-19T12:00:00Z",
+            finished_at: "2026-12-19T12:00:00Z",
+          },
+          results: [],
+          has_unavailable_data: false,
+          data_integrity_notice: null,
+        });
+      }
+      if (url.includes("/enrichment/runs")) {
+        return mockJsonResponse({ items: [], total: 0, limit: 20, offset: 0 });
+      }
+      return mockJsonResponse({
+        ioc_id: "ioc-red",
+        ioc_type: "domain",
+        defanged_value: "secret[.]test",
+        latest_by_provider: [],
+        history: [],
+        has_unavailable_data: false,
+        data_integrity_notice: null,
+      });
+    });
+
+    const { container } = render(<EnrichmentView currentUser={ANALYST_USER} csrfToken="csrf-p5" />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/ABUSECH_AUTH_KEY: Missing/i)).toBeInTheDocument();
+      expect(screen.getByLabelText("Provider health telemetry")).toBeInTheDocument();
+    });
+    // Zero password / API-key text inputs exist in the browser UI
+    expect(container.querySelector('input[type="password"]')).toBeNull();
+
+    // Trigger 409 privacy gate -> modal opens -> confirm retries with confirm_public_lookup: true
+    fireEvent.click(screen.getByRole("button", { name: "Run Enrichment" }));
+    await waitFor(() => {
+      expect(screen.getByRole("dialog", { name: /Confidential IOC privacy confirmation/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & Send Public Lookup/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Enrichment run finished \(ok\)/i)).toBeInTheDocument();
+    });
+    const confirmedCall = fetchSpy.mock.calls.filter(
+      ([u, init]) => String(u).endsWith("/enrichment/iocs/ioc-red") && init?.method === "POST"
+    )[1];
+    expect(JSON.parse(String(confirmedCall?.[1]?.body)).confirm_public_lookup).toBe(true);
+  });
+
   it("hides Run Enrichment button for viewer role", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);

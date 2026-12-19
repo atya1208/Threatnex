@@ -518,6 +518,24 @@ class IntelligenceSource(TimestampMixin, Base):
         default="never_fetched",
         server_default=text("'never_fetched'"),
     )
+    adapter_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    auth_mode: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="none", server_default=text("'none'")
+    )
+    secret_env_var_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    terms_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attribution_notice: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    quota_per_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quota_per_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    privacy_classification: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="public_feed", server_default=text("'public_feed'")
+    )
+    last_health_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    last_health_checked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by_user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
@@ -1694,13 +1712,13 @@ class IOCEnrichmentRecord(TimestampMixin, Base):
     __tablename__ = "ioc_enrichment_records"
     __table_args__ = (
         CheckConstraint(
-            "provider IN ('dns_doh', 'reverse_dns', 'rdap', 'asn_geo_cymru', 'tls_ct_crtsh')",
+            "provider ~ '^[a-z][a-z0-9_]{1,47}$'",
             name="provider_valid",
         ),
         CheckConstraint("btrim(lookup_target) <> ''", name="lookup_target_not_blank"),
         CheckConstraint(
-            "status IN ('ok', 'no_data', 'unsupported', 'timeout', "
-            "'rate_limited', 'error', 'ssrf_blocked')",
+            "status IN ('ok', 'no_data', 'unsupported', 'timeout', 'rate_limited', "
+            "'quota_exhausted', 'provider_error', 'partial', 'error', 'ssrf_blocked')",
             name="status_valid",
         ),
         CheckConstraint(
@@ -2759,6 +2777,10 @@ class Vulnerability(TimestampMixin, Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     kev_due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    epss_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    epss_percentile: Mapped[float | None] = mapped_column(Float, nullable=True)
+    epss_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    epss_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     remediation_status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="unknown", server_default=text("'unknown'")
     )
@@ -3796,4 +3818,108 @@ class TopicRecommendationDecision(TimestampMixin, Base):
     )
     decided_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class EnrichmentProviderConfig(TimestampMixin, Base):
+    """Org-private data-driven enrichment provider adapter configuration (P5)."""
+
+    __tablename__ = "enrichment_provider_configs"
+    __table_args__ = (
+        CheckConstraint("adapter_key ~ '^[a-z][a-z0-9_]{1,63}$'", name="adapter_key_slug"),
+        CheckConstraint("btrim(display_name) <> ''", name="display_not_blank"),
+        CheckConstraint(
+            "category IN ('enrichment', 'reputation', 'vulnerability', 'threat_feed', 'sandbox')",
+            name="category_valid",
+        ),
+        CheckConstraint("btrim(official_endpoint) <> ''", name="endpoint_not_blank"),
+        CheckConstraint(
+            "auth_mode IN ('none', 'api_key_env', 'bearer_env', 'basic_env')",
+            name="auth_mode_valid",
+        ),
+        CheckConstraint(
+            "secret_env_var_name IS NULL OR secret_env_var_name ~ '^[A-Z][A-Z0-9_]{2,63}$'",
+            name="env_var_format",
+        ),
+        CheckConstraint("timeout_seconds >= 1 AND timeout_seconds <= 30", name="timeout_range"),
+        CheckConstraint("max_retries >= 0 AND max_retries <= 3", name="retries_range"),
+        CheckConstraint("quota_per_minute IS NULL OR quota_per_minute > 0", name="quota_min_pos"),
+        CheckConstraint("quota_per_day IS NULL OR quota_per_day > 0", name="quota_day_pos"),
+        CheckConstraint("daily_requests_used >= 0", name="daily_used_nonneg"),
+        CheckConstraint(
+            "privacy_classification IN "
+            "('public_lookup', 'restricted_internal', 'commercial_external')",
+            name="privacy_valid",
+        ),
+        CheckConstraint(
+            "last_health_status IN "
+            "('healthy', 'degraded', 'rate_limited', 'unavailable', 'disabled', 'unknown')",
+            name="health_valid",
+        ),
+        Index("uq_enrich_provider_org_key", "organization_id", "adapter_key", unique=True),
+        Index(
+            "ix_enrich_provider_org_enabled_cat",
+            "organization_id",
+            "is_enabled",
+            "category",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    adapter_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[str] = mapped_column(String(24), nullable=False)
+    official_endpoint: Mapped[str] = mapped_column(Text, nullable=False)
+    capabilities: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    supported_types: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    auth_mode: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="none", server_default=text("'none'")
+    )
+    secret_env_var_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    timeout_seconds: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=8, server_default=text("8")
+    )
+    max_retries: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    quota_per_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quota_per_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    daily_requests_used: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    quota_window_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    attribution_notice: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    terms_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    privacy_classification: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="public_lookup", server_default=text("'public_lookup'")
+    )
+    requires_analyst_confirmation_for_confidential: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    opsec_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    limitations: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_health_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    last_health_checked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_error_summary: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    updated_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

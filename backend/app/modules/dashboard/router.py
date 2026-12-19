@@ -18,6 +18,7 @@ from app.db.models import (
     AuditLog,
     Campaign,
     CertInAdvisory,
+    EnrichmentProviderConfig,
     HuntCase,
     IntelligenceBookmark,
     IntelligenceCorrelation,
@@ -98,6 +99,8 @@ def get_dashboard_summary(
                 "active_hunt_cases": 0,
                 "open_recommendations": 0,
                 "converted_recommendations": 0,
+                "enabled_providers": 0,
+                "degraded_providers": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -457,6 +460,27 @@ def get_dashboard_summary(
         or 0
     )
     open_recommendations = max(0, total_recs - closed_recs)
+    enabled_providers = int(
+        db.execute(
+            select(func.count(EnrichmentProviderConfig.id))
+            .where(EnrichmentProviderConfig.organization_id == org_id)
+            .where(EnrichmentProviderConfig.is_enabled.is_(True))
+        ).scalar_one()
+        or 0
+    )
+    degraded_providers = int(
+        db.execute(
+            select(func.count(EnrichmentProviderConfig.id))
+            .where(EnrichmentProviderConfig.organization_id == org_id)
+            .where(EnrichmentProviderConfig.is_enabled.is_(True))
+            .where(
+                EnrichmentProviderConfig.last_health_status.in_(
+                    ("degraded", "rate_limited", "unavailable")
+                )
+            )
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -540,6 +564,8 @@ def get_dashboard_summary(
             "active_hunt_cases": active_hunt_cases,
             "open_recommendations": open_recommendations,
             "converted_recommendations": converted_recommendations,
+            "enabled_providers": enabled_providers,
+            "degraded_providers": degraded_providers,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

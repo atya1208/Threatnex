@@ -52,6 +52,10 @@ interface VulnerabilityItem {
   exploitation_status: ExploitationStatus;
   is_kev: boolean;
   kev_due_date: string | null;
+  epss_score?: number | null;
+  epss_percentile?: number | null;
+  epss_date?: string | null;
+  epss_updated_at?: string | null;
   remediation_status: RemediationStatus;
   remediation_notes: string | null;
   source_name: string;
@@ -1025,6 +1029,38 @@ export function VulnerabilitiesView({ currentUser, csrfToken }: VulnerabilitiesV
                     >
                       Open in Hunting Room
                     </button>
+                    {canManage && (
+                      <button
+                        type="button"
+                        className="action-btn action-btn-compact"
+                        disabled={busy}
+                        onClick={async () => {
+                          if (!csrfToken) return;
+                          setBusy(true);
+                          setErrorMessage(null);
+                          try {
+                            const { apiBaseUrl } = getFrontendEnv();
+                            const resp = await globalThis.fetch(
+                              `${apiBaseUrl}/enrichment/vulnerabilities/${detail.id}/enrich`,
+                              {
+                                method: "POST",
+                                headers: { "X-CSRF-Token": csrfToken },
+                                credentials: "include",
+                              }
+                            );
+                            if (!resp.ok) throw new Error(`EPSS/KEV enrich failed (HTTP ${resp.status}).`);
+                            setNotice(`Refreshed EPSS/KEV for ${detail.cve_id}.`);
+                            await loadDetail(detail.id);
+                          } catch (err: unknown) {
+                            setErrorMessage(err instanceof Error ? err.message : "EPSS/KEV enrich failed.");
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        Enrich EPSS / KEV
+                      </button>
+                    )}
                   </div>
                   <dl className="compact-dl">
                     <div>
@@ -1048,6 +1084,14 @@ export function VulnerabilitiesView({ currentUser, csrfToken }: VulnerabilitiesV
                         {detail.cvss_score !== null
                           ? `${detail.cvss_score.toFixed(1)}${detail.cvss_vector ? ` (${detail.cvss_vector})` : ""}`
                           : "Not scored"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>EPSS Score</dt>
+                      <dd>
+                        {typeof detail.epss_score === "number"
+                          ? `${(detail.epss_score * 100).toFixed(2)}% (pct ${((detail.epss_percentile ?? 0) * 100).toFixed(1)}%)`
+                          : "Not fetched"}
                       </dd>
                     </div>
                     <div>

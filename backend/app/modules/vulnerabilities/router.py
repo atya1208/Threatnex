@@ -98,6 +98,12 @@ def _to_vuln_response(row: Vulnerability, *, link_count: int = 0) -> Vulnerabili
         exploitation_status=row.exploitation_status,  # type: ignore[arg-type]
         is_kev=bool(row.is_kev),
         kev_due_date=row.kev_due_date.isoformat() if row.kev_due_date else None,
+        epss_score=getattr(row, "epss_score", None),
+        epss_percentile=getattr(row, "epss_percentile", None),
+        epss_date=row.epss_date.isoformat() if getattr(row, "epss_date", None) else None,
+        epss_updated_at=(
+            row.epss_updated_at.isoformat() if getattr(row, "epss_updated_at", None) else None
+        ),
         remediation_status=row.remediation_status,  # type: ignore[arg-type]
         remediation_notes=row.remediation_notes,
         source_name=row.source_name,
