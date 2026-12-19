@@ -3923,3 +3923,263 @@ class EnrichmentProviderConfig(TimestampMixin, Base):
     updated_by_user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class MitreTactic(TimestampMixin, Base):
+    """Hybrid shared / org-private MITRE ATT&CK tactic catalog (M28)."""
+
+    __tablename__ = "mitre_tactics"
+    __table_args__ = (
+        CheckConstraint("tactic_id ~ '^TA[0-9]{4}$'", name="tactic_id_format"),
+        CheckConstraint("domain IN ('enterprise', 'mobile', 'ics')", name="domain_valid"),
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        CheckConstraint("btrim(short_name) <> ''", name="short_name_not_blank"),
+        CheckConstraint("display_order >= 1", name="display_order_pos"),
+        Index(
+            "uq_mitre_tactics_shared",
+            "domain",
+            "tactic_id",
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_mitre_tactics_org",
+            "organization_id",
+            "domain",
+            "tactic_id",
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+        Index("ix_mitre_tactics_domain_order", "domain", "display_order"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True
+    )
+    tactic_id: Mapped[str] = mapped_column(String(16), nullable=False)
+    domain: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="enterprise", server_default=text("'enterprise'")
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    short_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    display_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    attack_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="v20.1", server_default=text("'v20.1'")
+    )
+
+
+class MitreTechnique(TimestampMixin, Base):
+    """Hybrid shared / org-private MITRE ATT&CK technique & sub-technique catalog (M28)."""
+
+    __tablename__ = "mitre_techniques"
+    __table_args__ = (
+        CheckConstraint(
+            "technique_id ~ '^T[0-9]{4}(\\.[0-9]{3})?$'",
+            name="technique_id_format",
+        ),
+        CheckConstraint(
+            "parent_technique_id IS NULL OR parent_technique_id ~ '^T[0-9]{4}$'",
+            name="parent_id_format",
+        ),
+        CheckConstraint(
+            "(is_subtechnique = false AND parent_technique_id IS NULL) OR "
+            "(is_subtechnique = true AND parent_technique_id IS NOT NULL)",
+            name="subtechnique_parent_consistency",
+        ),
+        CheckConstraint("domain IN ('enterprise', 'mobile', 'ics')", name="domain_valid"),
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        Index(
+            "uq_mitre_tech_shared",
+            "domain",
+            "technique_id",
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_mitre_tech_org",
+            "organization_id",
+            "domain",
+            "technique_id",
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+        Index("ix_mitre_tech_dom_sub_id", "domain", "is_subtechnique", "technique_id"),
+        Index("ix_mitre_tech_parent_id", "parent_technique_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True
+    )
+    technique_id: Mapped[str] = mapped_column(String(24), nullable=False)
+    parent_technique_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    is_subtechnique: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    domain: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="enterprise", server_default=text("'enterprise'")
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    tactic_ids: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    platforms: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    detection_guidance: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_deprecated: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    is_revoked: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    attack_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="v20.1", server_default=text("'v20.1'")
+    )
+    catalog_source: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="curated_starter",
+        server_default=text("'curated_starter'"),
+    )
+    reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class MitreMapping(TimestampMixin, Base):
+    """Hybrid shared / org-private evidence-backed ATT&CK technique mapping (M28)."""
+
+    __tablename__ = "mitre_mappings"
+    __table_args__ = (
+        CheckConstraint(
+            "technique_id ~ '^T[0-9]{4}(\\.[0-9]{3})?$'",
+            name="technique_id_format",
+        ),
+        CheckConstraint(
+            "tactic_id IS NULL OR tactic_id ~ '^TA[0-9]{4}$'",
+            name="tactic_id_format",
+        ),
+        CheckConstraint(
+            "entity_type IN ('threat_actor', 'malware', 'campaign', 'vulnerability', "
+            "'ioc', 'intel_item', 'certin_advisory', 'hunt_case')",
+            name="entity_type_valid",
+        ),
+        CheckConstraint(
+            "(entity_type = 'threat_actor' AND malware_id IS NULL AND campaign_id IS NULL "
+            "AND vulnerability_id IS NULL AND ioc_id IS NULL AND intelligence_item_id IS NULL "
+            "AND certin_advisory_id IS NULL AND hunt_case_id IS NULL) OR "
+            "(entity_type = 'malware' AND threat_actor_id IS NULL AND campaign_id IS NULL "
+            "AND vulnerability_id IS NULL AND ioc_id IS NULL AND intelligence_item_id IS NULL "
+            "AND certin_advisory_id IS NULL AND hunt_case_id IS NULL) OR "
+            "(entity_type = 'campaign' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND vulnerability_id IS NULL AND ioc_id IS NULL AND intelligence_item_id IS NULL "
+            "AND certin_advisory_id IS NULL AND hunt_case_id IS NULL) OR "
+            "(entity_type = 'vulnerability' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND campaign_id IS NULL AND ioc_id IS NULL AND intelligence_item_id IS NULL "
+            "AND certin_advisory_id IS NULL AND hunt_case_id IS NULL) OR "
+            "(entity_type = 'ioc' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND campaign_id IS NULL AND vulnerability_id IS NULL AND intelligence_item_id IS NULL "
+            "AND certin_advisory_id IS NULL AND hunt_case_id IS NULL) OR "
+            "(entity_type = 'intel_item' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND campaign_id IS NULL AND vulnerability_id IS NULL AND ioc_id IS NULL "
+            "AND certin_advisory_id IS NULL AND hunt_case_id IS NULL) OR "
+            "(entity_type = 'certin_advisory' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND campaign_id IS NULL AND vulnerability_id IS NULL AND ioc_id IS NULL "
+            "AND intelligence_item_id IS NULL AND hunt_case_id IS NULL) OR "
+            "(entity_type = 'hunt_case' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND campaign_id IS NULL AND vulnerability_id IS NULL AND ioc_id IS NULL "
+            "AND intelligence_item_id IS NULL AND certin_advisory_id IS NULL)",
+            name="target_fk_consistency",
+        ),
+        CheckConstraint("btrim(source_name) <> ''", name="source_not_blank"),
+        CheckConstraint("btrim(evidence_summary) <> ''", name="summary_not_blank"),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        Index("ix_mitre_mappings_technique_id", "technique_id"),
+        Index("ix_mitre_mappings_tactic_id", "tactic_id"),
+        Index("ix_mitre_mappings_entity_type", "entity_type"),
+        Index("ix_mitre_mappings_org_created_at", "organization_id", "created_at"),
+        Index("ix_mitre_mappings_threat_actor_id", "threat_actor_id"),
+        Index("ix_mitre_mappings_malware_id", "malware_id"),
+        Index("ix_mitre_mappings_campaign_id", "campaign_id"),
+        Index("ix_mitre_mappings_vulnerability_id", "vulnerability_id"),
+        Index("ix_mitre_mappings_ioc_id", "ioc_id"),
+        Index("ix_mitre_mappings_intelligence_item_id", "intelligence_item_id"),
+        Index("ix_mitre_mappings_certin_advisory_id", "certin_advisory_id"),
+        Index("ix_mitre_mappings_hunt_case_id", "hunt_case_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    technique_id: Mapped[str] = mapped_column(String(24), nullable=False)
+    tactic_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    threat_actor_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("threat_actors.id", ondelete="SET NULL"), nullable=True
+    )
+    malware_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("malware_families.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    campaign_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True
+    )
+    vulnerability_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("vulnerabilities.id", ondelete="SET NULL"), nullable=True
+    )
+    ioc_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("iocs.id", ondelete="SET NULL"), nullable=True
+    )
+    intelligence_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    certin_advisory_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("certin_advisories.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    hunt_case_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="SET NULL"), nullable=True
+    )
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="analyst_assessment",
+        server_default=text("'analyst_assessment'"),
+    )
+    observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

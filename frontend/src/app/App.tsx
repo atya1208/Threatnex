@@ -85,6 +85,9 @@ const IocManagerView = lazy(() =>
 const MalwareView = lazy(() =>
   import("../features/malware/MalwareView").then((m) => ({ default: m.MalwareView }))
 );
+const MitreExplorerView = lazy(() =>
+  import("../features/mitre/MitreExplorerView").then((m) => ({ default: m.MitreExplorerView }))
+);
 const ProcessingView = lazy(() =>
   import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
 );
@@ -156,6 +159,7 @@ type RouteId =
   | "malware"
   | "campaigns"
   | "vulnerabilities"
+  | "mitre"
   | "hunting-room"
   | "reports"
   | "schema"
@@ -347,6 +351,14 @@ const NAV_ITEMS: NavItem[] = [
     protected: true,
     subtitle: "CVE registry, KEV & links (M27)",
     icon: IconAlertTriangle,
+  },
+  {
+    id: "mitre",
+    group: "Analysis",
+    label: "MITRE ATT&CK",
+    protected: true,
+    subtitle: "v20.1 matrix & mappings (M28)",
+    icon: IconShield,
   },
   // Hunting
   {
@@ -986,6 +998,12 @@ export function App() {
                 ) : (
                   renderProtectedNotice("Vulnerability Intelligence")
                 ))}
+              {route === "mitre" &&
+                (currentUser ? (
+                  <MitreExplorerView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("MITRE ATT&CK Explorer")
+                ))}
               {route === "hunting-room" &&
                 (currentUser ? (
                   <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
@@ -1026,8 +1044,8 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M27 · P1 Visual Foundation · P2 Report Studio · P3 Hunting Room · P4
-            Topic Recommender · P5 Provider-Adapter Framework. P6 release hardening next.
+            THREATNEX M01–M28 · P1–P5 Complete · P6.1 MITRE ATT&amp;CK v20.1. P6.2 M29 Threat
+            Correlation Engine next.
           </footer>
         </div>
       </div>

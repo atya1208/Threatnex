@@ -51,6 +51,7 @@ interface DashboardSummary {
     converted_recommendations: number;
     enabled_providers: number;
     degraded_providers: number;
+    mapped_mitre_techniques: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -461,6 +462,10 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               <div className="meta-item">
                 <dt>Degraded Providers</dt>
                 <dd>{data.kpis.degraded_providers}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>ATT&amp;CK Mapped</dt>
+                <dd>{data.kpis.mapped_mitre_techniques}</dd>
               </div>
             </div>
           </div>

@@ -28,6 +28,7 @@ from app.db.models import (
     IOCImportBatch,
     IOCRiskAssessment,
     MalwareFamily,
+    MitreMapping,
     ThreatActor,
     ThreatReport,
     TopicRecommendation,
@@ -101,6 +102,7 @@ def get_dashboard_summary(
                 "converted_recommendations": 0,
                 "enabled_providers": 0,
                 "degraded_providers": 0,
+                "mapped_mitre_techniques": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -481,6 +483,17 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    mapped_mitre_techniques = int(
+        db.execute(
+            select(func.count(func.distinct(MitreMapping.technique_id))).where(
+                or_(
+                    MitreMapping.organization_id.is_(None),
+                    MitreMapping.organization_id == org_id,
+                )
+            )
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -566,6 +579,7 @@ def get_dashboard_summary(
             "converted_recommendations": converted_recommendations,
             "enabled_providers": enabled_providers,
             "degraded_providers": degraded_providers,
+            "mapped_mitre_techniques": mapped_mitre_techniques,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

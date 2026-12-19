@@ -91,6 +91,7 @@ describe("M06 DashboardView", () => {
           converted_recommendations: 57,
           enabled_providers: 59,
           degraded_providers: 61,
+          mapped_mitre_techniques: 63,
         },
         recent_audit_events: [
           {
@@ -183,6 +184,8 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("59")).toBeInTheDocument();
     expect(screen.getByText("Degraded Providers")).toBeInTheDocument();
     expect(screen.getByText("61")).toBeInTheDocument();
+    expect(screen.getByText("ATT&CK Mapped")).toBeInTheDocument();
+    expect(screen.getByText("63")).toBeInTheDocument();
     expect(screen.getByText("Top Recommended Topics")).toBeInTheDocument();
   });
 
@@ -236,6 +239,7 @@ describe("M06 DashboardView", () => {
           converted_recommendations: 0,
           enabled_providers: 0,
           degraded_providers: 0,
+          mapped_mitre_techniques: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,
