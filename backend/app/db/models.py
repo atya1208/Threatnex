@@ -2387,3 +2387,235 @@ class MalwareReference(TimestampMixin, Base):
         server_default=text("'source_claim'"),
     )
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Campaign(TimestampMixin, Base):
+    """Hybrid shared / org-private Campaign Intelligence profile (M26)."""
+
+    __tablename__ = "campaigns"
+    __table_args__ = (
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        CheckConstraint("btrim(slug) <> '' AND slug = lower(slug)", name="slug_normalized"),
+        CheckConstraint(
+            "campaign_type IN ('espionage', 'ransomware', 'financial_fraud', 'supply_chain', "
+            "'disinformation', 'sabotage', 'credential_harvesting', 'opportunistic', "
+            "'other', 'unknown')",
+            name="campaign_type_valid",
+        ),
+        CheckConstraint(
+            "status IN ('active', 'suspected', 'contained', 'historic', 'unknown')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "first_observed_at IS NULL OR last_observed_at IS NULL "
+            "OR last_observed_at >= first_observed_at",
+            name="observed_window_valid",
+        ),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        CheckConstraint(
+            "classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="classification_valid",
+        ),
+        Index(
+            "uq_campaigns_shared_slug",
+            "slug",
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_campaigns_org_slug",
+            "organization_id",
+            "slug",
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+        Index("ix_campaigns_campaign_type", "campaign_type"),
+        Index("ix_campaigns_status", "status"),
+        Index("ix_campaigns_org_updated_at", "organization_id", "updated_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    slug: Mapped[str] = mapped_column(String(160), nullable=False)
+    aliases: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    campaign_type: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    objective: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_sectors: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    target_regions: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    cve_ids: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    mitre_techniques: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    first_observed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_observed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="analyst_assessment",
+        server_default=text("'analyst_assessment'"),
+    )
+    classification: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="tlp_amber",
+        server_default=text("'tlp_amber'"),
+    )
+
+
+class CampaignLink(TimestampMixin, Base):
+    """Chronological kill-chain timeline & entity link for a Campaign (M26)."""
+
+    __tablename__ = "campaign_links"
+    __table_args__ = (
+        CheckConstraint(
+            "link_type IN ('threat_actor_link', 'malware_link', 'ioc_link', "
+            "'intel_item', 'certin_advisory', 'external_report', 'analyst_note')",
+            name="link_type_valid",
+        ),
+        CheckConstraint(
+            "kill_chain_phase IN ('reconnaissance', 'resource_development', 'initial_access', "
+            "'execution', 'persistence', 'privilege_escalation', 'defense_evasion', "
+            "'credential_access', 'discovery', 'lateral_movement', 'collection', "
+            "'command_and_control', 'exfiltration', 'impact', 'unspecified')",
+            name="kill_chain_phase_valid",
+        ),
+        CheckConstraint(
+            "(link_type = 'threat_actor_link' AND malware_id IS NULL AND ioc_id IS NULL "
+            "AND intelligence_item_id IS NULL AND certin_advisory_id IS NULL) OR "
+            "(link_type = 'malware_link' AND threat_actor_id IS NULL AND ioc_id IS NULL "
+            "AND intelligence_item_id IS NULL AND certin_advisory_id IS NULL) OR "
+            "(link_type = 'ioc_link' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND intelligence_item_id IS NULL AND certin_advisory_id IS NULL) OR "
+            "(link_type = 'intel_item' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND ioc_id IS NULL AND certin_advisory_id IS NULL) OR "
+            "(link_type = 'certin_advisory' AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND ioc_id IS NULL AND intelligence_item_id IS NULL) OR "
+            "(link_type IN ('external_report', 'analyst_note') AND threat_actor_id IS NULL "
+            "AND malware_id IS NULL AND ioc_id IS NULL AND intelligence_item_id IS NULL "
+            "AND certin_advisory_id IS NULL)",
+            name="target_fk_consistency",
+        ),
+        CheckConstraint("btrim(source_name) <> ''", name="source_name_not_blank"),
+        CheckConstraint("btrim(summary) <> ''", name="summary_not_blank"),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        Index("ix_campaign_links_timeline", "campaign_id", "event_at", "created_at"),
+        Index("ix_campaign_links_actor_id", "threat_actor_id"),
+        Index("ix_campaign_links_malware_id", "malware_id"),
+        Index("ix_campaign_links_ioc_id", "ioc_id"),
+        Index("ix_campaign_links_intel_id", "intelligence_item_id"),
+        Index("ix_campaign_links_certin_id", "certin_advisory_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    campaign_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("campaigns.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    link_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    kill_chain_phase: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="unspecified",
+        server_default=text("'unspecified'"),
+    )
+    threat_actor_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_actors.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    malware_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("malware_families.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    ioc_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("iocs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    intelligence_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    certin_advisory_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("certin_advisories.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

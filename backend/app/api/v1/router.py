@@ -7,6 +7,7 @@ from app.api.v1.system import router as system_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.bookmarks.router import router as bookmarks_router
+from app.modules.campaigns.router import router as campaigns_router
 from app.modules.certin.router import router as certin_router
 from app.modules.correlation.router import router as correlation_router
 from app.modules.dashboard.router import router as dashboard_router
@@ -31,6 +32,7 @@ api_v1_router.include_router(health_router)
 api_v1_router.include_router(system_router)
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(bookmarks_router)
+api_v1_router.include_router(campaigns_router)
 api_v1_router.include_router(certin_router)
 api_v1_router.include_router(correlation_router)
 api_v1_router.include_router(users_router)

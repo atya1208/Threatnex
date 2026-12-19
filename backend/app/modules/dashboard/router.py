@@ -16,6 +16,7 @@ from app.db.models import (
     AnalystNote,
     AnalystTask,
     AuditLog,
+    Campaign,
     CertInAdvisory,
     IntelligenceBookmark,
     IntelligenceCorrelation,
@@ -82,6 +83,8 @@ def get_dashboard_summary(
                 "active_threat_actors": 0,
                 "total_malware_families": 0,
                 "active_malware_families": 0,
+                "total_campaigns": 0,
+                "active_campaigns": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -350,6 +353,21 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    visible_campaigns = or_(
+        Campaign.organization_id.is_(None),
+        Campaign.organization_id == org_id,
+    )
+    total_campaigns = int(
+        db.execute(select(func.count(Campaign.id)).where(visible_campaigns)).scalar_one() or 0
+    )
+    active_campaigns = int(
+        db.execute(
+            select(func.count(Campaign.id))
+            .where(visible_campaigns)
+            .where(Campaign.status == "active")
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -423,6 +441,8 @@ def get_dashboard_summary(
             "active_threat_actors": active_threat_actors,
             "total_malware_families": total_malware_families,
             "active_malware_families": active_malware_families,
+            "total_campaigns": total_campaigns,
+            "active_campaigns": active_campaigns,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

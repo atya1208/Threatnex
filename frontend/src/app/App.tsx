@@ -4,6 +4,7 @@ import { AuthPanel } from "../features/auth/AuthPanel";
 import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
 import type { AuthUser } from "../features/auth/types";
 import { BookmarksView } from "../features/bookmarks/BookmarksView";
+import { CampaignsView } from "../features/campaigns/CampaignsView";
 import { CertInView } from "../features/certin/CertInView";
 import { CorrelationView } from "../features/correlation/CorrelationView";
 import { DashboardView } from "../features/dashboard/DashboardView";
@@ -46,6 +47,7 @@ type RouteId =
   | "risk-assessment"
   | "threat-actors"
   | "malware"
+  | "campaigns"
   | "schema"
   | "auth"
   | "users"
@@ -161,6 +163,12 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "Families, behaviours & refs (M25)",
   },
   {
+    id: "campaigns",
+    label: "Campaigns",
+    protected: true,
+    subtitle: "Kill-chain timelines & links (M26)",
+  },
+  {
     id: "schema",
     label: "Schema & Migrations",
     protected: false,
@@ -215,6 +223,7 @@ function parseRouteFromHash(): RouteId {
     raw === "risk-assessment" ||
     raw === "threat-actors" ||
     raw === "malware" ||
+    raw === "campaigns" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -381,7 +390,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 3 Active · M01–M25 (v0.2.2)</span>
+          <span className="module-pill">Phase 3 Active · M01–M26 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -536,6 +545,12 @@ export function App() {
             ) : (
               renderProtectedNotice("Malware Intelligence")
             ))}
+          {route === "campaigns" &&
+            (currentUser ? (
+              <CampaignsView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Campaign Intelligence")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -563,8 +578,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10), Phase 2 (M11–M18), &amp; Phase 3 M19–M25 (Malware Intelligence)
-          active. Campaign profiles (M26+) remain paused awaiting owner review.
+          Phase 1 (M01–M10), Phase 2 (M11–M18), &amp; Phase 3 M19–M26 (Campaign Intelligence)
+          active. Vulnerability Intelligence (M27+) remains paused awaiting owner review.
         </footer>
       </div>
     </div>
