@@ -30,6 +30,8 @@ interface DashboardSummary {
     total_import_batches: number;
     warning_iocs: number;
     non_routable_iocs: number;
+    enriched_iocs: number;
+    enrichment_failures: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -253,6 +255,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Non-Routable IOCs</dt>
               <dd>{data.kpis.non_routable_iocs}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Enriched IOCs</dt>
+              <dd>{data.kpis.enriched_iocs}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Enrichment Failures</dt>
+              <dd>{data.kpis.enrichment_failures}</dd>
             </div>
           </div>
 

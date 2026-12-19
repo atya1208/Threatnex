@@ -71,6 +71,8 @@ describe("M06 DashboardView", () => {
           total_import_batches: 6,
           warning_iocs: 17,
           non_routable_iocs: 19,
+          enriched_iocs: 21,
+          enrichment_failures: 23,
         },
         recent_audit_events: [
           {
@@ -133,6 +135,8 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Import Batches")).toBeInTheDocument();
     expect(screen.getByText("Warning IOCs")).toBeInTheDocument();
     expect(screen.getByText("Non-Routable IOCs")).toBeInTheDocument();
+    expect(screen.getByText("Enriched IOCs")).toBeInTheDocument();
+    expect(screen.getByText("Enrichment Failures")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -165,6 +169,8 @@ describe("M06 DashboardView", () => {
           total_import_batches: 0,
           warning_iocs: 0,
           non_routable_iocs: 0,
+          enriched_iocs: 0,
+          enrichment_failures: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

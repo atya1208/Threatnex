@@ -1648,3 +1648,161 @@ class IOCImportItem(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+
+class IOCEnrichmentRecord(TimestampMixin, Base):
+    """Strictly org-private per-provider passive enrichment record (M22)."""
+
+    __tablename__ = "ioc_enrichment_records"
+    __table_args__ = (
+        CheckConstraint(
+            "provider IN ('dns_doh', 'reverse_dns', 'rdap', 'asn_geo_cymru', 'tls_ct_crtsh')",
+            name="provider_valid",
+        ),
+        CheckConstraint("btrim(lookup_target) <> ''", name="lookup_target_not_blank"),
+        CheckConstraint(
+            "status IN ('ok', 'no_data', 'unsupported', 'timeout', "
+            "'rate_limited', 'error', 'ssrf_blocked')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
+        Index(
+            "ix_ioc_enrich_records_org_ioc_queried",
+            "organization_id",
+            "ioc_id",
+            "queried_at",
+        ),
+        Index(
+            "ix_ioc_enrich_records_ioc_prov_queried",
+            "ioc_id",
+            "provider",
+            "queried_at",
+        ),
+        Index("ix_ioc_enrich_records_status", "status"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    ioc_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("iocs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    triggered_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    lookup_target: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    normalized_data: Mapped[dict[str, object]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+    limitations: Mapped[str | None] = mapped_column(Text, nullable=True)
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_ms: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
+    queried_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IOCEnrichmentRun(Base):
+    """Strictly org-private IOC enrichment execution run telemetry (M22)."""
+
+    __tablename__ = "ioc_enrichment_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('ok', 'partial', 'unavailable', 'error')",
+            name="status_valid",
+        ),
+        CheckConstraint("succeeded_count >= 0", name="succeeded_count_non_negative"),
+        CheckConstraint("no_data_count >= 0", name="no_data_count_non_negative"),
+        CheckConstraint("unsupported_count >= 0", name="unsupported_count_non_negative"),
+        CheckConstraint("failed_count >= 0", name="failed_count_non_negative"),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
+        Index("ix_ioc_enrich_runs_org_started", "organization_id", "started_at"),
+        Index("ix_ioc_enrich_runs_ioc_started", "ioc_id", "started_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    ioc_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("iocs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    triggered_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    providers_requested: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    succeeded_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    no_data_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    unsupported_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    failed_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

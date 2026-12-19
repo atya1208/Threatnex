@@ -7,6 +7,7 @@ import { BookmarksView } from "../features/bookmarks/BookmarksView";
 import { CertInView } from "../features/certin/CertInView";
 import { CorrelationView } from "../features/correlation/CorrelationView";
 import { DashboardView } from "../features/dashboard/DashboardView";
+import { EnrichmentView } from "../features/enrichment/EnrichmentView";
 import { FeedsView } from "../features/feeds/FeedsView";
 import { GlobalFeedView } from "../features/global-feed/GlobalFeedView";
 import { IocClassificationView } from "../features/ioc-classification/IocClassificationView";
@@ -38,6 +39,7 @@ type RouteId =
   | "iocs"
   | "ioc-import"
   | "ioc-classification"
+  | "enrichment"
   | "schema"
   | "auth"
   | "users"
@@ -129,6 +131,12 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "Offline scope & heuristics (M21)",
   },
   {
+    id: "enrichment",
+    label: "IOC Enrichment",
+    protected: true,
+    subtitle: "Zero-key passive OSINT (M22)",
+  },
+  {
     id: "schema",
     label: "Schema & Migrations",
     protected: false,
@@ -159,7 +167,11 @@ function getInitialTheme(): ThemeMode {
 }
 
 function parseRouteFromHash(): RouteId {
-  const raw = globalThis.location.hash.replace(/^#\/?/, "").trim().toLowerCase();
+  const raw = globalThis.location.hash
+    .replace(/^#\/?/, "")
+    .split("?")[0]
+    .trim()
+    .toLowerCase();
   if (
     raw === "status" ||
     raw === "dashboard" ||
@@ -175,6 +187,7 @@ function parseRouteFromHash(): RouteId {
     raw === "iocs" ||
     raw === "ioc-import" ||
     raw === "ioc-classification" ||
+    raw === "enrichment" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -341,7 +354,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 3 Active · M01–M21 (v0.2.2)</span>
+          <span className="module-pill">Phase 3 Active · M01–M22 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -472,6 +485,12 @@ export function App() {
             ) : (
               renderProtectedNotice("IOC Classification")
             ))}
+          {route === "enrichment" &&
+            (currentUser ? (
+              <EnrichmentView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("IOC Enrichment")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -499,8 +518,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10), Phase 2 (M11–M18), &amp; Phase 3 M19–M21 (IOC Validation &amp;
-          Classification) active. IOC Enrichment (M22+) remains paused awaiting owner review.
+          Phase 1 (M01–M10), Phase 2 (M11–M18), &amp; Phase 3 M19–M22 (IOC Enrichment Engine)
+          active. Reputation &amp; Risk Assessment (M23+) remains paused awaiting owner review.
         </footer>
       </div>
     </div>

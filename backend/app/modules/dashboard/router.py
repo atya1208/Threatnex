@@ -21,6 +21,7 @@ from app.db.models import (
     IntelligenceCorrelation,
     IntelligenceItem,
     IntelligenceSource,
+    IOCEnrichmentRecord,
     IOCImportBatch,
     User,
     UserSession,
@@ -70,6 +71,8 @@ def get_dashboard_summary(
                 "total_import_batches": 0,
                 "warning_iocs": 0,
                 "non_routable_iocs": 0,
+                "enriched_iocs": 0,
+                "enrichment_failures": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -269,6 +272,24 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    enriched_iocs = int(
+        db.execute(
+            select(func.count(func.distinct(IOCEnrichmentRecord.ioc_id)))
+            .where(IOCEnrichmentRecord.organization_id == org_id)
+            .where(IOCEnrichmentRecord.status == "ok")
+        ).scalar_one()
+        or 0
+    )
+    enrichment_failures = int(
+        db.execute(
+            select(func.count(IOCEnrichmentRecord.id))
+            .where(IOCEnrichmentRecord.organization_id == org_id)
+            .where(
+                IOCEnrichmentRecord.status.in_(("timeout", "rate_limited", "error", "ssrf_blocked"))
+            )
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -334,6 +355,8 @@ def get_dashboard_summary(
             "total_import_batches": total_import_batches,
             "warning_iocs": warning_iocs,
             "non_routable_iocs": non_routable_iocs,
+            "enriched_iocs": enriched_iocs,
+            "enrichment_failures": enrichment_failures,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

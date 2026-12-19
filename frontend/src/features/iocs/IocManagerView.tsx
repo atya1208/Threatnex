@@ -770,6 +770,15 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
                         >
                           Copy Defanged
                         </button>
+                        <button
+                          type="button"
+                          className="action-btn action-btn-secondary"
+                          onClick={() => {
+                            globalThis.location.hash = `#/enrichment?ioc=${encodeURIComponent(ioc.id)}`;
+                          }}
+                        >
+                          Enrich
+                        </button>
                         {canManage && (
                           <>
                             <button
