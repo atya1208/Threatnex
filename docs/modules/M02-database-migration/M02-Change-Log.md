@@ -1,5 +1,12 @@
 # THREATNEX M02 — Change Log (`v0.1.0` → `v0.2.2` + Verification Branch)
 
+## `feat/m02-lockfile-verification` (2026-12-19, Uncommitted) — Live Neon `m02-test` Verification Gate PASS
+- **Environment & DNS:** Verified `backend/.env.neon-test` (git-ignored, mode `600`, `postgresql+psycopg://`, direct non-pooled host, DB `neondb`). DNS resolved in `397.8ms` via `2606:4700:4700::1111`.
+- **Live PostgreSQL 18.7 Connectivity:** `HEALTH_STATUS=connected` (`2401.0ms` cold connect), `current_database()=neondb`, `current_user=neondb_owner`, `EXISTING_PUBLIC_TABLES=[]`.
+- **Alembic Round-Trip PASS (`EXIT_CODE=0` each):** `upgrade head` (verified `alembic_version`, `organizations`, `users`, fixed single-prefix `ck_*` constraints, `pk_*`, `uq_*`, `fk_*`, PG 18 `*_not_null`, and `7` indexes) → `downgrade base` (clean removal: `['alembic_version']`, `[]`) → `upgrade head` + `alembic current` (`20261217_0001 (head)`).
+- **Live Integration Test PASS:** `uv run --locked pytest -v -m postgres_integration` → `1 passed, 44 deselected, 1 warning in 2.99s` (`EXIT_CODE=0`; `StarletteDeprecationWarning` only).
+- **Docs Updated (uncommitted):** `M02-Testing-Report.md`, `M02-Change-Log.md`, `M02-Acceptance-Report.md`, `docs/ROADMAP-STATUS.md`. Live `pg_dump`/`pg_restore` (`NOT RUN`) and `DEP-001`–`DEP-003` (`OPEN`, dev-only) remain tracked.
+
 ## `feat/m02-lockfile-verification` (2026-12-19, Uncommitted) — Task B: Offline M02 Completion
 - **Hardened `scripts/verify-m02.sh`:** Replaced unsafe bash `source` with Python `read_env_value_safe` + `validate_postgres_url_safe` (zero credential printing, safe `&` handling, `-pooler` warning, scheme/`@` validation, `--validate-env-only` mode). Enforced `uv sync --locked --dev` / `uv run --locked`, removed silent `sudo`, replaced predictable `/tmp` smoke log with `mktemp`, and added `/api/v1/system/schema` smoke check. Verified with `bash -n` + 6 offline synthetic URL tests.
 - **Added `M02-Backup-Restore-Guide.md`:** Beginner-friendly guide for `pg_dump` (`-Fc`/`-Fp`), `pg_restore`/`psql`, verification (`sha256sum`, `--list`, `alembic current`), security (`chmod 600`, encryption, `.gitignore`), and Neon branching note (live execution marked `PENDING`).

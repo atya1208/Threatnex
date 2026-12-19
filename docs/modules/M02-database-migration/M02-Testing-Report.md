@@ -124,14 +124,27 @@ Baseline: `feat/m02-lockfile-verification` @ `a3ed3ef` (`main` untouched at `797
 | B9 | `npm run test` (`vitest run`) | **PASS** | `Test Files 2 passed (2)`, **`Tests 9 passed (9)`** (`3.86s`), `VITEST_EXIT=0` |
 | B10 | `npm run build` (`tsc --noEmit && vite build`) | **PASS** | `33 modules transformed`, built in `1.32s` (`dist/index.html` `0.61 kB`, CSS `8.95 kB`, JS `241.93 kB` / gzip `74.54 kB`), `VITE_BUILD_EXIT=0` |
 
-## 7. Remaining Quality Gate Checks (`BLOCKED` — Mandatory Before M02 Sign-Off)
+## 7. M02 Live Neon `m02-test` Verification Gate — **PASS** (2026-12-19, Uncommitted)
 
-| # | Required Quality Gate Check | Status | Exact Reason / Next Step |
+Baseline: `feat/m02-lockfile-verification` @ `62f92b4` (`main` untouched at `7975d7a`). Executed strictly against the disposable Neon `m02-test` branch (direct non-pooled endpoint, DB `neondb`; zero credentials logged or committed).
+
+| # | Check | Status | Actual Output & Exit Code |
 | :-: | :--- | :---: | :--- |
-| 14 | Live PostgreSQL Alembic `upgrade head` / `downgrade base` / `upgrade head` round-trip | **BLOCKED** | Local DNS resolver returned `REFUSED` for the Neon `*.aws.neon.tech` test endpoint (and native PostgreSQL is not installed locally) |
-| 15 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **FAIL (BLOCKED)** | Prior live attempt `PYTEST_PG_EXIT=1` due to DNS `REFUSED` on the configured Neon test endpoint |
-| 16 | Live PostgreSQL `pg_dump` / `pg_restore` verification test | **NOT RUN** | Guide written (`M02-Backup-Restore-Guide.md`); live execution requires PostgreSQL server/client |
+| L1 | `backend/.env.neon-test` ignore, mode `600` & safe validation | **PASS** | `.gitignore:3:.env.* backend/.env.neon-test`; `600 atyanand:atyanand`; `verify-m02.sh --validate-env-only`: `scheme=postgresql+psycopg`, `port=5432`, `db=neondb`, `pooled=False`, `query_keys=['channel_binding', 'sslmode']`, `EXIT=0` |
+| L2 | DNS resolution (`resolvectl query`) | **PASS** | Resolved in `397.8ms` via `2606:4700:4700::1111` (configured DNS: `1.1.1.1`, `8.8.8.8`, `2606:4700:4700::1111`, `2001:4860:4860::8888`) |
+| L3 | Live connectivity, `version()`, identity & clean initial state | **PASS** | `HEALTH_STATUS=connected`, `CONFIGURED=True`, `LATENCY_MS=2401.0` (cold connect); `PostgreSQL 18.7 (fc890652) on aarch64-unknown-linux-gnu`; `current_database()=neondb`; `current_user=neondb_owner`; `EXISTING_PUBLIC_TABLES=[]` |
+| L4 | Alembic `upgrade head` (1st) + schema inspect | **PASS** | `EXIT_CODE=0`; `TABLES=['alembic_version', 'organizations', 'users']`; `ALEMBIC_VERSION=['20261217_0001']`; verified exact single-prefixed check constraints (`ck_organizations_name_not_blank`, `ck_organizations_slug_normalized`, `ck_users_email_normalized`), `pk_*`, `uq_*`, `fk_users_organization_id_organizations`, PG 18 `*_not_null` (`n`) constraints, and all `7` indexes |
+| L5 | Alembic `downgrade base` + removal inspect | **PASS** | `EXIT_CODE=0`; `TABLES=['alembic_version']`; `ALEMBIC_VERSION=[]` (clean removal) |
+| L6 | Alembic `upgrade head` (2nd) + `alembic current` + final inspect | **PASS** | `EXIT_CODE=0`; `20261217_0001 (head)`; identical tables, constraints, and `7` indexes restored |
+| L7 | `uv run --locked pytest -v -m postgres_integration` | **PASS** | **`1 passed, 44 deselected, 1 warning in 2.99s`**, `EXIT_CODE=0` (`test_postgres_live_connectivity_and_schema_smoke` PASSED; only `StarletteDeprecationWarning`) |
 
-## 8. Quality Gate Verdict
-**M02 Completion Status: IN PROGRESS — All Offline M02 Work PASS; Live PostgreSQL Gate BLOCKED (NOT COMPLETE).**
-See [M02-Acceptance-Report.md](M02-Acceptance-Report.md) for the full criterion-by-criterion sign-off matrix. Risk Register items `DEP-001`–`DEP-003` remain open (`npm audit fix --force` NOT run).
+## 8. Remaining Items Before Final M02 Sign-Off & Merge
+
+| # | Item | Status | Exact Reason / Next Step |
+| :-: | :--- | :---: | :--- |
+| 16 | Live `pg_dump` / `pg_restore` backup/restore test | **NOT RUN** | Guide complete (`M02-Backup-Restore-Guide.md`); local `pg_dump`/`psql` client binaries not installed on host |
+| 17 | Dependency risk disposition (`DEP-001`–`DEP-003`) | **OPEN (Dev-only)** | `@vitest/mocker` (moderate), `vitest` (critical via deps), `tinypool` (critical); breaking fix `vitest@5.1.2` deferred (`--force` NOT run) |
+
+## 9. Quality Gate Verdict
+**M02 Completion Status: LIVE PG GATE PASS — Pending Owner Review for Final Sign-Off.**
+Genuine lockfiles (`uv.lock`, `package-lock.json`), Ruff (`EXIT=0`), backend unit tests (`44 passed`), frontend `tsc`/`eslint`/`vitest` (`9/9`)/`vite build`, hardened `verify-m02.sh`, refreshed preview, backup/restore guide, **live Neon PostgreSQL 18.7 Alembic round-trip (`upgrade → downgrade → upgrade`), and `pytest -m postgres_integration` (`1 passed`)** all pass. Only live `pg_dump`/`pg_restore` execution (local client absent) and `DEP-001`–`DEP-003` disposition remain open. Do not merge to `main` or start M03/M09 until owner approves.

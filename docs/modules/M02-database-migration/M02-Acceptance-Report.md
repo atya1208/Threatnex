@@ -3,9 +3,9 @@
 | Field | Value |
 | :--- | :--- |
 | **Module** | **M02 — Database & Migration System** (`v0.2.2`) |
-| **Branch / Baseline** | `feat/m02-lockfile-verification` @ `a3ed3ef` *(with Task B updates uncommitted pending review)* |
+| **Branch / Baseline** | `feat/m02-lockfile-verification` @ `62f92b4` *(with live Neon verification doc updates uncommitted pending review)* |
 | **Report Date (UTC)** | `2026-12-19` |
-| **Overall Verdict** | **`IN PROGRESS — NOT COMPLETE`** *(all offline deliverables PASS; mandatory live PostgreSQL gates remain PENDING/BLOCKED)* |
+| **Overall Verdict** | **`IN PROGRESS — LIVE PG GATE PASS; AWAITING OWNER SIGN-OFF`** *(live `pg_dump`/`pg_restore` not run locally & `DEP-001`–`DEP-003` open)* |
 
 ---
 
@@ -22,13 +22,13 @@
 | 7 | Safe verification script (`scripts/verify-m02.sh`) | **PASS** | Safe Python env parser (no `source`), zero credential echo, `-pooler` warning, strict `--locked`, `mktemp` log; `bash -n` + 6/6 offline tests PASS |
 | 8 | Backup & restore documentation | **PASS** | `M02-Backup-Restore-Guide.md` completed (custom & plain SQL, verification, security, limitations) |
 | 9 | Accurate self-contained HTML preview (`THREATNEX-M02-Preview.html`) | **PASS** | Refreshed to match `a3ed3ef`; zero external URLs, zero `innerHTML`, honest simulated banner |
-| 10 | Live PostgreSQL Alembic round-trip (`upgrade head → downgrade base → upgrade head`) | **BLOCKED** | Local router DNS returns `REFUSED` for Neon `*.aws.neon.tech`; native PostgreSQL `18` not installed |
-| 11 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **FAIL (BLOCKED)** | Prior live attempt `PYTEST_PG_EXIT=1` due to DNS `REFUSED` (`unavailable`) |
-| 12 | Live `pg_dump` / `pg_restore` backup/restore execution test | **NOT RUN** | Requires real PostgreSQL client/server environment |
+| 10 | Live PostgreSQL Alembic round-trip (`upgrade head → downgrade base → upgrade head`) | **PASS** | Executed on Neon `m02-test` (`PostgreSQL 18.7`, direct non-pooled host, `neondb`): all 3 steps + `alembic current` (`20261217_0001 (head)`) `EXIT=0`; exact `ck_*`/`pk_*`/`uq_*`/`fk_*` & `7` indexes verified |
+| 11 | Live PostgreSQL integration test (`pytest -m postgres_integration`) | **PASS** | **`1 passed, 44 deselected, 1 warning in 2.99s`**, `EXIT=0` (`test_postgres_live_connectivity_and_schema_smoke`; only `StarletteDeprecationWarning`) |
+| 12 | Live `pg_dump` / `pg_restore` backup/restore execution test | **NOT RUN** | Requires real PostgreSQL client binaries (`pg_dump`/`pg_restore`/`psql`) locally |
 | 13 | Dependency security triage (`DEP-001`–`DEP-003`) | **OPEN (Dev-only)** | `@vitest/mocker` (moderate), `vitest` (critical via deps), `tinypool` (critical); breaking fix `vitest@5.1.2` deferred (`--force` NOT run) |
-| 14 | Merge into `main` & owner sign-off | **PENDING** | `main` untouched at `7975d7a`; Task B changes uncommitted pending review |
+| 14 | Merge into `main` & owner sign-off | **PENDING** | `main` untouched at `7975d7a`; live Neon verification doc updates uncommitted pending review |
 
 ---
 
 ## 2. Sign-Off Decision
-M02 **cannot** be marked `COMPLETE`, merged to `main`, or used as a release ZIP baseline until criteria **#10, #11, #12** pass against a real isolated PostgreSQL database and **#13** receives an explicit owner disposition. M03 must remain **not started**.
+Core M02 database, migration round-trip, and live PostgreSQL integration gates (**#1–#11**) have **all passed**. M02 awaits owner disposition on **#12** (live `pg_dump`/`pg_restore` test — local client absent) and **#13** (dev-only `DEP-001`–`DEP-003`), plus approval to commit/merge into `main` before starting **M09** or **M03**.
