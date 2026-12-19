@@ -21,6 +21,7 @@ from app.db.models import (
     IntelligenceCorrelation,
     IntelligenceItem,
     IntelligenceSource,
+    IOCImportBatch,
     User,
     UserSession,
 )
@@ -66,6 +67,7 @@ def get_dashboard_summary(
                 "archived_bookmarks": 0,
                 "total_iocs": 0,
                 "high_critical_iocs": 0,
+                "total_import_batches": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -243,6 +245,12 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    total_import_batches = int(
+        db.execute(
+            select(func.count(IOCImportBatch.id)).where(IOCImportBatch.organization_id == org_id)
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -305,6 +313,7 @@ def get_dashboard_summary(
             "archived_bookmarks": archived_bookmarks,
             "total_iocs": total_iocs,
             "high_critical_iocs": high_critical_iocs,
+            "total_import_batches": total_import_batches,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

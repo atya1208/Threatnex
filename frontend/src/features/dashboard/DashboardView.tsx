@@ -27,6 +27,7 @@ interface DashboardSummary {
     archived_bookmarks: number;
     total_iocs: number;
     high_critical_iocs: number;
+    total_import_batches: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -238,6 +239,10 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>High/Critical IOCs</dt>
               <dd>{data.kpis.high_critical_iocs}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Import Batches</dt>
+              <dd>{data.kpis.total_import_batches}</dd>
             </div>
           </div>
 

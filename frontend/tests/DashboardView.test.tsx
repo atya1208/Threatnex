@@ -68,6 +68,7 @@ describe("M06 DashboardView", () => {
           archived_bookmarks: 5,
           total_iocs: 25,
           high_critical_iocs: 10,
+          total_import_batches: 6,
         },
         recent_audit_events: [
           {
@@ -127,6 +128,7 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Total IOCs")).toBeInTheDocument();
     expect(screen.getByText("25")).toBeInTheDocument();
     expect(screen.getByText("High/Critical IOCs")).toBeInTheDocument();
+    expect(screen.getByText("Import Batches")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -156,6 +158,7 @@ describe("M06 DashboardView", () => {
           archived_bookmarks: 0,
           total_iocs: 0,
           high_critical_iocs: 0,
+          total_import_batches: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

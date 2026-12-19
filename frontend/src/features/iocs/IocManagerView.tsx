@@ -378,6 +378,15 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
             <button
               type="button"
               className="action-btn action-btn-secondary"
+              onClick={() => {
+                globalThis.location.hash = "#/ioc-import";
+              }}
+            >
+              Bulk Import
+            </button>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary"
               onClick={() => void handleExportCsv()}
             >
               Export Defanged CSV

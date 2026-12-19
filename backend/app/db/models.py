@@ -1420,3 +1420,192 @@ class IOC(TimestampMixin, Base):
         default=1,
         server_default=text("1"),
     )
+
+
+class IOCImportBatch(TimestampMixin, Base):
+    """Strictly org-private bulk IOC import batch header & counters (M20)."""
+
+    __tablename__ = "ioc_import_batches"
+    __table_args__ = (
+        CheckConstraint("btrim(source_name) <> ''", name="source_name_not_blank"),
+        CheckConstraint("input_format IN ('txt', 'csv')", name="input_format_valid"),
+        CheckConstraint(
+            "on_duplicate IN ('skip', 'merge_sighting')",
+            name="on_duplicate_valid",
+        ),
+        CheckConstraint(
+            "default_severity IN ('critical', 'high', 'medium', 'low', 'info', 'unknown')",
+            name="default_severity_valid",
+        ),
+        CheckConstraint(
+            "default_confidence >= 0 AND default_confidence <= 100",
+            name="default_confidence_range",
+        ),
+        CheckConstraint(
+            "default_classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="default_classification_valid",
+        ),
+        CheckConstraint(
+            "default_epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="default_epistemic_label_valid",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'processing', 'completed', 'completed_with_errors', 'failed')",
+            name="status_valid",
+        ),
+        CheckConstraint("total_rows >= 0 AND total_rows <= 500", name="total_rows_range"),
+        CheckConstraint("created_count >= 0", name="created_count_non_negative"),
+        CheckConstraint("merged_count >= 0", name="merged_count_non_negative"),
+        CheckConstraint("duplicate_count >= 0", name="duplicate_count_non_negative"),
+        CheckConstraint("invalid_count >= 0", name="invalid_count_non_negative"),
+        CheckConstraint("failed_count >= 0", name="failed_count_non_negative"),
+        CheckConstraint("pending_count >= 0", name="pending_count_non_negative"),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
+        Index("ix_ioc_import_batches_org_created_at", "organization_id", "created_at"),
+        Index("ix_ioc_import_batches_status", "status"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    input_format: Mapped[str] = mapped_column(String(16), nullable=False)
+    filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    on_duplicate: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="skip",
+        server_default=text("'skip'"),
+    )
+    default_severity: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="unknown",
+        server_default=text("'unknown'"),
+    )
+    default_confidence: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=50,
+        server_default=text("50"),
+    )
+    default_classification: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="tlp_amber",
+        server_default=text("'tlp_amber'"),
+    )
+    default_epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    default_tags: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="pending",
+        server_default=text("'pending'"),
+    )
+    total_rows: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    created_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    merged_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    duplicate_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    invalid_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    failed_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    pending_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IOCImportItem(Base):
+    """Per-row telemetry & outcome record for M20 bulk IOC import batches."""
+
+    __tablename__ = "ioc_import_items"
+    __table_args__ = (
+        CheckConstraint("row_number >= 1", name="row_number_positive"),
+        CheckConstraint(
+            "item_status IN ('pending', 'created', 'merged', 'duplicate', 'invalid', 'failed')",
+            name="item_status_valid",
+        ),
+        Index("ix_ioc_import_items_batch_row", "batch_id", "row_number"),
+        Index("ix_ioc_import_items_batch_status", "batch_id", "item_status"),
+        Index("ix_ioc_import_items_org_created_at", "organization_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    batch_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ioc_import_batches.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    row_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    raw_value: Mapped[str] = mapped_column(Text, nullable=False)
+    detected_ioc_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    normalized_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    defanged_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    item_status: Mapped[str] = mapped_column(String(24), nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ioc_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("iocs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
