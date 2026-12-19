@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.core.database import DatabaseManager
 from app.core.logging import redact_sensitive
 from app.db.models import (
+    IOC,
     AnalystNote,
     AnalystTask,
     AuditLog,
@@ -63,6 +64,8 @@ def get_dashboard_summary(
                 "duplicate_links": 0,
                 "total_bookmarks": 0,
                 "archived_bookmarks": 0,
+                "total_iocs": 0,
+                "high_critical_iocs": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -228,6 +231,18 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    total_iocs = int(
+        db.execute(select(func.count(IOC.id)).where(IOC.organization_id == org_id)).scalar_one()
+        or 0
+    )
+    high_critical_iocs = int(
+        db.execute(
+            select(func.count(IOC.id))
+            .where(IOC.organization_id == org_id)
+            .where(IOC.severity.in_(("high", "critical")))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -288,6 +303,8 @@ def get_dashboard_summary(
             "duplicate_links": duplicate_links,
             "total_bookmarks": total_bookmarks,
             "archived_bookmarks": archived_bookmarks,
+            "total_iocs": total_iocs,
+            "high_critical_iocs": high_critical_iocs,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

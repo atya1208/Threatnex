@@ -66,6 +66,8 @@ describe("M06 DashboardView", () => {
           duplicate_links: 6,
           total_bookmarks: 13,
           archived_bookmarks: 5,
+          total_iocs: 25,
+          high_critical_iocs: 10,
         },
         recent_audit_events: [
           {
@@ -122,6 +124,9 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Bookmarks")).toBeInTheDocument();
     expect(screen.getByText("13")).toBeInTheDocument();
     expect(screen.getByText("Archived Bookmarks")).toBeInTheDocument();
+    expect(screen.getByText("Total IOCs")).toBeInTheDocument();
+    expect(screen.getByText("25")).toBeInTheDocument();
+    expect(screen.getByText("High/Critical IOCs")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -149,6 +154,8 @@ describe("M06 DashboardView", () => {
           duplicate_links: 0,
           total_bookmarks: 0,
           archived_bookmarks: 0,
+          total_iocs: 0,
+          high_critical_iocs: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

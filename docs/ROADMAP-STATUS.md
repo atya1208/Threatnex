@@ -5,10 +5,10 @@
 | **Project** | THREATNEX — AI-Powered Cyber Threat Intelligence Analyst Workbench |
 | **Tagline** | Investigate. Correlate. Hunt. Understand. |
 | **Repository** | `https://github.com/atya1208/Threatnex.git` |
-| **Active Verification Branch** | `feat/m18-bookmark-archive` (stacked on `feat/m17-deduplication-correlation` @ `7ae542a`; `main` untouched at `7975d7a`) |
+| **Active Verification Branch** | `feat/m19-ioc-manager` (stacked on `feat/m18-bookmark-archive` @ `8a9f081`; `main` untouched at `7975d7a`) |
 | **Checkout Version Baseline** | `0.2.2` (`backend/pyproject.toml` and `frontend/package.json`) |
 | **Last Updated (UTC)** | `2026-12-19` |
-| **First Incomplete Module** | **Phase 3 — M19** *(Phase 2 M11–M18 complete; paused awaiting owner review)* |
+| **First Incomplete Module** | **Phase 3 — M20 (Bulk IOC Import)** *(paused awaiting owner review of M19 IOC Manager)* |
 | **Archive Reconciliation Note** | Live Git (`feat/m02-lockfile-verification` @ `62f92b4`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
 
 > **Governance Rule:** No module is marked `COMPLETE` until all mandatory runtime, test, database, build, and security gates have passed with real execution evidence.
@@ -71,6 +71,15 @@
   2. **Live `pg_dump` / `pg_restore` backup & restore check:** **`NOT RUN`** (local PG client binaries absent).
   3. **Dev-only npm audit findings (`DEP-001`–`DEP-003`):** **`OPEN`** (`@vitest/mocker`, `vitest`, `tinypool`); `npm audit fix --force` intentionally not run.
   4. **Branch merge & Phase 3 (M19+):** `main` remains untouched at `7975d7a`; Phase 3 remains paused awaiting owner review.
+
+---
+
+## Phase 3 — IOC Management & Threat Enrichment (M19+)
+
+| ID & Name | Status in This Repo | Backend | Frontend | Database | Security | Tests / QA | Docs | Preview | Remaining Blockers |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **M19 — IOC Manager** | **COMPLETE (Unit, Frontend & Live `0014` Migration PASS)** | `app/modules/iocs/` (`validator.py`, `schemas.py`, `service.py`, `router.py`); 8 IOC types, `409`/merge sightings, formula-safe CSV export; Dashboard KPIs | `IocManagerView.tsx` (KPIs, type chips, filters, create form, Copy Defanged, CSV Export, non-clickable defanged IOCs, viewer-safe) at `#/iocs` + `DashboardView` KPIs | **Live Neon PG 18.7 (`m02-test`) PASS:** `0013 → 0014 → 0013 → 0014` (`20261219_0014 (head)`), `TABLE_COUNT: 19`, `iocs` `ENABLE`+`FORCE RLS`, `iocs_tenant_isolation`, `11` `ck_*` constraints & `uq_iocs_org_type_normalized` | Strictly org-private RLS, control-char check pre-strip, M09 SSRF check on `source_reference_url`, immutable indicator fields (`422`), defanged non-clickable UI, CSV formula-injection guard, CSRF, viewer `403`, redacted audit events | `ruff` PASS (`130` files); `pytest` **`158 passed, 1 deselected`**; `IocManagerView.test.tsx` `3/3`; `vitest` **`59/59`**; `vite build` (`408.31 kB`) PASS | Complete (`docs/modules/M19-ioc-manager/`) | Integrated in M05 shell | Inherited: `NOBYPASSRLS` role (`BLOCKED`), `pg_dump`/`pg_restore` (`NOT RUN`), `DEP-001`–`DEP-003` (`OPEN`) |
+| **M20 — Bulk IOC Import** | **Not Started** | Not started | Not started | Not started | Planned | `NOT RUN` | Not started | None | Queued after M19 |
 
 ---
 

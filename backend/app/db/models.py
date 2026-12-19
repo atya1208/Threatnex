@@ -1293,3 +1293,130 @@ class IntelligenceBookmark(TimestampMixin, Base):
         server_default=text("false"),
     )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IOC(TimestampMixin, Base):
+    """Strictly org-private Indicator of Compromise record (M19)."""
+
+    __tablename__ = "iocs"
+    __table_args__ = (
+        CheckConstraint(
+            "ioc_type IN ('ipv4', 'ipv6', 'domain', 'url', 'md5', 'sha1', 'sha256', 'email')",
+            name="ioc_type_valid",
+        ),
+        CheckConstraint("btrim(raw_value) <> ''", name="raw_value_not_blank"),
+        CheckConstraint("btrim(normalized_value) <> ''", name="normalized_value_not_blank"),
+        CheckConstraint("btrim(defanged_value) <> ''", name="defanged_value_not_blank"),
+        CheckConstraint("btrim(source_name) <> ''", name="source_name_not_blank"),
+        CheckConstraint(
+            "status IN ('new', 'active', 'monitoring', 'benign', "
+            "'false_positive', 'expired', 'archived')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "severity IN ('critical', 'high', 'medium', 'low', 'info', 'unknown')",
+            name="severity_valid",
+        ),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="classification_valid",
+        ),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        CheckConstraint("sighting_count >= 1", name="sighting_count_positive"),
+        Index(
+            "uq_iocs_org_type_normalized",
+            "organization_id",
+            "ioc_type",
+            "normalized_value",
+            unique=True,
+        ),
+        Index("ix_iocs_org_created_at", "organization_id", "created_at"),
+        Index("ix_iocs_ioc_type", "ioc_type"),
+        Index("ix_iocs_status", "status"),
+        Index("ix_iocs_severity", "severity"),
+        Index("ix_iocs_normalized_value", "normalized_value"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    ioc_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    raw_value: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_value: Mapped[str] = mapped_column(Text, nullable=False)
+    defanged_value: Mapped[str] = mapped_column(Text, nullable=False)
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    intelligence_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    certin_advisory_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("certin_advisories.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="new",
+        server_default=text("'new'"),
+    )
+    severity: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="unknown",
+        server_default=text("'unknown'"),
+    )
+    confidence: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=50,
+        server_default=text("50"),
+    )
+    classification: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="tlp_amber",
+        server_default=text("'tlp_amber'"),
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    tags: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sighting_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default=text("1"),
+    )

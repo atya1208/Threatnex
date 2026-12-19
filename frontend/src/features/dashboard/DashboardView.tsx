@@ -25,6 +25,8 @@ interface DashboardSummary {
     duplicate_links: number;
     total_bookmarks: number;
     archived_bookmarks: number;
+    total_iocs: number;
+    high_critical_iocs: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -228,6 +230,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Archived Bookmarks</dt>
               <dd>{data.kpis.archived_bookmarks}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Total IOCs</dt>
+              <dd>{data.kpis.total_iocs}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>High/Critical IOCs</dt>
+              <dd>{data.kpis.high_critical_iocs}</dd>
             </div>
           </div>
 

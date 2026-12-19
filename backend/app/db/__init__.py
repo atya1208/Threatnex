@@ -1,5 +1,6 @@
 from app.db.base import NAMING_CONVENTION, Base, TimestampMixin
 from app.db.models import (
+    IOC,
     AnalystNote,
     AnalystTask,
     AuditLog,
@@ -37,6 +38,7 @@ __all__ = [
     "ContentProcessingRun",
     "CorrelationRun",
     "FeedFetchRun",
+    "IOC",
     "IntelligenceBookmark",
     "IntelligenceCorrelation",
     "IntelligenceItem",
