@@ -101,7 +101,7 @@ def test_session_scope_closes_on_success_and_rolls_back_on_exception() -> None:
 
 def test_foundation_model_metadata_and_constraints() -> None:
     tables = Base.metadata.tables
-    assert set(tables.keys()) == {"organizations", "users"}
+    assert set(tables.keys()) == {"organizations", "user_sessions", "users", "workspace_state"}
 
     org_table = tables["organizations"]
     assert set(org_table.columns.keys()) == {
@@ -120,19 +120,30 @@ def test_foundation_model_metadata_and_constraints() -> None:
         "id",
         "organization_id",
         "email",
+        "display_name",
+        "password_hash",
+        "failed_login_attempts",
+        "locked_until",
+        "last_login_at",
         "is_active",
         "created_at",
         "updated_at",
     }
-    # Explicitly verify M02 has no fake password columns
+    # Explicitly verify zero plaintext password columns exist
     assert "password" not in user_table.columns
-    assert "password_hash" not in user_table.columns
+    assert user_table.c.password_hash.nullable is True
     assert user_table.c.organization_id.nullable is True
     assert user_table.c.created_at.type.timezone is True
     assert user_table.c.updated_at.type.timezone is True
 
     fk_targets = {fk.target_fullname for fk in user_table.foreign_keys}
     assert fk_targets == {"organizations.id"}
+
+    # Verify session table stores SHA-256 hashes only (never raw tokens)
+    session_table = tables["user_sessions"]
+    assert "token" not in session_table.columns
+    assert "token_hash" in session_table.columns
+    assert "csrf_token_hash" in session_table.columns
 
     # Verify Python-side normalizers
     org = Organization(name="  CERT Analyst Unit  ", slug="  CERT-UNIT  ")
@@ -155,13 +166,19 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
 
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261217_0001"]
+    assert heads == ["20261219_0002"]
 
     initial = script.get_revision("20261217_0001")
     assert initial is not None
     assert initial.down_revision is None
     assert callable(getattr(initial.module, "upgrade", None))
     assert callable(getattr(initial.module, "downgrade", None))
+
+    auth_rev = script.get_revision("20261219_0002")
+    assert auth_rev is not None
+    assert auth_rev.down_revision == "20261217_0001"
+    assert callable(getattr(auth_rev.module, "upgrade", None))
+    assert callable(getattr(auth_rev.module, "downgrade", None))
 
 
 @pytest.mark.postgres_integration

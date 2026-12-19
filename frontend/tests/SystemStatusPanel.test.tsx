@@ -18,6 +18,14 @@ const LIVE_OK = {
   request_id: "req-live-02",
 };
 
+const MOCK_AUTH_UNCONF = {
+  configured: false,
+  bootstrapped: false,
+  authenticated: false,
+  user: null,
+  csrf_token: null,
+};
+
 const MOCK_SCHEMA = {
   app: "THREATNEX",
   version: "0.2.2",
@@ -61,6 +69,9 @@ describe("THREATNEX M02 System Status Panel", () => {
   it("displays Connected when backend and PostgreSQL are both healthy", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/auth/status")) {
+        return Promise.resolve(mockJsonResponse(MOCK_AUTH_UNCONF));
+      }
       if (url.endsWith("/system/schema")) {
         return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
       }
@@ -100,6 +111,9 @@ describe("THREATNEX M02 System Status Panel", () => {
   it("displays Database Not Configured when DATABASE_URL is unset", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/auth/status")) {
+        return Promise.resolve(mockJsonResponse(MOCK_AUTH_UNCONF));
+      }
       if (url.endsWith("/system/schema")) {
         return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
       }
@@ -130,13 +144,16 @@ describe("THREATNEX M02 System Status Panel", () => {
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("Database Not Configured");
     });
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText(/PostgreSQL is not configured/i)).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toHaveTextContent(/^Connected$/);
   });
 
   it("displays Database Unavailable on HTTP 503 when PostgreSQL is down", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/auth/status")) {
+        return Promise.resolve(mockJsonResponse(MOCK_AUTH_UNCONF));
+      }
       if (url.endsWith("/system/schema")) {
         return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
       }
@@ -171,12 +188,15 @@ describe("THREATNEX M02 System Status Panel", () => {
       expect(screen.getByRole("status")).toHaveTextContent("Database Unavailable");
     });
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText(/Configured PostgreSQL database is unreachable/i)).toBeInTheDocument();
   });
 
   it("displays Degraded on unexpected readiness response", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/auth/status")) {
+        return Promise.resolve(mockJsonResponse(MOCK_AUTH_UNCONF));
+      }
       if (url.endsWith("/system/schema")) {
         return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
       }
@@ -191,7 +211,7 @@ describe("THREATNEX M02 System Status Panel", () => {
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("Degraded");
     });
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText(/unexpected response/i)).toBeInTheDocument();
   });
 
   it("displays Backend Unreachable and supports manual Re-check Status", async () => {
@@ -223,6 +243,9 @@ describe("THREATNEX M02 System Status Panel", () => {
     });
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/auth/status")) {
+        return Promise.resolve(mockJsonResponse(MOCK_AUTH_UNCONF));
+      }
       if (url.endsWith("/system/schema")) {
         return Promise.resolve(mockJsonResponse(MOCK_SCHEMA));
       }

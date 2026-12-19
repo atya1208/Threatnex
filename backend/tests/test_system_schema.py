@@ -33,15 +33,15 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
     assert db_cfg["connect_timeout_seconds"] == 5
 
     migrations = body["migrations"]
-    assert migrations["head_revision"] == "20261217_0001"
-    assert migrations["total_revisions"] == 1
+    assert migrations["head_revision"] == "20261219_0002"
+    assert migrations["total_revisions"] == 2
     assert migrations["live_state"] == "not_verified_live"
-    assert migrations["revisions"][0]["revision"] == "20261217_0001"
-    assert migrations["revisions"][0]["down_revision"] is None
+    assert migrations["revisions"][0]["revision"] == "20261219_0002"
+    assert migrations["revisions"][0]["down_revision"] == "20261217_0001"
     assert migrations["revisions"][0]["is_head"] is True
 
     table_names = [t["name"] for t in body["tables"]]
-    assert table_names == ["organizations", "users"]
+    assert table_names == ["organizations", "user_sessions", "users", "workspace_state"]
 
     by_name = {t["name"]: t for t in body["tables"]}
     org_checks = {
@@ -53,11 +53,11 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
     }
 
     user_checks = {c["name"] for c in by_name["users"]["constraints"] if c["type"] == "CHECK"}
-    assert user_checks == {"ck_users_email_normalized"}
+    assert user_checks == {"ck_users_email_normalized", "ck_users_failed_login_non_negative"}
 
     user_cols = {c["name"] for c in by_name["users"]["columns"]}
     assert "password" not in user_cols
-    assert "password_hash" not in user_cols
+    assert "password_hash" in user_cols
     user_fks = [c for c in by_name["users"]["constraints"] if c["type"] == "FOREIGN KEY"]
     assert len(user_fks) == 1
     assert "organizations.id" in user_fks[0]["definition"]

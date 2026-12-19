@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AuthPanel } from "../features/auth/AuthPanel";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
 import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
 
@@ -57,18 +58,19 @@ export function App() {
             {theme === "dark" ? "Light Mode" : "Dark Mode"}
           </button>
         </div>
-        <span className="module-pill">M02 — Database &amp; Migration System (v0.2.2)</span>
+        <span className="module-pill">M03 — Authentication &amp; M09 Security Foundation (v0.2.2)</span>
       </header>
 
       <main className="main-stack">
+        <AuthPanel />
         <SystemStatusPanel />
         <SchemaInspectorPanel />
       </main>
 
       <footer className="footer-note">
-        M02 database foundation active. Security baseline &amp; RLS (M09), authentication (M03),
-        RBAC (M04), operations shell (M05), and cross-platform PWA validation (M45) arrive in later
-        modules.
+        M02 database foundation, M09 security baseline, and M03 authentication active. RBAC &amp;
+        RLS (M04), operations shell (M05), audit log (M08), and cross-platform PWA validation (M45)
+        arrive in later modules.
       </footer>
     </div>
   );

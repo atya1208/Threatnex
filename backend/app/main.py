@@ -50,9 +50,9 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.cors_origin_list,
-        allow_credentials=False,
-        allow_methods=["GET", "OPTIONS"],
-        allow_headers=["X-Request-ID", "Content-Type"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["X-Request-ID", "Content-Type", "X-CSRF-Token"],
     )
     app.add_middleware(SecurityHeadersMiddleware, env=resolved_settings.env)
     app.add_middleware(RequestContextMiddleware)

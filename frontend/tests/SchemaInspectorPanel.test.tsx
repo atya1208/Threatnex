@@ -149,6 +149,17 @@ describe("THREATNEX M02 SchemaInspectorPanel & Theme Toggle", () => {
 
   it("toggles and persists Dark/Light theme in the header", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).endsWith("/auth/status")) {
+        return Promise.resolve(
+          mockJsonResponse({
+            configured: false,
+            bootstrapped: false,
+            authenticated: false,
+            user: null,
+            csrf_token: null,
+          })
+        );
+      }
       if (String(input).endsWith("/system/schema")) {
         return Promise.resolve(mockJsonResponse(SCHEMA_PAYLOAD));
       }
