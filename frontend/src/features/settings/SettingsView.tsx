@@ -1,0 +1,254 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { getFrontendEnv } from "../../lib/env";
+import type { AuthUser } from "../auth/types";
+
+export interface UserPreferences {
+  theme: "dark" | "light";
+  timezone: string;
+  density: "default" | "compact";
+  auto_defang_iocs: boolean;
+  ai_assistant_enabled: boolean;
+}
+
+interface SettingsViewProps {
+  currentUser: AuthUser | null;
+  csrfToken: string | null;
+  onPreferencesApplied?: (prefs: UserPreferences) => void;
+}
+
+const COMMON_TIMEZONES = [
+  "UTC",
+  "Asia/Kolkata",
+  "America/New_York",
+  "America/Los_Angeles",
+  "Europe/London",
+  "Europe/Berlin",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+];
+
+export function SettingsView({
+  currentUser,
+  csrfToken,
+  onPreferencesApplied,
+}: SettingsViewProps) {
+  const isMountedRef = useRef(true);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [timezone, setTimezone] = useState("UTC");
+  const [density, setDensity] = useState<"default" | "compact">("default");
+  const [autoDefang, setAutoDefang] = useState(true);
+  const [aiEnabled, setAiEnabled] = useState(false);
+
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const loadSettings = useCallback(async () => {
+    if (!currentUser) return;
+    setLoading(true);
+    setErrorMessage(null);
+    const { apiBaseUrl, apiTimeoutMs } = getFrontendEnv();
+    const controller = new AbortController();
+    const timeoutId = globalThis.setTimeout(() => controller.abort(), apiTimeoutMs);
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/settings/me`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        credentials: "include",
+        signal: controller.signal,
+      });
+      if (!resp.ok) throw new Error(`Failed to load settings (HTTP ${resp.status}).`);
+      const data = (await resp.json()) as UserPreferences;
+      if (!isMountedRef.current) return;
+      setTheme(data.theme);
+      setTimezone(data.timezone);
+      setDensity(data.density);
+      setAutoDefang(data.auto_defang_iocs);
+      setAiEnabled(data.ai_assistant_enabled);
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setErrorMessage(err instanceof Error ? err.message : "Unable to load preferences.");
+    } finally {
+      globalThis.clearTimeout(timeoutId);
+      if (isMountedRef.current) setLoading(false);
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  const handleSave = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!csrfToken) {
+      setErrorMessage("Missing CSRF token. Sign in again to save settings.");
+      return;
+    }
+    setSaving(true);
+    setErrorMessage(null);
+    setSavedNotice(null);
+    const { apiBaseUrl, apiTimeoutMs } = getFrontendEnv();
+    const controller = new AbortController();
+    const timeoutId = globalThis.setTimeout(() => controller.abort(), apiTimeoutMs);
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/settings/me`, {
+        method: "PATCH",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          theme,
+          timezone,
+          density,
+          auto_defang_iocs: autoDefang,
+          ai_assistant_enabled: aiEnabled,
+        }),
+        signal: controller.signal,
+      });
+      const body = (await resp.json().catch(() => null)) as
+        | UserPreferences
+        | { detail?: unknown; error?: { message?: string } }
+        | null;
+      if (!resp.ok) {
+        const msg =
+          (body && "error" in body && body.error?.message) ||
+          (body && "detail" in body && typeof body.detail === "string" ? body.detail : null) ||
+          `Unable to save settings (HTTP ${resp.status}).`;
+        throw new Error(msg);
+      }
+      const saved = body as UserPreferences;
+      if (!isMountedRef.current) return;
+      setTheme(saved.theme);
+      setTimezone(saved.timezone);
+      setDensity(saved.density);
+      setAutoDefang(saved.auto_defang_iocs);
+      setAiEnabled(saved.ai_assistant_enabled);
+      onPreferencesApplied?.(saved);
+      setSavedNotice("Preferences saved.");
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setErrorMessage(err instanceof Error ? err.message : "Failed to save settings.");
+    } finally {
+      globalThis.clearTimeout(timeoutId);
+      if (isMountedRef.current) setSaving(false);
+    }
+  };
+
+  return (
+    <section className="status-card" aria-labelledby="settings-heading">
+      <div className="status-header">
+        <div>
+          <h2 id="settings-heading" className="panel-title">
+            User Settings (M10)
+          </h2>
+          <p className="panel-subtitle">
+            Persisted analyst preferences (theme, IANA timezone, density, IOC defanging, optional
+            AI off by default). Zero secrets or tokens stored in browser storage.
+          </p>
+        </div>
+      </div>
+
+      {!currentUser && <p className="muted-line">Sign in to manage personal preferences.</p>}
+
+      {errorMessage && (
+        <div className="error-box" role="alert">
+          <strong>Settings Error:</strong> {errorMessage}
+        </div>
+      )}
+
+      {savedNotice && (
+        <div className="ok-box" role="status">
+          {savedNotice}
+        </div>
+      )}
+
+      {currentUser && (
+        <form className="auth-form" onSubmit={(e) => void handleSave(e)}>
+          <div className="form-grid">
+            <label className="form-field">
+              <span>Theme</span>
+              <select
+                className="filter-input"
+                value={theme}
+                disabled={loading || saving}
+                onChange={(e) => setTheme(e.target.value as "dark" | "light")}
+              >
+                <option value="dark">dark</option>
+                <option value="light">light</option>
+              </select>
+            </label>
+
+            <label className="form-field">
+              <span>Density</span>
+              <select
+                className="filter-input"
+                value={density}
+                disabled={loading || saving}
+                onChange={(e) => setDensity(e.target.value as "default" | "compact")}
+              >
+                <option value="default">default</option>
+                <option value="compact">compact</option>
+              </select>
+            </label>
+
+            <label className="form-field form-field-wide">
+              <span>Timezone (IANA)</span>
+              <input
+                type="text"
+                list="threatnex-timezones"
+                className="filter-input"
+                value={timezone}
+                disabled={loading || saving}
+                onChange={(e) => setTimezone(e.target.value)}
+                required
+              />
+              <datalist id="threatnex-timezones">
+                {COMMON_TIMEZONES.map((tz) => (
+                  <option key={tz} value={tz} />
+                ))}
+              </datalist>
+            </label>
+          </div>
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={autoDefang}
+              disabled={loading || saving}
+              onChange={(e) => setAutoDefang(e.target.checked)}
+            />
+            <span>Auto-defang IOCs when displaying indicators</span>
+          </label>
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={aiEnabled}
+              disabled={loading || saving}
+              onChange={(e) => setAiEnabled(e.target.checked)}
+            />
+            <span>Enable optional AI assistant (off by default; core workflows never require AI)</span>
+          </label>
+
+          <div className="action-row">
+            <button type="submit" className="action-btn" disabled={loading || saving}>
+              {saving ? "Saving..." : "Save Preferences"}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

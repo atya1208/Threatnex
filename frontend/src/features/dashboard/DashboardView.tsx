@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getFrontendEnv } from "../../lib/env";
+import type { AuthUser } from "../auth/types";
+
+interface DashboardSummary {
+  kpis: {
+    total_users: number;
+    active_users: number;
+    active_sessions: number;
+    audit_events_last_7d: number;
+  };
+  recent_audit_events: Array<{
+    id: string;
+    action: string;
+    actor_user_id: string | null;
+    target_type: string;
+    target_id: string | null;
+    details: Record<string, unknown>;
+    created_at: string;
+  }>;
+  audit_restricted: boolean;
+  system: {
+    version: string;
+    database_status: string;
+    database_latency_ms: number | null;
+    schema_head: string | null;
+    total_migrations: number;
+  };
+  generated_at_utc?: string;
+}
+
+interface DashboardViewProps {
+  currentUser: AuthUser | null;
+}
+
+export function DashboardView({ currentUser }: DashboardViewProps) {
+  const isMountedRef = useRef(true);
+  const [data, setData] = useState<DashboardSummary | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const loadSummary = useCallback(async () => {
+    if (!currentUser) {
+      setData(null);
+      return;
+    }
+    setLoading(true);
+    setErrorMessage(null);
+    const { apiBaseUrl, apiTimeoutMs } = getFrontendEnv();
+    const controller = new AbortController();
+    const timeoutId = globalThis.setTimeout(() => controller.abort(), apiTimeoutMs);
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/dashboard/summary`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        credentials: "include",
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        throw new Error(`Dashboard request failed (HTTP ${resp.status}).`);
+      }
+      const json = (await resp.json()) as DashboardSummary;
+      if (!isMountedRef.current) return;
+      setData(json);
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setData(null);
+      setErrorMessage(
+        err instanceof DOMException && err.name === "AbortError"
+          ? "Dashboard request timed out."
+          : err instanceof Error
+            ? err.message
+            : "Unable to load analyst dashboard."
+      );
+    } finally {
+      globalThis.clearTimeout(timeoutId);
+      if (isMountedRef.current) setLoading(false);
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    void loadSummary();
+  }, [loadSummary]);
+
+  return (
+    <section className="status-card" aria-labelledby="dashboard-heading">
+      <div className="status-header">
+        <div>
+          <h2 id="dashboard-heading" className="panel-title">
+            Analyst Dashboard (M06)
+          </h2>
+          <p className="panel-subtitle">
+            Live organization-scoped KPIs, recent security activity, and database/schema health.
+            Zero simulated demo data.
+          </p>
+        </div>
+        {currentUser && (
+          <button
+            type="button"
+            className="action-btn action-btn-secondary"
+            onClick={() => void loadSummary()}
+            disabled={loading}
+          >
+            {loading ? "Loading..." : "Refresh Dashboard"}
+          </button>
+        )}
+      </div>
+
+      {!currentUser && (
+        <p className="muted-line">Sign in to view organization KPIs and recent activity.</p>
+      )}
+
+      {errorMessage && (
+        <div className="error-box" role="alert">
+          <strong>Dashboard Error:</strong> {errorMessage}
+        </div>
+      )}
+
+      {loading && !data && <p className="muted-line">Loading dashboard metrics...</p>}
+
+      {data && (
+        <>
+          <div className="meta-grid">
+            <div className="meta-item">
+              <dt>Total Users</dt>
+              <dd>{data.kpis.total_users}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Active Users</dt>
+              <dd>{data.kpis.active_users}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Active Sessions</dt>
+              <dd>{data.kpis.active_sessions}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Audit Events (7d)</dt>
+              <dd>{data.audit_restricted ? "Restricted" : data.kpis.audit_events_last_7d}</dd>
+            </div>
+          </div>
+
+          <div className="summary-split">
+            <div className="sub-card">
+              <h3 className="sub-card-title">System &amp; Schema Status</h3>
+              <dl className="compact-dl">
+                <div>
+                  <dt>Database</dt>
+                  <dd>{data.system.database_status}</dd>
+                </div>
+                <div>
+                  <dt>Latency</dt>
+                  <dd>
+                    {typeof data.system.database_latency_ms === "number"
+                      ? `${data.system.database_latency_ms} ms`
+                      : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Schema Head</dt>
+                  <dd>{data.system.schema_head ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt>Migrations</dt>
+                  <dd>{data.system.total_migrations}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="sub-card">
+              <h3 className="sub-card-title">Recent Audit Events</h3>
+              {data.audit_restricted ? (
+                <p className="muted-line">
+                  Admin role required to inspect organization audit events.
+                </p>
+              ) : data.recent_audit_events.length === 0 ? (
+                <p className="muted-line">No audit events recorded yet.</p>
+              ) : (
+                <ul className="revision-list">
+                  {data.recent_audit_events.map((ev) => (
+                    <li key={ev.id} className="revision-item">
+                      <div className="revision-top">
+                        <span className="tiny-pill">{ev.action}</span>
+                        <span className="revision-meta">{ev.created_at}</span>
+                      </div>
+                      <span className="revision-meta">
+                        Target: {ev.target_type}
+                        {ev.target_id ? `:${ev.target_id}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

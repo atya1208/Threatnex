@@ -6,6 +6,8 @@ from app.api.v1.health import router as health_router
 from app.api.v1.system import router as system_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
+from app.modules.dashboard.router import router as dashboard_router
+from app.modules.settings.router import router as settings_router
 from app.modules.users.router import router as users_router
 
 api_v1_router = APIRouter()
@@ -14,3 +16,5 @@ api_v1_router.include_router(system_router)
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(users_router)
 api_v1_router.include_router(audit_router)
+api_v1_router.include_router(dashboard_router)
+api_v1_router.include_router(settings_router)

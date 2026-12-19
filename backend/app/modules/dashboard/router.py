@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.v1.system import _inspect_migrations
+from app.core.config import Settings
+from app.core.database import DatabaseManager
+from app.core.logging import redact_sensitive
+from app.db.models import AuditLog, User, UserSession
+from app.db.rls import set_tenant_context
+from app.modules.auth.dependencies import get_auth_db_session, get_current_session
+from app.modules.users.rbac import Permission, has_permission
+
+router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+
+
+@router.get("/summary")
+def get_dashboard_summary(
+    request: Request,
+    auth: tuple[UserSession, User] = Depends(get_current_session),  # noqa: B008
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> dict[str, Any]:
+    """Return real org-scoped KPIs, recent redacted audit events, and DB/schema status."""
+    _sess, actor = auth
+    if actor.organization_id is None:
+        return {
+            "kpis": {
+                "total_users": 0,
+                "active_users": 0,
+                "active_sessions": 0,
+                "audit_events_last_7d": 0,
+            },
+            "recent_audit_events": [],
+            "audit_restricted": True,
+            "system": _system_summary(request),
+        }
+
+    org_id = actor.organization_id
+    set_tenant_context(db, org_id, actor_user_id=actor.id)
+    now = datetime.now(UTC)
+    seven_days_ago = now - timedelta(days=7)
+
+    total_users = int(
+        db.execute(select(func.count(User.id)).where(User.organization_id == org_id)).scalar_one()
+        or 0
+    )
+    active_users = int(
+        db.execute(
+            select(func.count(User.id))
+            .where(User.organization_id == org_id)
+            .where(User.is_active.is_(True))
+        ).scalar_one()
+        or 0
+    )
+    active_sessions = int(
+        db.execute(
+            select(func.count(UserSession.id))
+            .where(UserSession.organization_id == org_id)
+            .where(UserSession.revoked_at.is_(None))
+            .where(UserSession.expires_at > now)
+        ).scalar_one()
+        or 0
+    )
+
+    can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
+    audit_events_7d = 0
+    recent_events: list[dict[str, Any]] = []
+    if can_read_audit:
+        audit_events_7d = int(
+            db.execute(
+                select(func.count(AuditLog.id))
+                .where(AuditLog.organization_id == org_id)
+                .where(AuditLog.created_at >= seven_days_ago)
+            ).scalar_one()
+            or 0
+        )
+        rows = list(
+            db.execute(
+                select(AuditLog)
+                .where(AuditLog.organization_id == org_id)
+                .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+                .limit(5)
+            )
+            .scalars()
+            .all()
+        )
+        for row in rows:
+            safe_details = redact_sensitive(row.details or {})
+            recent_events.append(
+                {
+                    "id": str(row.id),
+                    "action": row.action,
+                    "actor_user_id": str(row.actor_user_id) if row.actor_user_id else None,
+                    "target_type": row.target_type,
+                    "target_id": row.target_id,
+                    "details": safe_details if isinstance(safe_details, dict) else {},
+                    "created_at": row.created_at.isoformat(),
+                }
+            )
+
+    return {
+        "kpis": {
+            "total_users": total_users,
+            "active_users": active_users,
+            "active_sessions": active_sessions,
+            "audit_events_last_7d": audit_events_7d,
+        },
+        "recent_audit_events": recent_events,
+        "audit_restricted": not can_read_audit,
+        "system": _system_summary(request),
+        "generated_at_utc": now.isoformat().replace("+00:00", "Z"),
+    }
+
+
+def _system_summary(request: Request) -> dict[str, Any]:
+    settings: Settings = request.app.state.settings
+    db_manager: DatabaseManager = request.app.state.db_manager
+    health = db_manager.check_connection()
+    migrations = _inspect_migrations()
+    return {
+        "version": settings.app_version,
+        "database_status": health.status,
+        "database_latency_ms": health.latency_ms,
+        "schema_head": migrations.get("head_revision"),
+        "total_migrations": migrations.get("total_revisions", 0),
+    }

@@ -1,0 +1,126 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AuthUser } from "../src/features/auth/types";
+import { DashboardView } from "../src/features/dashboard/DashboardView";
+
+function mockJsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const ADMIN_USER: AuthUser = {
+  id: "u-admin",
+  email: "admin@threatnex.local",
+  display_name: "Admin",
+  organization_id: "org-1",
+  role: "admin",
+  is_active: true,
+  last_login_at: null,
+};
+
+const ANALYST_USER: AuthUser = {
+  id: "u-analyst",
+  email: "analyst@threatnex.local",
+  display_name: "Analyst",
+  organization_id: "org-1",
+  role: "analyst",
+  is_active: true,
+  last_login_at: null,
+};
+
+describe("M06 DashboardView", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("prompts sign-in when unauthenticated", () => {
+    render(<DashboardView currentUser={null} />);
+    expect(screen.getByText(/Sign in to view organization KPIs/i)).toBeInTheDocument();
+  });
+
+  it("renders org KPIs, schema info, and recent audit events for admins", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      mockJsonResponse({
+        kpis: {
+          total_users: 7,
+          active_users: 6,
+          active_sessions: 3,
+          audit_events_last_7d: 14,
+        },
+        recent_audit_events: [
+          {
+            id: "ev-1",
+            action: "settings.updated",
+            actor_user_id: "u-admin",
+            target_type: "user_settings",
+            target_id: "u-admin",
+            details: { theme: "light" },
+            created_at: "2026-12-19T06:00:00Z",
+          },
+        ],
+        audit_restricted: false,
+        system: {
+          version: "0.2.2",
+          database_status: "connected",
+          database_latency_ms: 18.2,
+          schema_head: "20261219_0004",
+          total_migrations: 4,
+        },
+      })
+    );
+
+    render(<DashboardView currentUser={ADMIN_USER} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("14")).toBeInTheDocument();
+    });
+    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(screen.getByText("20261219_0004")).toBeInTheDocument();
+    expect(screen.getByText("18.2 ms")).toBeInTheDocument();
+    expect(screen.getByText("settings.updated")).toBeInTheDocument();
+  });
+
+  it("shows restricted audit notice for non-admin users", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      mockJsonResponse({
+        kpis: {
+          total_users: 3,
+          active_users: 3,
+          active_sessions: 1,
+          audit_events_last_7d: 0,
+        },
+        recent_audit_events: [],
+        audit_restricted: true,
+        system: {
+          version: "0.2.2",
+          database_status: "connected",
+          database_latency_ms: null,
+          schema_head: "20261219_0004",
+          total_migrations: 4,
+        },
+      })
+    );
+
+    render(<DashboardView currentUser={ANALYST_USER} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Restricted")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/Admin role required to inspect organization audit events/i)
+    ).toBeInTheDocument();
+  });
+
+  it("renders error alert when dashboard request fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(mockJsonResponse({ detail: "boom" }, 500));
+
+    render(<DashboardView currentUser={ADMIN_USER} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("HTTP 500");
+    });
+  });
+});

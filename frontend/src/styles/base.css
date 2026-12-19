@@ -826,3 +826,22 @@ body {
     transform: translateX(0);
   }
 }
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+:root[data-density="compact"] .status-card {
+  padding: 0.85rem 1rem;
+  gap: 0.65rem;
+}
+
+:root[data-density="compact"] .schema-table th,
+:root[data-density="compact"] .schema-table td {
+  padding: 0.35rem 0.55rem;
+}

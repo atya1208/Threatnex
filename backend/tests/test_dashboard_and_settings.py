@@ -1,0 +1,270 @@
+from __future__ import annotations
+
+import importlib
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import Settings
+from app.core.database import DatabaseHealthResult, DatabaseManager
+from app.db.models import AuditLog, User, UserSession, UserSettings
+from app.main import create_app
+from app.modules.auth.dependencies import (
+    CSRF_HEADER_NAME,
+    SESSION_COOKIE_NAME,
+    get_auth_db_session,
+    get_current_session,
+    require_csrf,
+)
+from app.modules.security.crypto import hash_token_sha256
+
+dashboard_router = importlib.import_module("app.modules.dashboard.router")
+settings_router = importlib.import_module("app.modules.settings.router")
+
+
+def _build_client(role: str, *, with_org: bool = True) -> tuple[TestClient, User, UserSession]:
+    org_id = uuid4() if with_org else None
+    user = User(
+        id=uuid4(),
+        organization_id=org_id,
+        email=f"{role}@threatnex.local",
+        display_name=role.title(),
+        role=role,
+        is_active=True,
+        created_at=datetime.now(UTC),
+    )
+    sess = UserSession(
+        id=uuid4(),
+        user_id=user.id,
+        organization_id=org_id,
+        token_hash=hash_token_sha256("tok"),
+        csrf_token_hash=hash_token_sha256("valid-csrf"),
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    fake_db = MagicMock()
+    manager = MagicMock(spec=DatabaseManager)
+    manager.is_configured = True
+    manager.create_session.return_value = fake_db
+    manager.check_connection.return_value = DatabaseHealthResult(
+        configured=True,
+        status="connected",
+        latency_ms=12.4,
+        detail="Connected",
+    )
+    manager.initialize.return_value = None
+    manager.dispose.return_value = None
+
+    app = create_app(settings=Settings(_env_file=None, env="test"), db_manager=manager)
+    app.dependency_overrides[get_auth_db_session] = lambda: fake_db
+    app.dependency_overrides[get_current_session] = lambda: (sess, user)
+    client = TestClient(app)
+    client.cookies.set(SESSION_COOKIE_NAME, "tok")
+    return client, user, sess
+
+
+def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, admin, _ = _build_client("admin")
+    monkeypatch.setattr(dashboard_router, "set_tenant_context", lambda *_a, **_kw: None)
+
+    audit_entry = AuditLog(
+        id=uuid4(),
+        organization_id=admin.organization_id,
+        actor_user_id=admin.id,
+        action="settings.updated",
+        target_type="user_settings",
+        target_id=str(admin.id),
+        details={"theme": "light", "password": "MustBeHidden"},
+        created_at=datetime.now(UTC),
+    )
+
+    class _ExecResult:
+        def __init__(self, scalar: object = None, rows: list[AuditLog] | None = None) -> None:
+            self._scalar = scalar
+            self._rows = rows or []
+
+        def scalar_one(self) -> object:
+            return self._scalar
+
+        def scalars(self) -> _ExecResult:
+            return self
+
+        def all(self) -> list[AuditLog]:
+            return self._rows
+
+    # Order of calls: total_users, active_users, active_sessions, audit_events_7d, recent_rows
+    responses = [
+        _ExecResult(scalar=5),
+        _ExecResult(scalar=4),
+        _ExecResult(scalar=2),
+        _ExecResult(scalar=11),
+        _ExecResult(rows=[audit_entry]),
+    ]
+    fake_db = MagicMock()
+    fake_db.execute.side_effect = responses
+    client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
+
+    resp = client.get("/api/v1/dashboard/summary")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["kpis"] == {
+        "total_users": 5,
+        "active_users": 4,
+        "active_sessions": 2,
+        "audit_events_last_7d": 11,
+    }
+    assert body["audit_restricted"] is False
+    assert len(body["recent_audit_events"]) == 1
+    assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
+    assert "MustBeHidden" not in resp.text
+    assert body["system"]["database_status"] == "connected"
+    assert body["system"]["schema_head"] == "20261219_0004"
+    assert body["system"]["total_migrations"] == 4
+
+
+def test_dashboard_summary_non_admin_hides_audit_feed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _, _ = _build_client("analyst")
+    monkeypatch.setattr(dashboard_router, "set_tenant_context", lambda *_a, **_kw: None)
+
+    class _ExecResult:
+        def __init__(self, scalar: object) -> None:
+            self._scalar = scalar
+
+        def scalar_one(self) -> object:
+            return self._scalar
+
+    fake_db = MagicMock()
+    fake_db.execute.side_effect = [_ExecResult(3), _ExecResult(3), _ExecResult(1)]
+    client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
+
+    resp = client.get("/api/v1/dashboard/summary")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["audit_restricted"] is True
+    assert body["recent_audit_events"] == []
+    assert body["kpis"]["audit_events_last_7d"] == 0
+    assert body["kpis"]["total_users"] == 3
+
+
+def test_dashboard_summary_without_org_returns_empty_restricted() -> None:
+    client, _, _ = _build_client("viewer", with_org=False)
+    resp = client.get("/api/v1/dashboard/summary")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["audit_restricted"] is True
+    assert body["kpis"]["total_users"] == 0
+    assert body["recent_audit_events"] == []
+
+
+def test_settings_me_defaults_and_org_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings_router, "set_tenant_context", lambda *_a, **_kw: None)
+
+    client, _, _ = _build_client("analyst")
+    fake_db = MagicMock()
+    fake_db.execute.return_value.scalar_one_or_none.return_value = None
+    client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
+
+    resp = client.get("/api/v1/settings/me")
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "theme": "dark",
+        "timezone": "UTC",
+        "density": "default",
+        "auto_defang_iocs": True,
+        "ai_assistant_enabled": False,
+    }
+
+    no_org_client, _, _ = _build_client("analyst", with_org=False)
+    assert no_org_client.get("/api/v1/settings/me").status_code == 403
+
+
+def test_settings_patch_requires_csrf() -> None:
+    client, _, _ = _build_client("analyst")
+    resp = client.patch("/api/v1/settings/me", json={"theme": "light"})
+    assert resp.status_code == 403
+
+
+def test_settings_patch_validates_and_persists_with_audit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, user, sess = _build_client("analyst")
+    client.app.dependency_overrides[require_csrf] = lambda: (sess, user)  # type: ignore[attr-defined]
+    monkeypatch.setattr(settings_router, "set_tenant_context", lambda *_a, **_kw: None)
+
+    audit_calls: list[dict[str, object]] = []
+
+    def _capture_audit(_db: object, **kwargs: object) -> None:
+        audit_calls.append(kwargs)
+
+    monkeypatch.setattr(settings_router, "record_audit_event", _capture_audit)
+
+    # Validation rejections
+    bad_tz = client.patch(
+        "/api/v1/settings/me",
+        headers={CSRF_HEADER_NAME: "valid-csrf"},
+        json={"timezone": "Mars/Olympus_Mons"},
+    )
+    assert bad_tz.status_code == 422
+
+    bad_theme = client.patch(
+        "/api/v1/settings/me",
+        headers={CSRF_HEADER_NAME: "valid-csrf"},
+        json={"theme": "neon"},
+    )
+    assert bad_theme.status_code == 422
+
+    bad_density = client.patch(
+        "/api/v1/settings/me",
+        headers={CSRF_HEADER_NAME: "valid-csrf"},
+        json={"density": "gigantic"},
+    )
+    assert bad_density.status_code == 422
+
+    extra_field = client.patch(
+        "/api/v1/settings/me",
+        headers={CSRF_HEADER_NAME: "valid-csrf"},
+        json={"role": "admin"},
+    )
+    assert extra_field.status_code == 422
+
+    # Valid update creates row and emits audit event
+    existing: UserSettings | None = None
+    fake_db = MagicMock()
+    fake_db.execute.return_value.scalar_one_or_none.return_value = existing
+    client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
+
+    resp = client.patch(
+        "/api/v1/settings/me",
+        headers={CSRF_HEADER_NAME: "valid-csrf"},
+        json={
+            "theme": "light",
+            "timezone": "Asia/Kolkata",
+            "density": "compact",
+            "auto_defang_iocs": False,
+            "ai_assistant_enabled": False,
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "theme": "light",
+        "timezone": "Asia/Kolkata",
+        "density": "compact",
+        "auto_defang_iocs": False,
+        "ai_assistant_enabled": False,
+    }
+    fake_db.add.assert_called_once()
+    fake_db.commit.assert_called_once()
+    assert len(audit_calls) == 1
+    assert audit_calls[0]["action"] == "settings.updated"
+    assert audit_calls[0]["details"] == {
+        "theme": "light",
+        "timezone": "Asia/Kolkata",
+        "density": "compact",
+        "auto_defang_iocs": False,
+    }

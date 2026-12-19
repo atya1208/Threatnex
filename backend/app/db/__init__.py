@@ -1,5 +1,5 @@
 from app.db.base import NAMING_CONVENTION, Base, TimestampMixin
-from app.db.models import AuditLog, Organization, User, UserSession, WorkspaceState
+from app.db.models import AuditLog, Organization, User, UserSession, UserSettings, WorkspaceState
 from app.db.rls import (
     auth_lookup_scope,
     clear_tenant_context,
@@ -18,6 +18,7 @@ __all__ = [
     "TimestampMixin",
     "User",
     "UserSession",
+    "UserSettings",
     "WorkspaceState",
     "auth_lookup_scope",
     "clear_tenant_context",

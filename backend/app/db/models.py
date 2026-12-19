@@ -218,3 +218,62 @@ class AuditLog(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+
+class UserSettings(TimestampMixin, Base):
+    """Per-user persisted preferences (M10), protected by org-scoped RLS."""
+
+    __tablename__ = "user_settings"
+    __table_args__ = (
+        CheckConstraint("theme IN ('dark', 'light')", name="theme_valid"),
+        CheckConstraint("density IN ('default', 'compact')", name="density_valid"),
+        Index("ix_user_settings_organization_id", "organization_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    theme: Mapped[str] = mapped_column(
+        String(10),
+        nullable=False,
+        default="dark",
+        server_default=text("'dark'"),
+    )
+    timezone: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="UTC",
+        server_default=text("'UTC'"),
+    )
+    density: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="default",
+        server_default=text("'default'"),
+    )
+    auto_defang_iocs: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
+    ai_assistant_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )

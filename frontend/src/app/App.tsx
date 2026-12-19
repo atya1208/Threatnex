@@ -3,12 +3,15 @@ import { AuditLogView } from "../features/audit/AuditLogView";
 import { AuthPanel } from "../features/auth/AuthPanel";
 import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
 import type { AuthUser } from "../features/auth/types";
+import { DashboardView } from "../features/dashboard/DashboardView";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
+import { SettingsView } from "../features/settings/SettingsView";
+import type { UserPreferences } from "../features/settings/SettingsView";
 import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
 import { UsersManagementView } from "../features/users/UsersManagementView";
 
 type ThemeMode = "dark" | "light";
-type RouteId = "status" | "schema" | "auth" | "users" | "audit";
+type RouteId = "status" | "dashboard" | "schema" | "auth" | "users" | "audit" | "settings";
 
 interface NavItem {
   id: RouteId;
@@ -21,6 +24,7 @@ const THEME_STORAGE_KEY = "threatnex-theme";
 
 const NAV_ITEMS: NavItem[] = [
   { id: "status", label: "System Status", protected: false, subtitle: "Live backend & DB probes" },
+  { id: "dashboard", label: "Dashboard", protected: true, subtitle: "Org KPIs & activity" },
   {
     id: "schema",
     label: "Schema & Migrations",
@@ -30,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "auth", label: "Authentication", protected: false, subtitle: "Sign in, bootstrap & session" },
   { id: "users", label: "Users & Roles", protected: true, subtitle: "Org RBAC & RLS controls" },
   { id: "audit", label: "Audit Log", protected: true, subtitle: "Read-only security events" },
+  { id: "settings", label: "Settings", protected: true, subtitle: "Theme, TZ & preferences" },
 ];
 
 function getInitialTheme(): ThemeMode {
@@ -52,7 +57,15 @@ function getInitialTheme(): ThemeMode {
 
 function parseRouteFromHash(): RouteId {
   const raw = globalThis.location.hash.replace(/^#\/?/, "").trim().toLowerCase();
-  if (raw === "status" || raw === "schema" || raw === "auth" || raw === "users" || raw === "audit") {
+  if (
+    raw === "status" ||
+    raw === "dashboard" ||
+    raw === "schema" ||
+    raw === "auth" ||
+    raw === "users" ||
+    raw === "audit" ||
+    raw === "settings"
+  ) {
     return raw;
   }
   return "status";
@@ -60,6 +73,7 @@ function parseRouteFromHash(): RouteId {
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [density, setDensity] = useState<"default" | "compact">("default");
   const [route, setRoute] = useState<RouteId>(parseRouteFromHash);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
@@ -79,6 +93,15 @@ export function App() {
       // Ignore storage access errors.
     }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-density", density);
+  }, [density]);
+
+  const handlePreferencesApplied = useCallback((prefs: UserPreferences) => {
+    setTheme(prefs.theme);
+    setDensity(prefs.density);
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => setRoute(parseRouteFromHash());
@@ -256,6 +279,12 @@ export function App() {
 
         <main className="shell-content">
           {route === "status" && <SystemStatusPanel />}
+          {route === "dashboard" &&
+            (currentUser ? (
+              <DashboardView currentUser={currentUser} />
+            ) : (
+              renderProtectedNotice("Dashboard")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -270,12 +299,21 @@ export function App() {
             ) : (
               renderProtectedNotice("Audit Log")
             ))}
+          {route === "settings" &&
+            (currentUser ? (
+              <SettingsView
+                currentUser={currentUser}
+                csrfToken={csrfToken}
+                onPreferencesApplied={handlePreferencesApplied}
+              />
+            ) : (
+              renderProtectedNotice("Settings")
+            ))}
         </main>
 
         <footer className="footer-note shell-footer">
-          M02 database, M09 security, M03 authentication, M04 RBAC/RLS, M08 audit log, and M05
-          application shell active. Dashboard (M06), workspace (M07), and settings (M10) arrive
-          next.
+          M02–M06, M08–M10 foundation active. Analyst Workspace (M07) and Phase 2 (M11+) remain
+          paused awaiting owner sign-off.
         </footer>
       </div>
     </div>
