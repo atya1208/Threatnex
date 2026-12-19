@@ -29,6 +29,8 @@ from app.db.models import (
     User,
     UserSession,
     UserSettings,
+    Vulnerability,
+    VulnerabilityLink,
     WorkspaceState,
 )
 from app.db.rls import (
@@ -74,6 +76,8 @@ __all__ = [
     "User",
     "UserSession",
     "UserSettings",
+    "Vulnerability",
+    "VulnerabilityLink",
     "WorkspaceState",
     "auth_lookup_scope",
     "clear_tenant_context",

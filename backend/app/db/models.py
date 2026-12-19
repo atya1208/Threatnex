@@ -2619,3 +2619,249 @@ class CampaignLink(TimestampMixin, Base):
         server_default=text("'source_claim'"),
     )
     event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Vulnerability(TimestampMixin, Base):
+    """Hybrid shared / org-private Vulnerability Intelligence (CVE) record (M27)."""
+
+    __tablename__ = "vulnerabilities"
+    __table_args__ = (
+        CheckConstraint(
+            "btrim(cve_id) <> '' AND cve_id = upper(cve_id)",
+            name="cve_id_normalized",
+        ),
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint("btrim(source_name) <> ''", name="source_name_not_blank"),
+        CheckConstraint(
+            "severity IN ('critical', 'high', 'medium', 'low', 'info', 'unknown')",
+            name="severity_valid",
+        ),
+        CheckConstraint(
+            "cvss_score IS NULL OR (cvss_score >= 0.0 AND cvss_score <= 10.0)",
+            name="cvss_score_range",
+        ),
+        CheckConstraint(
+            "exploitation_status IN "
+            "('known_exploited', 'poc_public', 'suspected', 'not_observed', 'unknown')",
+            name="exploitation_status_valid",
+        ),
+        CheckConstraint(
+            "remediation_status IN ('unpatched', 'workaround_available', 'patch_available', "
+            "'mitigated', 'accepted_risk', 'not_applicable', 'unknown')",
+            name="remediation_status_valid",
+        ),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        CheckConstraint(
+            "classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="classification_valid",
+        ),
+        Index(
+            "uq_vulnerabilities_shared_cve",
+            "cve_id",
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_vulnerabilities_org_cve",
+            "organization_id",
+            "cve_id",
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+        Index("ix_vulnerabilities_severity", "severity"),
+        Index("ix_vulnerabilities_exploit_status", "exploitation_status"),
+        Index("ix_vulnerabilities_is_kev", "is_kev"),
+        Index("ix_vulnerabilities_remediation", "remediation_status"),
+        Index("ix_vulnerabilities_org_updated_at", "organization_id", "updated_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    cve_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    severity: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    cvss_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cvss_vector: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    cwe_ids: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    affected_vendors: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    affected_products: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    exploitation_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    is_kev: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    kev_due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    remediation_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    remediation_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_modified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    classification: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="tlp_green",
+        server_default=text("'tlp_green'"),
+    )
+
+
+class VulnerabilityLink(TimestampMixin, Base):
+    """Provenance-backed link connecting a CVE to internal CTI entities (M27)."""
+
+    __tablename__ = "vulnerability_links"
+    __table_args__ = (
+        CheckConstraint(
+            "link_type IN ('certin_advisory', 'intel_item', 'campaign_link', "
+            "'threat_actor_link', 'malware_link', 'ioc_link', "
+            "'external_advisory', 'analyst_note')",
+            name="link_type_valid",
+        ),
+        CheckConstraint(
+            "(link_type = 'certin_advisory' AND intelligence_item_id IS NULL "
+            "AND campaign_id IS NULL AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND ioc_id IS NULL) OR "
+            "(link_type = 'intel_item' AND certin_advisory_id IS NULL "
+            "AND campaign_id IS NULL AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND ioc_id IS NULL) OR "
+            "(link_type = 'campaign_link' AND certin_advisory_id IS NULL "
+            "AND intelligence_item_id IS NULL AND threat_actor_id IS NULL AND malware_id IS NULL "
+            "AND ioc_id IS NULL) OR "
+            "(link_type = 'threat_actor_link' AND certin_advisory_id IS NULL "
+            "AND intelligence_item_id IS NULL AND campaign_id IS NULL AND malware_id IS NULL "
+            "AND ioc_id IS NULL) OR "
+            "(link_type = 'malware_link' AND certin_advisory_id IS NULL "
+            "AND intelligence_item_id IS NULL AND campaign_id IS NULL AND threat_actor_id IS NULL "
+            "AND ioc_id IS NULL) OR "
+            "(link_type = 'ioc_link' AND certin_advisory_id IS NULL "
+            "AND intelligence_item_id IS NULL AND campaign_id IS NULL AND threat_actor_id IS NULL "
+            "AND malware_id IS NULL) OR "
+            "(link_type IN ('external_advisory', 'analyst_note') AND certin_advisory_id IS NULL "
+            "AND intelligence_item_id IS NULL AND campaign_id IS NULL AND threat_actor_id IS NULL "
+            "AND malware_id IS NULL AND ioc_id IS NULL)",
+            name="target_fk_consistency",
+        ),
+        CheckConstraint("btrim(source_name) <> ''", name="source_name_not_blank"),
+        CheckConstraint("btrim(summary) <> ''", name="summary_not_blank"),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        Index("ix_vuln_links_vuln_created", "vulnerability_id", "created_at"),
+        Index("ix_vuln_links_certin_id", "certin_advisory_id"),
+        Index("ix_vuln_links_intel_id", "intelligence_item_id"),
+        Index("ix_vuln_links_campaign_id", "campaign_id"),
+        Index("ix_vuln_links_actor_id", "threat_actor_id"),
+        Index("ix_vuln_links_malware_id", "malware_id"),
+        Index("ix_vuln_links_ioc_id", "ioc_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    vulnerability_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("vulnerabilities.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    link_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    certin_advisory_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("certin_advisories.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    intelligence_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    campaign_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("campaigns.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    threat_actor_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_actors.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    malware_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("malware_families.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    ioc_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("iocs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

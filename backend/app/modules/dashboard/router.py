@@ -29,6 +29,7 @@ from app.db.models import (
     ThreatActor,
     User,
     UserSession,
+    Vulnerability,
 )
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session, get_current_session
@@ -85,6 +86,8 @@ def get_dashboard_summary(
                 "active_malware_families": 0,
                 "total_campaigns": 0,
                 "active_campaigns": 0,
+                "total_vulnerabilities": 0,
+                "kev_vulnerabilities": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -368,6 +371,21 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    visible_vulns = or_(
+        Vulnerability.organization_id.is_(None),
+        Vulnerability.organization_id == org_id,
+    )
+    total_vulnerabilities = int(
+        db.execute(select(func.count(Vulnerability.id)).where(visible_vulns)).scalar_one() or 0
+    )
+    kev_vulnerabilities = int(
+        db.execute(
+            select(func.count(Vulnerability.id))
+            .where(visible_vulns)
+            .where(Vulnerability.is_kev.is_(True))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -443,6 +461,8 @@ def get_dashboard_summary(
             "active_malware_families": active_malware_families,
             "total_campaigns": total_campaigns,
             "active_campaigns": active_campaigns,
+            "total_vulnerabilities": total_vulnerabilities,
+            "kev_vulnerabilities": kev_vulnerabilities,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

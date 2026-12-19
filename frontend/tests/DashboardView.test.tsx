@@ -81,6 +81,8 @@ describe("M06 DashboardView", () => {
           active_malware_families: 37,
           total_campaigns: 39,
           active_campaigns: 41,
+          total_vulnerabilities: 43,
+          kev_vulnerabilities: 45,
         },
         recent_audit_events: [
           {
@@ -153,6 +155,10 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Active Malware")).toBeInTheDocument();
     expect(screen.getByText("Campaigns")).toBeInTheDocument();
     expect(screen.getByText("Active Campaigns")).toBeInTheDocument();
+    expect(screen.getByText("Vulnerabilities")).toBeInTheDocument();
+    expect(screen.getByText("43")).toBeInTheDocument();
+    expect(screen.getByText("KEV CVEs")).toBeInTheDocument();
+    expect(screen.getByText("45")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -195,6 +201,8 @@ describe("M06 DashboardView", () => {
           active_malware_families: 0,
           total_campaigns: 0,
           active_campaigns: 0,
+          total_vulnerabilities: 0,
+          kev_vulnerabilities: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

@@ -25,6 +25,7 @@ from app.modules.settings.router import router as settings_router
 from app.modules.sources.router import router as sources_router
 from app.modules.threat_actors.router import router as threat_actors_router
 from app.modules.users.router import router as users_router
+from app.modules.vulnerabilities.router import router as vulnerabilities_router
 from app.modules.workspace.router import router as workspace_router
 
 api_v1_router = APIRouter()
@@ -51,4 +52,5 @@ api_v1_router.include_router(search_router)
 api_v1_router.include_router(settings_router)
 api_v1_router.include_router(sources_router)
 api_v1_router.include_router(threat_actors_router)
+api_v1_router.include_router(vulnerabilities_router)
 api_v1_router.include_router(workspace_router)

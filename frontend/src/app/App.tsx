@@ -25,6 +25,7 @@ import { SourcesView } from "../features/sources/SourcesView";
 import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
 import { ThreatActorsView } from "../features/threat-actors/ThreatActorsView";
 import { UsersManagementView } from "../features/users/UsersManagementView";
+import { VulnerabilitiesView } from "../features/vulnerabilities/VulnerabilitiesView";
 import { WorkspaceView } from "../features/workspace/WorkspaceView";
 
 type ThemeMode = "dark" | "light";
@@ -48,6 +49,7 @@ type RouteId =
   | "threat-actors"
   | "malware"
   | "campaigns"
+  | "vulnerabilities"
   | "schema"
   | "auth"
   | "users"
@@ -169,6 +171,12 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "Kill-chain timelines & links (M26)",
   },
   {
+    id: "vulnerabilities",
+    label: "Vulnerabilities",
+    protected: true,
+    subtitle: "CVE registry, KEV & links (M27)",
+  },
+  {
     id: "schema",
     label: "Schema & Migrations",
     protected: false,
@@ -224,6 +232,7 @@ function parseRouteFromHash(): RouteId {
     raw === "threat-actors" ||
     raw === "malware" ||
     raw === "campaigns" ||
+    raw === "vulnerabilities" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -390,7 +399,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 3 Active · M01–M26 (v0.2.2)</span>
+          <span className="module-pill">Phase 3 Active · M01–M27 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -551,6 +560,12 @@ export function App() {
             ) : (
               renderProtectedNotice("Campaign Intelligence")
             ))}
+          {route === "vulnerabilities" &&
+            (currentUser ? (
+              <VulnerabilitiesView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Vulnerability Intelligence")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -578,8 +593,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10), Phase 2 (M11–M18), &amp; Phase 3 M19–M26 (Campaign Intelligence)
-          active. Vulnerability Intelligence (M27+) remains paused awaiting owner review.
+          Phase 1 (M01–M10), Phase 2 (M11–M18), &amp; Phase 3 M19–M27 (Vulnerability Intelligence)
+          active. MITRE ATT&amp;CK Mapping (M28+) remains paused awaiting owner review.
         </footer>
       </div>
     </div>
