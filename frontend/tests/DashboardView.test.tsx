@@ -64,6 +64,8 @@ describe("M06 DashboardView", () => {
           pending_processing_items: 4,
           total_correlations: 11,
           duplicate_links: 6,
+          total_bookmarks: 13,
+          archived_bookmarks: 5,
         },
         recent_audit_events: [
           {
@@ -117,6 +119,9 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Correlations")).toBeInTheDocument();
     expect(screen.getByText("11")).toBeInTheDocument();
     expect(screen.getByText("Duplicate Links")).toBeInTheDocument();
+    expect(screen.getByText("Bookmarks")).toBeInTheDocument();
+    expect(screen.getByText("13")).toBeInTheDocument();
+    expect(screen.getByText("Archived Bookmarks")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -142,6 +147,8 @@ describe("M06 DashboardView", () => {
           pending_processing_items: 0,
           total_correlations: 0,
           duplicate_links: 0,
+          total_bookmarks: 0,
+          archived_bookmarks: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

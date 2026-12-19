@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -635,6 +636,12 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
                       ) : (
                         <span className="tiny-pill tiny-pill-muted">{adv.triage_status}</span>
                       )}
+                      <QuickBookmarkButton
+                        recordType="certin_advisory"
+                        recordId={adv.id}
+                        csrfToken={csrfToken}
+                        canManage={canManageOrg}
+                      />
                     </div>
                   </li>
                 );

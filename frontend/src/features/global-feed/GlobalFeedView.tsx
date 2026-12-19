@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -557,6 +558,12 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
                       ) : (
                         <span className="tiny-pill tiny-pill-muted">{item.triage_status}</span>
                       )}
+                      <QuickBookmarkButton
+                        recordType="intel_item"
+                        recordId={item.id}
+                        csrfToken={csrfToken}
+                        canManage={canManageOrg}
+                      />
                     </div>
                   </li>
                 );

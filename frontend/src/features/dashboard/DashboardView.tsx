@@ -23,6 +23,8 @@ interface DashboardSummary {
     pending_processing_items: number;
     total_correlations: number;
     duplicate_links: number;
+    total_bookmarks: number;
+    archived_bookmarks: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -218,6 +220,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Duplicate Links</dt>
               <dd>{data.kpis.duplicate_links}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Bookmarks</dt>
+              <dd>{data.kpis.total_bookmarks}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Archived Bookmarks</dt>
+              <dd>{data.kpis.archived_bookmarks}</dd>
             </div>
           </div>
 

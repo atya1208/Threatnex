@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -655,6 +656,14 @@ export function SearchView({ currentUser, csrfToken }: SearchViewProps) {
                         <div className="revision-meta">
                           Published: {item.published_at ?? "Not provided"} · Collected:{" "}
                           {item.collected_at}
+                        </div>
+                        <div className="action-row">
+                          <QuickBookmarkButton
+                            recordType={item.record_type}
+                            recordId={item.id}
+                            csrfToken={csrfToken}
+                            canManage={canManage}
+                          />
                         </div>
                       </li>
                     );

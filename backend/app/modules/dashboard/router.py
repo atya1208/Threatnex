@@ -16,6 +16,7 @@ from app.db.models import (
     AnalystTask,
     AuditLog,
     CertInAdvisory,
+    IntelligenceBookmark,
     IntelligenceCorrelation,
     IntelligenceItem,
     IntelligenceSource,
@@ -60,6 +61,8 @@ def get_dashboard_summary(
                 "pending_processing_items": 0,
                 "total_correlations": 0,
                 "duplicate_links": 0,
+                "total_bookmarks": 0,
+                "archived_bookmarks": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -209,6 +212,22 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    total_bookmarks = int(
+        db.execute(
+            select(func.count(IntelligenceBookmark.id)).where(
+                IntelligenceBookmark.organization_id == org_id
+            )
+        ).scalar_one()
+        or 0
+    )
+    archived_bookmarks = int(
+        db.execute(
+            select(func.count(IntelligenceBookmark.id))
+            .where(IntelligenceBookmark.organization_id == org_id)
+            .where(IntelligenceBookmark.is_archived.is_(True))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -267,6 +286,8 @@ def get_dashboard_summary(
             "pending_processing_items": pending_processing_items,
             "total_correlations": total_correlations,
             "duplicate_links": duplicate_links,
+            "total_bookmarks": total_bookmarks,
+            "archived_bookmarks": archived_bookmarks,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

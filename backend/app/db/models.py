@@ -1156,3 +1156,140 @@ class CorrelationRun(Base):
         server_default=func.now(),
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IntelligenceBookmark(TimestampMixin, Base):
+    """Strictly org-private bookmarked & archived intelligence with immutable provenance (M18)."""
+
+    __tablename__ = "intelligence_bookmarks"
+    __table_args__ = (
+        CheckConstraint(
+            "record_type IN ('intel_item', 'certin_advisory')",
+            name="record_type_valid",
+        ),
+        CheckConstraint(
+            "(record_type = 'intel_item' AND certin_advisory_id IS NULL) OR "
+            "(record_type = 'certin_advisory' AND intel_item_id IS NULL)",
+            name="target_type_integrity",
+        ),
+        CheckConstraint("btrim(title_snapshot) <> ''", name="title_snapshot_not_blank"),
+        CheckConstraint(
+            "btrim(source_name_snapshot) <> ''",
+            name="source_name_snapshot_not_blank",
+        ),
+        CheckConstraint(
+            "btrim(original_url_snapshot) <> ''",
+            name="original_url_snapshot_not_blank",
+        ),
+        CheckConstraint(
+            "classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="classification_valid",
+        ),
+        CheckConstraint(
+            "priority IN ('low', 'medium', 'high', 'critical')",
+            name="priority_valid",
+        ),
+        CheckConstraint("btrim(folder) <> ''", name="folder_not_blank"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        Index(
+            "uq_intel_bookmarks_org_item",
+            "organization_id",
+            "intel_item_id",
+            unique=True,
+            postgresql_where=text("intel_item_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_intel_bookmarks_org_certin",
+            "organization_id",
+            "certin_advisory_id",
+            unique=True,
+            postgresql_where=text("certin_advisory_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_intelligence_bookmarks_org_archived_created",
+            "organization_id",
+            "is_archived",
+            "created_at",
+        ),
+        Index("ix_intelligence_bookmarks_classification", "classification"),
+        Index("ix_intelligence_bookmarks_priority", "priority"),
+        Index("ix_intelligence_bookmarks_folder", "folder"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    record_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    intel_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    certin_advisory_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("certin_advisories.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    title_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    source_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False)
+    original_url_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    published_at_snapshot: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    collected_at_snapshot: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    tags: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    classification: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="tlp_green",
+        server_default=text("'tlp_green'"),
+    )
+    priority: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="medium",
+        server_default=text("'medium'"),
+    )
+    folder: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="general",
+        server_default=text("'general'"),
+    )
+    annotation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="analyst_assessment",
+        server_default=text("'analyst_assessment'"),
+    )
+    is_archived: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
