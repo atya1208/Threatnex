@@ -12,6 +12,7 @@ from app.modules.correlation.router import router as correlation_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.feeds.router import router as feeds_router
 from app.modules.global_feed.router import router as global_feed_router
+from app.modules.ioc_classification.router import router as ioc_classification_router
 from app.modules.ioc_imports.router import router as ioc_imports_router
 from app.modules.iocs.router import router as iocs_router
 from app.modules.processing.router import router as processing_router
@@ -33,6 +34,7 @@ api_v1_router.include_router(audit_router)
 api_v1_router.include_router(dashboard_router)
 api_v1_router.include_router(feeds_router)
 api_v1_router.include_router(global_feed_router)
+api_v1_router.include_router(ioc_classification_router)
 api_v1_router.include_router(ioc_imports_router)
 api_v1_router.include_router(iocs_router)
 api_v1_router.include_router(processing_router)

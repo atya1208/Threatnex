@@ -1329,6 +1329,15 @@ class IOC(TimestampMixin, Base):
             name="epistemic_label_valid",
         ),
         CheckConstraint("sighting_count >= 1", name="sighting_count_positive"),
+        CheckConstraint(
+            "network_scope IN ('public', 'private', 'loopback', "
+            "'link_local', 'reserved', 'not_applicable', 'unknown')",
+            name="network_scope_valid",
+        ),
+        CheckConstraint(
+            "validation_status IN ('valid', 'warning', 'invalid')",
+            name="validation_status_valid",
+        ),
         Index(
             "uq_iocs_org_type_normalized",
             "organization_id",
@@ -1341,6 +1350,9 @@ class IOC(TimestampMixin, Base):
         Index("ix_iocs_status", "status"),
         Index("ix_iocs_severity", "severity"),
         Index("ix_iocs_normalized_value", "normalized_value"),
+        Index("ix_iocs_ioc_subtype", "ioc_subtype"),
+        Index("ix_iocs_network_scope", "network_scope"),
+        Index("ix_iocs_validation_status", "validation_status"),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -1420,6 +1432,33 @@ class IOC(TimestampMixin, Base):
         default=1,
         server_default=text("1"),
     )
+    ioc_subtype: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    network_scope: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="unknown",
+        server_default=text("'unknown'"),
+    )
+    is_routable: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    validation_status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="valid",
+        server_default=text("'valid'"),
+    )
+    validation_warnings: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    classification_metadata: Mapped[dict[str, object]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+    classified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class IOCImportBatch(TimestampMixin, Base):

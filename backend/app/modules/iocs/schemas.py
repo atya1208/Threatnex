@@ -115,6 +115,12 @@ class IOCResponse(BaseModel):
     first_seen_at: str | None
     last_seen_at: str | None
     sighting_count: int
+    ioc_subtype: str | None = None
+    network_scope: str = "unknown"
+    is_routable: bool | None = None
+    validation_status: str = "valid"
+    validation_warnings: list[dict[str, str]] = Field(default_factory=list)
+    classified_at: str | None = None
     created_at: str
     updated_at: str
 

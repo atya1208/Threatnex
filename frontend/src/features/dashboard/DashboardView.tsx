@@ -28,6 +28,8 @@ interface DashboardSummary {
     total_iocs: number;
     high_critical_iocs: number;
     total_import_batches: number;
+    warning_iocs: number;
+    non_routable_iocs: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -243,6 +245,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Import Batches</dt>
               <dd>{data.kpis.total_import_batches}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Warning IOCs</dt>
+              <dd>{data.kpis.warning_iocs}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Non-Routable IOCs</dt>
+              <dd>{data.kpis.non_routable_iocs}</dd>
             </div>
           </div>
 

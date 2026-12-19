@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import IOC
 from app.modules.bookmarks.schemas import normalize_tags
+from app.modules.ioc_classification.service import apply_classification_to_ioc
 from app.modules.iocs.schemas import IOCCreateRequest, IOCUpdateRequest
 from app.modules.iocs.validator import (
     IOCValidationError,
@@ -108,6 +109,7 @@ def create_or_merge_ioc(
         last_seen_at=payload.last_seen_at,
         sighting_count=1,
     )
+    apply_classification_to_ioc(ioc)
     db.add(ioc)
     db.flush()
 

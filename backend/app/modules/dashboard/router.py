@@ -68,6 +68,8 @@ def get_dashboard_summary(
                 "total_iocs": 0,
                 "high_critical_iocs": 0,
                 "total_import_batches": 0,
+                "warning_iocs": 0,
+                "non_routable_iocs": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -251,6 +253,22 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    warning_iocs = int(
+        db.execute(
+            select(func.count(IOC.id))
+            .where(IOC.organization_id == org_id)
+            .where(IOC.validation_status == "warning")
+        ).scalar_one()
+        or 0
+    )
+    non_routable_iocs = int(
+        db.execute(
+            select(func.count(IOC.id))
+            .where(IOC.organization_id == org_id)
+            .where(IOC.is_routable.is_(False))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -314,6 +332,8 @@ def get_dashboard_summary(
             "total_iocs": total_iocs,
             "high_critical_iocs": high_critical_iocs,
             "total_import_batches": total_import_batches,
+            "warning_iocs": warning_iocs,
+            "non_routable_iocs": non_routable_iocs,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

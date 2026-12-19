@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.logging import redact_sensitive
 from app.db.models import IOC, IOCImportBatch, IOCImportItem
 from app.modules.bookmarks.schemas import normalize_tags
+from app.modules.ioc_classification.service import apply_classification_to_ioc
 from app.modules.ioc_imports.parser import (
     BatchParseError,
     parse_bulk_payload,
@@ -278,6 +279,7 @@ def execute_bulk_import(
                     last_seen_at=None,
                     sighting_count=1,
                 )
+                apply_classification_to_ioc(new_ioc)
                 db.add(new_ioc)
                 db.flush()
                 ioc_map[key] = new_ioc

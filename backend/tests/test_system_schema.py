@@ -33,11 +33,11 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
     assert db_cfg["connect_timeout_seconds"] == 5
 
     migrations = body["migrations"]
-    assert migrations["head_revision"] == "20261219_0015"
-    assert migrations["total_revisions"] == 15
+    assert migrations["head_revision"] == "20261219_0016"
+    assert migrations["total_revisions"] == 16
     assert migrations["live_state"] == "not_verified_live"
-    assert migrations["revisions"][0]["revision"] == "20261219_0015"
-    assert migrations["revisions"][0]["down_revision"] == "20261219_0014"
+    assert migrations["revisions"][0]["revision"] == "20261219_0016"
+    assert migrations["revisions"][0]["down_revision"] == "20261219_0015"
     assert migrations["revisions"][0]["is_head"] is True
 
     table_names = [t["name"] for t in body["tables"]]

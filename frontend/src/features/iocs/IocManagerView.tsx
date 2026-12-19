@@ -41,6 +41,10 @@ interface IOCItem {
   first_seen_at: string | null;
   last_seen_at: string | null;
   sighting_count: number;
+  ioc_subtype?: string | null;
+  network_scope?: string;
+  validation_status?: string;
+  validation_warnings?: Array<{ code: string; message: string }>;
   created_at: string;
 }
 
@@ -387,6 +391,15 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
             <button
               type="button"
               className="action-btn action-btn-secondary"
+              onClick={() => {
+                globalThis.location.hash = "#/ioc-classification";
+              }}
+            >
+              Validate &amp; Classify
+            </button>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary"
               onClick={() => void handleExportCsv()}
             >
               Export Defanged CSV
@@ -709,6 +722,15 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
                       <span className="tiny-pill tiny-pill-muted">
                         sightings: {ioc.sighting_count}
                       </span>
+                      {ioc.ioc_subtype && (
+                        <span className="tiny-pill tiny-pill-muted">{ioc.ioc_subtype}</span>
+                      )}
+                      {ioc.network_scope && ioc.network_scope !== "unknown" && (
+                        <span className="tiny-pill tiny-pill-muted">{ioc.network_scope}</span>
+                      )}
+                      {ioc.validation_status === "warning" && (
+                        <span className="tiny-pill">warning</span>
+                      )}
                     </div>
 
                     <div className="revision-meta">

@@ -66,6 +66,12 @@ def _to_response(row: IOC) -> IOCResponse:
         first_seen_at=row.first_seen_at.isoformat() if row.first_seen_at else None,
         last_seen_at=row.last_seen_at.isoformat() if row.last_seen_at else None,
         sighting_count=int(row.sighting_count),
+        ioc_subtype=row.ioc_subtype,
+        network_scope=row.network_scope or "unknown",
+        is_routable=row.is_routable,
+        validation_status=row.validation_status or "valid",
+        validation_warnings=list(row.validation_warnings or []),
+        classified_at=row.classified_at.isoformat() if row.classified_at else None,
         created_at=row.created_at.isoformat(),
         updated_at=row.updated_at.isoformat(),
     )
