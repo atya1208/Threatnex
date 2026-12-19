@@ -54,6 +54,8 @@ describe("M06 DashboardView", () => {
           total_notes: 8,
           total_sources: 6,
           enabled_sources: 4,
+          total_intel_items: 15,
+          failing_sources: 1,
         },
         recent_audit_events: [
           {
@@ -92,6 +94,9 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("8")).toBeInTheDocument();
     expect(screen.getByText("Total Sources")).toBeInTheDocument();
     expect(screen.getByText("Enabled Sources")).toBeInTheDocument();
+    expect(screen.getByText("Intel Items")).toBeInTheDocument();
+    expect(screen.getByText("15")).toBeInTheDocument();
+    expect(screen.getByText("Failing Sources")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -107,6 +112,8 @@ describe("M06 DashboardView", () => {
           total_notes: 2,
           total_sources: 6,
           enabled_sources: 6,
+          total_intel_items: 0,
+          failing_sources: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

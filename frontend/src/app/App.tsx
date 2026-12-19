@@ -4,6 +4,7 @@ import { AuthPanel } from "../features/auth/AuthPanel";
 import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
 import type { AuthUser } from "../features/auth/types";
 import { DashboardView } from "../features/dashboard/DashboardView";
+import { FeedsView } from "../features/feeds/FeedsView";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
 import { SettingsView } from "../features/settings/SettingsView";
 import type { UserPreferences } from "../features/settings/SettingsView";
@@ -18,6 +19,7 @@ type RouteId =
   | "dashboard"
   | "workspace"
   | "sources"
+  | "feeds"
   | "schema"
   | "auth"
   | "users"
@@ -47,6 +49,12 @@ const NAV_ITEMS: NavItem[] = [
     label: "Intel Sources",
     protected: true,
     subtitle: "CTI feed registry (M11)",
+  },
+  {
+    id: "feeds",
+    label: "Feed Engine",
+    protected: true,
+    subtitle: "Ingested items & health (M12)",
   },
   {
     id: "schema",
@@ -85,6 +93,7 @@ function parseRouteFromHash(): RouteId {
     raw === "dashboard" ||
     raw === "workspace" ||
     raw === "sources" ||
+    raw === "feeds" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -251,7 +260,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 2 Active · M01–M11 (v0.2.2)</span>
+          <span className="module-pill">Phase 2 Active · M01–M12 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -322,6 +331,12 @@ export function App() {
             ) : (
               renderProtectedNotice("Intel Sources")
             ))}
+          {route === "feeds" &&
+            (currentUser ? (
+              <FeedsView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Feed Engine")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -349,8 +364,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10) &amp; M11 Source Registry active. Feed ingestion (M12+) remains paused
-          awaiting owner review.
+          Phase 1 (M01–M10), M11 Source Registry &amp; M12 Feed Engine active. Normalization &amp;
+          entity extraction (M13+) remain paused awaiting owner review.
         </footer>
       </div>
     </div>

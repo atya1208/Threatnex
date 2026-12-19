@@ -7,6 +7,7 @@ from app.api.v1.system import router as system_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.dashboard.router import router as dashboard_router
+from app.modules.feeds.router import router as feeds_router
 from app.modules.settings.router import router as settings_router
 from app.modules.sources.router import router as sources_router
 from app.modules.users.router import router as users_router
@@ -19,6 +20,7 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(users_router)
 api_v1_router.include_router(audit_router)
 api_v1_router.include_router(dashboard_router)
+api_v1_router.include_router(feeds_router)
 api_v1_router.include_router(settings_router)
 api_v1_router.include_router(sources_router)
 api_v1_router.include_router(workspace_router)

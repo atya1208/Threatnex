@@ -11,7 +11,15 @@ from app.api.v1.system import _inspect_migrations
 from app.core.config import Settings
 from app.core.database import DatabaseManager
 from app.core.logging import redact_sensitive
-from app.db.models import AnalystNote, AnalystTask, AuditLog, IntelligenceSource, User, UserSession
+from app.db.models import (
+    AnalystNote,
+    AnalystTask,
+    AuditLog,
+    IntelligenceItem,
+    IntelligenceSource,
+    User,
+    UserSession,
+)
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session, get_current_session
 from app.modules.users.rbac import Permission, has_permission
@@ -39,6 +47,8 @@ def get_dashboard_summary(
                 "total_notes": 0,
                 "total_sources": 0,
                 "enabled_sources": 0,
+                "total_intel_items": 0,
+                "failing_sources": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -110,6 +120,21 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    visible_items = or_(
+        IntelligenceItem.organization_id.is_(None),
+        IntelligenceItem.organization_id == org_id,
+    )
+    total_intel_items = int(
+        db.execute(select(func.count(IntelligenceItem.id)).where(visible_items)).scalar_one() or 0
+    )
+    failing_sources = int(
+        db.execute(
+            select(func.count(IntelligenceSource.id))
+            .where(visible_sources)
+            .where(IntelligenceSource.last_status.in_(("error", "rate_limited")))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -158,6 +183,8 @@ def get_dashboard_summary(
             "total_notes": total_notes,
             "total_sources": total_sources,
             "enabled_sources": enabled_sources,
+            "total_intel_items": total_intel_items,
+            "failing_sources": failing_sources,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

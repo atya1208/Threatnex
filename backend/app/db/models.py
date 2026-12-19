@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -505,3 +506,134 @@ class IntelligenceSource(TimestampMixin, Base):
     @validates("region")
     def _normalize_region(self, _key: str, value: str) -> str:
         return value.strip().lower() or "global"
+
+
+class IntelligenceItem(TimestampMixin, Base):
+    """Ingested threat intelligence item with provenance snapshot (M12)."""
+
+    __tablename__ = "intelligence_items"
+    __table_args__ = (
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint("btrim(canonical_url) <> ''", name="canonical_url_not_blank"),
+        CheckConstraint(
+            "btrim(source_name_snapshot) <> ''",
+            name="source_name_snapshot_not_blank",
+        ),
+        CheckConstraint("content_hash ~ '^[0-9a-f]{64}$'", name="content_hash_hex"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        UniqueConstraint(
+            "source_id",
+            "canonical_url",
+            name="uq_intelligence_items_source_canonical_url",
+        ),
+        Index("ix_intelligence_items_collected_at", "collected_at"),
+        Index("ix_intelligence_items_published_at", "published_at"),
+        Index("ix_intelligence_items_source_id", "source_id"),
+        Index("ix_intelligence_items_organization_id", "organization_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    source_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_sources.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    source_name_snapshot: Mapped[str] = mapped_column(String(160), nullable=False)
+    external_id: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    canonical_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    raw_categories: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+
+
+class FeedFetchRun(Base):
+    """Audit/health record for a single feed fetch attempt (M12)."""
+
+    __tablename__ = "feed_fetch_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('ok', 'error', 'rate_limited', 'ssrf_blocked')",
+            name="status_valid",
+        ),
+        CheckConstraint("items_fetched >= 0", name="items_fetched_non_negative"),
+        CheckConstraint("items_created >= 0", name="items_created_non_negative"),
+        CheckConstraint("items_skipped >= 0", name="items_skipped_non_negative"),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
+        Index("ix_feed_fetch_runs_source_started", "source_id", "started_at"),
+        Index("ix_feed_fetch_runs_organization_id", "organization_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    source_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_sources.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    triggered_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    items_fetched: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    items_created: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    items_skipped: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
