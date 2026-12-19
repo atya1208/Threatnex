@@ -6,6 +6,7 @@ import type { AuthUser } from "../features/auth/types";
 import { CertInView } from "../features/certin/CertInView";
 import { DashboardView } from "../features/dashboard/DashboardView";
 import { FeedsView } from "../features/feeds/FeedsView";
+import { GlobalFeedView } from "../features/global-feed/GlobalFeedView";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
 import { SettingsView } from "../features/settings/SettingsView";
 import type { UserPreferences } from "../features/settings/SettingsView";
@@ -22,6 +23,7 @@ type RouteId =
   | "sources"
   | "feeds"
   | "certin"
+  | "global-feed"
   | "schema"
   | "auth"
   | "users"
@@ -65,6 +67,12 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "India CERT advisories (M13)",
   },
   {
+    id: "global-feed",
+    label: "Global Feed",
+    protected: true,
+    subtitle: "International CTI stream (M14)",
+  },
+  {
     id: "schema",
     label: "Schema & Migrations",
     protected: false,
@@ -103,6 +111,7 @@ function parseRouteFromHash(): RouteId {
     raw === "sources" ||
     raw === "feeds" ||
     raw === "certin" ||
+    raw === "global-feed" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -269,7 +278,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 2 Active · M01–M13 (v0.2.2)</span>
+          <span className="module-pill">Phase 2 Active · M01–M14 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -352,6 +361,12 @@ export function App() {
             ) : (
               renderProtectedNotice("CERT-In Center")
             ))}
+          {route === "global-feed" &&
+            (currentUser ? (
+              <GlobalFeedView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Global Feed")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -379,8 +394,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10) &amp; Phase 2 M11–M13 (CERT-In Advisory Center) active. Global
-          Intelligence Feed (M14+) remains paused awaiting owner review.
+          Phase 1 (M01–M10) &amp; Phase 2 M11–M14 (Global Intelligence Feed) active. Intelligence
+          Search Engine (M15+) remains paused awaiting owner review.
         </footer>
       </div>
     </div>

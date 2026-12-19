@@ -100,8 +100,16 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
     # open_tasks, high_priority_tasks, total_notes,
     # total_sources, enabled_sources, total_intel_items, failing_sources,
     # total_certin_advisories, critical_high_certin_advisories,
+    # global_feed_items, all_visible_sources (for stale count),
     # audit_events_7d, recent_rows
-    responses = [
+    class _SourcesExec:
+        def scalars(self) -> _SourcesExec:
+            return self
+
+        def all(self) -> list[object]:
+            return []
+
+    responses: list[object] = [
         _ExecResult(scalar=5),
         _ExecResult(scalar=4),
         _ExecResult(scalar=2),
@@ -114,6 +122,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         _ExecResult(scalar=1),
         _ExecResult(scalar=10),
         _ExecResult(scalar=4),
+        _ExecResult(scalar=32),
+        _SourcesExec(),
         _ExecResult(scalar=11),
         _ExecResult(rows=[audit_entry]),
     ]
@@ -138,14 +148,16 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         "failing_sources": 1,
         "total_certin_advisories": 10,
         "critical_high_certin_advisories": 4,
+        "global_feed_items": 32,
+        "stale_sources": 0,
     }
     assert body["audit_restricted"] is False
     assert len(body["recent_audit_events"]) == 1
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0008"
-    assert body["system"]["total_migrations"] == 8
+    assert body["system"]["schema_head"] == "20261219_0009"
+    assert body["system"]["total_migrations"] == 9
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(
@@ -161,6 +173,13 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
         def scalar_one(self) -> object:
             return self._scalar
 
+    class _SourcesExec:
+        def scalars(self) -> _SourcesExec:
+            return self
+
+        def all(self) -> list[object]:
+            return []
+
     fake_db = MagicMock()
     fake_db.execute.side_effect = [
         _ExecResult(3),
@@ -175,6 +194,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
         _ExecResult(1),
         _ExecResult(8),
         _ExecResult(3),
+        _ExecResult(11),
+        _SourcesExec(),
     ]
     client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
 
@@ -194,6 +215,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
     assert body["kpis"]["failing_sources"] == 1
     assert body["kpis"]["total_certin_advisories"] == 8
     assert body["kpis"]["critical_high_certin_advisories"] == 3
+    assert body["kpis"]["global_feed_items"] == 11
+    assert body["kpis"]["stale_sources"] == 0
 
 
 def test_dashboard_summary_without_org_returns_empty_restricted() -> None:

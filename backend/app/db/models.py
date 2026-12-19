@@ -525,6 +525,25 @@ class IntelligenceItem(TimestampMixin, Base):
             "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
             name="epistemic_label_valid",
         ),
+        CheckConstraint("btrim(region) <> ''", name="region_not_blank"),
+        CheckConstraint(
+            "category IN ('cert_advisory', 'news', 'vulnerability', 'threat_research', 'ioc_feed')",
+            name="category_valid",
+        ),
+        CheckConstraint(
+            "threat_type IN "
+            "('apt', 'ransomware', 'vulnerability', 'phishing', "
+            "'malware', 'supply_chain', 'advisory', 'general')",
+            name="threat_type_valid",
+        ),
+        CheckConstraint(
+            "severity_hint IN ('critical', 'high', 'medium', 'low', 'info', 'unknown')",
+            name="severity_hint_valid",
+        ),
+        CheckConstraint(
+            "triage_status IN ('new', 'reviewed', 'archived')",
+            name="triage_status_valid",
+        ),
         UniqueConstraint(
             "source_id",
             "canonical_url",
@@ -534,6 +553,11 @@ class IntelligenceItem(TimestampMixin, Base):
         Index("ix_intelligence_items_published_at", "published_at"),
         Index("ix_intelligence_items_source_id", "source_id"),
         Index("ix_intelligence_items_organization_id", "organization_id"),
+        Index("ix_intelligence_items_region", "region"),
+        Index("ix_intelligence_items_category", "category"),
+        Index("ix_intelligence_items_threat_type", "threat_type"),
+        Index("ix_intelligence_items_severity_hint", "severity_hint"),
+        Index("ix_intelligence_items_triage_status", "triage_status"),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -575,6 +599,42 @@ class IntelligenceItem(TimestampMixin, Base):
         nullable=False,
         default="source_claim",
         server_default=text("'source_claim'"),
+    )
+    region: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="global",
+        server_default=text("'global'"),
+    )
+    category: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="news",
+        server_default=text("'news'"),
+    )
+    threat_type: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="general",
+        server_default=text("'general'"),
+    )
+    severity_hint: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="unknown",
+        server_default=text("'unknown'"),
+    )
+    cve_ids: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    triage_status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="new",
+        server_default=text("'new'"),
     )
 
 
@@ -739,6 +799,42 @@ class CertInAdvisory(TimestampMixin, Base):
         nullable=False,
         default="source_claim",
         server_default=text("'source_claim'"),
+    )
+    region: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="global",
+        server_default=text("'global'"),
+    )
+    category: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="news",
+        server_default=text("'news'"),
+    )
+    threat_type: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="general",
+        server_default=text("'general'"),
+    )
+    severity_hint: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="unknown",
+        server_default=text("'unknown'"),
+    )
+    cve_ids: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    triage_status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="new",
+        server_default=text("'new'"),
     )
     triage_status: Mapped[str] = mapped_column(
         String(24),

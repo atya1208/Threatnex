@@ -23,6 +23,7 @@ from app.db.models import (
 )
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session, get_current_session
+from app.modules.global_feed.freshness import compute_source_freshness
 from app.modules.users.rbac import Permission, has_permission
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -52,6 +53,8 @@ def get_dashboard_summary(
                 "failing_sources": 0,
                 "total_certin_advisories": 0,
                 "critical_high_certin_advisories": 0,
+                "global_feed_items": 0,
+                "stale_sources": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -153,6 +156,20 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    global_feed_items = int(
+        db.execute(
+            select(func.count(IntelligenceItem.id))
+            .where(visible_items)
+            .where(IntelligenceItem.category != "cert_advisory")
+        ).scalar_one()
+        or 0
+    )
+    all_visible_sources = list(
+        db.execute(select(IntelligenceSource).where(visible_sources)).scalars().all()
+    )
+    stale_sources = sum(
+        1 for src in all_visible_sources if compute_source_freshness(src, now=now) == "stale"
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -205,6 +222,8 @@ def get_dashboard_summary(
             "failing_sources": failing_sources,
             "total_certin_advisories": total_certin_advisories,
             "critical_high_certin_advisories": critical_high_certin_advisories,
+            "global_feed_items": global_feed_items,
+            "stale_sources": stale_sources,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

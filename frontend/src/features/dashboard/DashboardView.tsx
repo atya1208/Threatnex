@@ -17,6 +17,8 @@ interface DashboardSummary {
     failing_sources: number;
     total_certin_advisories: number;
     critical_high_certin_advisories: number;
+    global_feed_items: number;
+    stale_sources: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -188,6 +190,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>CERT-In Crit/High</dt>
               <dd>{data.kpis.critical_high_certin_advisories}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Global Feed Items</dt>
+              <dd>{data.kpis.global_feed_items}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Stale Sources</dt>
+              <dd>{data.kpis.stale_sources}</dd>
             </div>
           </div>
 

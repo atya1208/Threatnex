@@ -12,6 +12,7 @@ from app.core.logging import redact_sensitive
 from app.db.models import FeedFetchRun, IntelligenceItem, IntelligenceSource
 from app.modules.feeds.fetcher import FeedFetchError, fetch_feed_safely
 from app.modules.feeds.parsers import FeedParseError, parse_feed_payload
+from app.modules.global_feed.classifier import classify_intel_item
 from app.modules.security.ssrf import ResolverFn, default_dns_resolver
 from app.modules.users.audit import record_audit_event
 
@@ -77,6 +78,11 @@ def ingest_source(
                 items_skipped += 1
                 continue
             seen_in_batch.add(item.canonical_url)
+            classified = classify_intel_item(
+                title=item.title,
+                summary=item.summary,
+                raw_categories=item.raw_categories,
+            )
             db.add(
                 IntelligenceItem(
                     organization_id=source.organization_id,
@@ -91,6 +97,12 @@ def ingest_source(
                     collected_at=collected_at,
                     content_hash=item.content_hash,
                     epistemic_label="source_claim",
+                    region=source.region,
+                    category=source.category,
+                    threat_type=classified.threat_type,
+                    severity_hint=classified.severity_hint,
+                    cve_ids=classified.cve_ids,
+                    triage_status="new",
                 )
             )
             items_created += 1
