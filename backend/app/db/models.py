@@ -391,3 +391,117 @@ class AnalystNote(TimestampMixin, Base):
     @validates("content")
     def _normalize_content(self, _key: str, value: str) -> str:
         return value.strip()
+
+
+class IntelligenceSource(TimestampMixin, Base):
+    """Shared or org-private threat intelligence source registry (M11)."""
+
+    __tablename__ = "intelligence_sources"
+    __table_args__ = (
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        CheckConstraint("btrim(url) <> ''", name="url_not_blank"),
+        CheckConstraint(
+            "source_type IN ('rss', 'atom', 'json_api', 'advisory_feed', 'manual')",
+            name="source_type_valid",
+        ),
+        CheckConstraint(
+            "category IN ('cert_advisory', 'news', 'vulnerability', 'threat_research', 'ioc_feed')",
+            name="category_valid",
+        ),
+        CheckConstraint(
+            "poll_interval_minutes >= 15 AND poll_interval_minutes <= 10080",
+            name="poll_interval_range",
+        ),
+        CheckConstraint(
+            "reliability_tier IN ("
+            "'A_completely_reliable', 'B_usually_reliable', 'C_fairly_reliable', "
+            "'D_not_usually_reliable', 'E_unreliable', 'F_cannot_be_judged')",
+            name="reliability_tier_valid",
+        ),
+        CheckConstraint(
+            "last_status IN ('never_fetched', 'ok', 'error', 'rate_limited')",
+            name="last_status_valid",
+        ),
+        Index("ix_intelligence_sources_organization_id", "organization_id"),
+        Index("ix_intelligence_sources_category_type", "category", "source_type"),
+        Index("ix_intelligence_sources_is_enabled", "is_enabled"),
+        Index(
+            "uq_intelligence_sources_shared_url",
+            text("lower(url)"),
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_intelligence_sources_org_url",
+            "organization_id",
+            text("lower(url)"),
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    region: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="global",
+        server_default=text("'global'"),
+    )
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
+    poll_interval_minutes: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=60,
+        server_default=text("60"),
+    )
+    reliability_tier: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="F_cannot_be_judged",
+        server_default=text("'F_cannot_be_judged'"),
+    )
+    reliability_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="never_fetched",
+        server_default=text("'never_fetched'"),
+    )
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    @validates("name")
+    def _normalize_name(self, _key: str, value: str) -> str:
+        return value.strip()
+
+    @validates("url")
+    def _normalize_url(self, _key: str, value: str) -> str:
+        return value.strip()
+
+    @validates("region")
+    def _normalize_region(self, _key: str, value: str) -> str:
+        return value.strip().lower() or "global"

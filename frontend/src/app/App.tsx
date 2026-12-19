@@ -7,6 +7,7 @@ import { DashboardView } from "../features/dashboard/DashboardView";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
 import { SettingsView } from "../features/settings/SettingsView";
 import type { UserPreferences } from "../features/settings/SettingsView";
+import { SourcesView } from "../features/sources/SourcesView";
 import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
 import { UsersManagementView } from "../features/users/UsersManagementView";
 import { WorkspaceView } from "../features/workspace/WorkspaceView";
@@ -16,6 +17,7 @@ type RouteId =
   | "status"
   | "dashboard"
   | "workspace"
+  | "sources"
   | "schema"
   | "auth"
   | "users"
@@ -39,6 +41,12 @@ const NAV_ITEMS: NavItem[] = [
     label: "Workspace",
     protected: true,
     subtitle: "Tasks & epistemic notes",
+  },
+  {
+    id: "sources",
+    label: "Intel Sources",
+    protected: true,
+    subtitle: "CTI feed registry (M11)",
   },
   {
     id: "schema",
@@ -76,6 +84,7 @@ function parseRouteFromHash(): RouteId {
     raw === "status" ||
     raw === "dashboard" ||
     raw === "workspace" ||
+    raw === "sources" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -242,7 +251,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 1 Foundation · M01–M10 (v0.2.2)</span>
+          <span className="module-pill">Phase 2 Active · M01–M11 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -307,6 +316,12 @@ export function App() {
             ) : (
               renderProtectedNotice("Workspace")
             ))}
+          {route === "sources" &&
+            (currentUser ? (
+              <SourcesView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Intel Sources")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -334,8 +349,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10) foundation active. Phase 2 (M11+) remains paused awaiting owner
-          review.
+          Phase 1 (M01–M10) &amp; M11 Source Registry active. Feed ingestion (M12+) remains paused
+          awaiting owner review.
         </footer>
       </div>
     </div>

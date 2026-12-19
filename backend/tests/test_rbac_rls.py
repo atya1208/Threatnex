@@ -43,16 +43,16 @@ def test_rls_context_helper_validates_uuid_and_clears() -> None:
     actor_id = uuid4()
 
     with tenant_context_scope(fake_db, org_id, actor_user_id=actor_id):
-        assert fake_db.execute.call_count == 2
+        assert fake_db.execute.call_count == 3
 
-    # Clears org, actor, and auth_lookup_mode on exit
-    assert fake_db.execute.call_count == 5
+    # Clears org, actor, actor_role, and auth_lookup_mode on exit
+    assert fake_db.execute.call_count == 7
 
     with pytest.raises(ValueError):
         set_tenant_context(fake_db, "not-a-uuid")
 
     clear_tenant_context(fake_db)
-    assert fake_db.execute.call_count == 8
+    assert fake_db.execute.call_count == 11
 
 
 def test_audit_event_redacts_nested_secrets() -> None:

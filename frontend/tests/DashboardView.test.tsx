@@ -52,6 +52,8 @@ describe("M06 DashboardView", () => {
           open_tasks: 5,
           high_priority_tasks: 2,
           total_notes: 8,
+          total_sources: 6,
+          enabled_sources: 4,
         },
         recent_audit_events: [
           {
@@ -88,6 +90,8 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("High-Priority Tasks")).toBeInTheDocument();
     expect(screen.getByText("Analyst Notes")).toBeInTheDocument();
     expect(screen.getByText("8")).toBeInTheDocument();
+    expect(screen.getByText("Total Sources")).toBeInTheDocument();
+    expect(screen.getByText("Enabled Sources")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -101,6 +105,8 @@ describe("M06 DashboardView", () => {
           open_tasks: 1,
           high_priority_tasks: 0,
           total_notes: 2,
+          total_sources: 6,
+          enabled_sources: 6,
         },
         recent_audit_events: [],
         audit_restricted: true,

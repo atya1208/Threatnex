@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 TENANT_ORG_GUC = "app.current_org_id"
 ACTOR_USER_GUC = "app.current_user_id"
+ACTOR_ROLE_GUC = "app.current_user_role"
 AUTH_LOOKUP_GUC = "app.auth_lookup_mode"
 
 
@@ -25,6 +26,7 @@ def set_tenant_context(
     organization_id: UUID | str,
     *,
     actor_user_id: UUID | str | None = None,
+    actor_role: str | None = None,
 ) -> None:
     """Bind the current DB transaction to a validated organization UUID (fail-closed RLS)."""
     org_uuid = str(UUID(str(organization_id)))
@@ -33,12 +35,14 @@ def set_tenant_context(
         _set_local(session, ACTOR_USER_GUC, str(UUID(str(actor_user_id))))
     else:
         _set_local(session, ACTOR_USER_GUC, "")
+    _set_local(session, ACTOR_ROLE_GUC, (actor_role or "").strip().lower())
 
 
 def clear_tenant_context(session: Session) -> None:
     """Clear transaction-local tenant/actor context back to fail-closed empty values."""
     _set_local(session, TENANT_ORG_GUC, "")
     _set_local(session, ACTOR_USER_GUC, "")
+    _set_local(session, ACTOR_ROLE_GUC, "")
     _set_local(session, AUTH_LOOKUP_GUC, "0")
 
 

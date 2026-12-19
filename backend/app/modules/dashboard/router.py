@@ -4,14 +4,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.system import _inspect_migrations
 from app.core.config import Settings
 from app.core.database import DatabaseManager
 from app.core.logging import redact_sensitive
-from app.db.models import AnalystNote, AnalystTask, AuditLog, User, UserSession
+from app.db.models import AnalystNote, AnalystTask, AuditLog, IntelligenceSource, User, UserSession
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session, get_current_session
 from app.modules.users.rbac import Permission, has_permission
@@ -37,6 +37,8 @@ def get_dashboard_summary(
                 "open_tasks": 0,
                 "high_priority_tasks": 0,
                 "total_notes": 0,
+                "total_sources": 0,
+                "enabled_sources": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -92,6 +94,22 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    visible_sources = or_(
+        IntelligenceSource.organization_id.is_(None),
+        IntelligenceSource.organization_id == org_id,
+    )
+    total_sources = int(
+        db.execute(select(func.count(IntelligenceSource.id)).where(visible_sources)).scalar_one()
+        or 0
+    )
+    enabled_sources = int(
+        db.execute(
+            select(func.count(IntelligenceSource.id))
+            .where(visible_sources)
+            .where(IntelligenceSource.is_enabled.is_(True))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -138,6 +156,8 @@ def get_dashboard_summary(
             "open_tasks": open_tasks,
             "high_priority_tasks": high_priority_tasks,
             "total_notes": total_notes,
+            "total_sources": total_sources,
+            "enabled_sources": enabled_sources,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

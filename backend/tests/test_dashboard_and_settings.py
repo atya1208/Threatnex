@@ -97,7 +97,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
             return self._rows
 
     # Order: total_users, active_users, active_sessions,
-    # open_tasks, high_priority_tasks, total_notes, audit_events_7d, recent_rows
+    # open_tasks, high_priority_tasks, total_notes,
+    # total_sources, enabled_sources, audit_events_7d, recent_rows
     responses = [
         _ExecResult(scalar=5),
         _ExecResult(scalar=4),
@@ -105,6 +106,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         _ExecResult(scalar=6),
         _ExecResult(scalar=2),
         _ExecResult(scalar=9),
+        _ExecResult(scalar=7),
+        _ExecResult(scalar=5),
         _ExecResult(scalar=11),
         _ExecResult(rows=[audit_entry]),
     ]
@@ -123,14 +126,16 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         "open_tasks": 6,
         "high_priority_tasks": 2,
         "total_notes": 9,
+        "total_sources": 7,
+        "enabled_sources": 5,
     }
     assert body["audit_restricted"] is False
     assert len(body["recent_audit_events"]) == 1
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0005"
-    assert body["system"]["total_migrations"] == 5
+    assert body["system"]["schema_head"] == "20261219_0006"
+    assert body["system"]["total_migrations"] == 6
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(
@@ -154,6 +159,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
         _ExecResult(4),
         _ExecResult(1),
         _ExecResult(2),
+        _ExecResult(6),
+        _ExecResult(4),
     ]
     client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
 
@@ -167,6 +174,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
     assert body["kpis"]["open_tasks"] == 4
     assert body["kpis"]["high_priority_tasks"] == 1
     assert body["kpis"]["total_notes"] == 2
+    assert body["kpis"]["total_sources"] == 6
+    assert body["kpis"]["enabled_sources"] == 4
 
 
 def test_dashboard_summary_without_org_returns_empty_restricted() -> None:

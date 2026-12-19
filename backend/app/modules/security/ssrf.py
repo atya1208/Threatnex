@@ -80,6 +80,7 @@ def validate_outbound_url(
     resolver: ResolverFn = default_dns_resolver,
     allowed_schemes: frozenset[str] = ALLOWED_SCHEMES,
     allow_ports: frozenset[int] | None = None,
+    resolve_dns: bool = True,
 ) -> ValidatedOutboundURL:
     """Validate an outbound URL against SSRF policy including DNS resolution & IP blocklist."""
     if not isinstance(raw_url, str):
@@ -129,6 +130,15 @@ def validate_outbound_url(
             hostname=hostname,
             port=effective_port,
             resolved_ips=(str(literal_ip),),
+        )
+
+    if not resolve_dns:
+        return ValidatedOutboundURL(
+            url=cleaned,
+            scheme=scheme,
+            hostname=hostname,
+            port=effective_port,
+            resolved_ips=(),
         )
 
     try:

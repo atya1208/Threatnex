@@ -11,6 +11,8 @@ interface DashboardSummary {
     open_tasks: number;
     high_priority_tasks: number;
     total_notes: number;
+    total_sources: number;
+    enabled_sources: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -158,6 +160,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Analyst Notes</dt>
               <dd>{data.kpis.total_notes}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Total Sources</dt>
+              <dd>{data.kpis.total_sources}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Enabled Sources</dt>
+              <dd>{data.kpis.enabled_sources}</dd>
             </div>
           </div>
 

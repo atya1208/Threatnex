@@ -5,10 +5,10 @@
 | **Project** | THREATNEX — AI-Powered Cyber Threat Intelligence Analyst Workbench |
 | **Tagline** | Investigate. Correlate. Hunt. Understand. |
 | **Repository** | `https://github.com/atya1208/Threatnex.git` |
-| **Active Verification Branch** | `feat/m07-analyst-workspace` (stacked on `feat/m06-m10-dashboard-and-settings` @ `e70a3fa`; `main` untouched at `7975d7a`) |
+| **Active Verification Branch** | `feat/m11-source-registry` (stacked on `feat/m07-analyst-workspace` @ `e99b9b6`; `main` untouched at `7975d7a`) |
 | **Checkout Version Baseline** | `0.2.2` (`backend/pyproject.toml` and `frontend/package.json`) |
 | **Last Updated (UTC)** | `2026-12-19` |
-| **First Incomplete Module** | **Phase 2 (M11+)** *(paused awaiting owner review of Phase 1 M01–M10 merge & open blockers)* |
+| **First Incomplete Module** | **M12 — Feed Ingestion Engine** *(paused awaiting owner review of M11 Source Registry & open blockers)* |
 | **Archive Reconciliation Note** | Live Git (`feat/m02-lockfile-verification` @ `62f92b4`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
 
 > **Governance Rule:** No module is marked `COMPLETE` until all mandatory runtime, test, database, build, and security gates have passed with real execution evidence.
@@ -42,6 +42,14 @@
   2. **Live `pg_dump` / `pg_restore` backup & restore check:** **`NOT RUN`** (local PostgreSQL client binaries not installed).
   3. **Dev-only npm audit findings (`DEP-001`–`DEP-003`):** **`OPEN`** (`@vitest/mocker`, `vitest`, `tinypool`); `npm audit fix --force` intentionally **not** run.
   4. **Branch merge & Phase 2 (M11+):** `main` remains untouched at `7975d7a`; Phase 2 remains paused awaiting owner review.
+
+---
+
+## Phase 2 — Threat Intelligence Ingestion (M11+)
+
+| ID & Name | Status in This Repo | Backend | Frontend | Database | Security | Tests / QA | Docs | Preview | Remaining Blockers |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **M11 — Intelligence Source Registry** | **COMPLETE (Unit, Frontend & Live `0006` Migration PASS)** | `app/modules/sources/` (`GET/POST/PATCH/DELETE /api/v1/sources`, idempotent `presets/seed`, zero outbound fetches) + Dashboard counts | `SourcesView.tsx` (filters, Admiralty tiers, SSRF error display, viewer read-only, honest `Never fetched`, zero `innerHTML`) at `#/sources` + `DashboardView` KPIs | **Live Neon PG 18.7 (`m02-test`) PASS:** `0005 → 0006 → 0005 → 0006` (`20261219_0006 (head)`), `ENABLE`+`FORCE RLS`, `4` policies, `7` `ck_*` constraints & `2` partial unique indexes | M09 SSRF guard (`resolve_dns=False` on registration), `extra="forbid"`, CSRF, hybrid RBAC (`admin` for shared), `ACTOR_ROLE_GUC` RLS, redacted audit events | `ruff` PASS (`74` files); `pytest` **`108 passed, 1 deselected`**; `SourcesView.test.tsx` `4/4`; `vitest` **`35/35`**; `vite build` PASS | Complete (`docs/modules/M11-intelligence-source-registry/`) | Integrated in M05 shell | Inherited: `NOBYPASSRLS` role (`BLOCKED`), `pg_dump`/`pg_restore` (`NOT RUN`), `DEP-001`–`DEP-003` (`OPEN`); M12 paused |
 
 ---
 
