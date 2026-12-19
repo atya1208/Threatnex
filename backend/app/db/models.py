@@ -230,6 +230,11 @@ class UserSettings(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("theme IN ('dark', 'light')", name="theme_valid"),
         CheckConstraint("density IN ('default', 'compact')", name="density_valid"),
+        CheckConstraint("background_effect IN ('none', 'snow')", name="bg_effect_valid"),
+        CheckConstraint(
+            "reduced_motion_override IN ('system', 'reduce', 'allow')",
+            name="motion_valid",
+        ),
         Index("ix_user_settings_organization_id", "organization_id"),
     )
 
@@ -279,6 +284,18 @@ class UserSettings(TimestampMixin, Base):
         nullable=False,
         default=False,
         server_default=text("false"),
+    )
+    background_effect: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="none",
+        server_default=text("'none'"),
+    )
+    reduced_motion_override: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="system",
+        server_default=text("'system'"),
     )
 
 

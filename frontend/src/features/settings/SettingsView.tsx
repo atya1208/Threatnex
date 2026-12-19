@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import {
+  readPrefersReducedMotion,
+  type BackgroundEffect,
+  type ReducedMotionOverride,
+} from "../../components/ui/SnowCanvas";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -9,6 +14,8 @@ export interface UserPreferences {
   density: "default" | "compact";
   auto_defang_iocs: boolean;
   ai_assistant_enabled: boolean;
+  background_effect: BackgroundEffect;
+  reduced_motion_override: ReducedMotionOverride;
 }
 
 interface SettingsViewProps {
@@ -39,6 +46,9 @@ export function SettingsView({
   const [density, setDensity] = useState<"default" | "compact">("default");
   const [autoDefang, setAutoDefang] = useState(true);
   const [aiEnabled, setAiEnabled] = useState(false);
+  const [backgroundEffect, setBackgroundEffect] = useState<BackgroundEffect>("none");
+  const [motionOverride, setMotionOverride] = useState<ReducedMotionOverride>("system");
+  const osReduced = readPrefersReducedMotion();
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -74,6 +84,8 @@ export function SettingsView({
       setDensity(data.density);
       setAutoDefang(data.auto_defang_iocs);
       setAiEnabled(data.ai_assistant_enabled);
+      setBackgroundEffect(data.background_effect ?? "none");
+      setMotionOverride(data.reduced_motion_override ?? "system");
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof Error ? err.message : "Unable to load preferences.");
@@ -114,6 +126,8 @@ export function SettingsView({
           density,
           auto_defang_iocs: autoDefang,
           ai_assistant_enabled: aiEnabled,
+          background_effect: backgroundEffect,
+          reduced_motion_override: motionOverride,
         }),
         signal: controller.signal,
       });
@@ -135,6 +149,8 @@ export function SettingsView({
       setDensity(saved.density);
       setAutoDefang(saved.auto_defang_iocs);
       setAiEnabled(saved.ai_assistant_enabled);
+      setBackgroundEffect(saved.background_effect ?? "none");
+      setMotionOverride(saved.reduced_motion_override ?? "system");
       onPreferencesApplied?.(saved);
       setSavedNotice("Preferences saved.");
     } catch (err: unknown) {
@@ -146,6 +162,9 @@ export function SettingsView({
     }
   };
 
+  const snowSuppressedByOs =
+    backgroundEffect === "snow" && motionOverride === "system" && osReduced;
+
   return (
     <section className="status-card" aria-labelledby="settings-heading">
       <div className="status-header">
@@ -154,8 +173,8 @@ export function SettingsView({
             User Settings (M10)
           </h2>
           <p className="panel-subtitle">
-            Persisted analyst preferences (theme, IANA timezone, density, IOC defanging, optional
-            AI off by default). Zero secrets or tokens stored in browser storage.
+            Persisted analyst preferences (theme, IANA timezone, density, ambient motion, IOC
+            defanging, optional AI off by default). Zero secrets or tokens stored in browser storage.
           </p>
         </div>
       </div>
@@ -220,6 +239,50 @@ export function SettingsView({
                 ))}
               </datalist>
             </label>
+          </div>
+
+          <div className="sub-card">
+            <h3 className="sub-card-title">Motion &amp; Ambient Background</h3>
+            <div className="form-grid">
+              <label className="form-field">
+                <span>Background Effect</span>
+                <select
+                  className="filter-input"
+                  value={backgroundEffect}
+                  disabled={loading || saving}
+                  onChange={(e) => setBackgroundEffect(e.target.value as BackgroundEffect)}
+                >
+                  <option value="none">Off</option>
+                  <option value="snow">Subtle Snow</option>
+                </select>
+              </label>
+
+              <label className="form-field">
+                <span>Motion Preference</span>
+                <select
+                  className="filter-input"
+                  value={motionOverride}
+                  disabled={loading || saving}
+                  onChange={(e) => setMotionOverride(e.target.value as ReducedMotionOverride)}
+                >
+                  <option value="system">Follow System</option>
+                  <option value="reduce">Reduce Motion</option>
+                  <option value="allow">Allow Motion</option>
+                </select>
+              </label>
+            </div>
+
+            {snowSuppressedByOs ? (
+              <p className="info-box" role="note">
+                Your OS reports <code>prefers-reduced-motion: reduce</code>, so the subtle snow
+                effect is automatically suppressed while Motion Preference is set to Follow System.
+              </p>
+            ) : (
+              <p className="muted-line">
+                Low-resource ambient canvas (&lt;= 32 slow particles, pauses when tab is hidden,
+                disabled by default).
+              </p>
+            )}
           </div>
 
           <label className="checkbox-row">

@@ -206,8 +206,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0022"
-    assert body["system"]["total_migrations"] == 22
+    assert body["system"]["schema_head"] == "20261219_0023"
+    assert body["system"]["total_migrations"] == 23
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(
@@ -340,6 +340,8 @@ def test_settings_me_defaults_and_org_required(monkeypatch: pytest.MonkeyPatch) 
         "density": "default",
         "auto_defang_iocs": True,
         "ai_assistant_enabled": False,
+        "background_effect": "none",
+        "reduced_motion_override": "system",
     }
 
     no_org_client, _, _ = _build_client("analyst", with_org=False)
@@ -388,6 +390,20 @@ def test_settings_patch_validates_and_persists_with_audit(
     )
     assert bad_density.status_code == 422
 
+    bad_bg = client.patch(
+        "/api/v1/settings/me",
+        headers={CSRF_HEADER_NAME: "valid-csrf"},
+        json={"background_effect": "matrix"},
+    )
+    assert bad_bg.status_code == 422
+
+    bad_motion = client.patch(
+        "/api/v1/settings/me",
+        headers={CSRF_HEADER_NAME: "valid-csrf"},
+        json={"reduced_motion_override": "turbo"},
+    )
+    assert bad_motion.status_code == 422
+
     extra_field = client.patch(
         "/api/v1/settings/me",
         headers={CSRF_HEADER_NAME: "valid-csrf"},
@@ -410,6 +426,8 @@ def test_settings_patch_validates_and_persists_with_audit(
             "density": "compact",
             "auto_defang_iocs": False,
             "ai_assistant_enabled": False,
+            "background_effect": "snow",
+            "reduced_motion_override": "reduce",
         },
     )
     assert resp.status_code == 200
@@ -419,6 +437,8 @@ def test_settings_patch_validates_and_persists_with_audit(
         "density": "compact",
         "auto_defang_iocs": False,
         "ai_assistant_enabled": False,
+        "background_effect": "snow",
+        "reduced_motion_override": "reduce",
     }
     fake_db.add.assert_called_once()
     fake_db.commit.assert_called_once()
@@ -429,4 +449,6 @@ def test_settings_patch_validates_and_persists_with_audit(
         "timezone": "Asia/Kolkata",
         "density": "compact",
         "auto_defang_iocs": False,
+        "background_effect": "snow",
+        "reduced_motion_override": "reduce",
     }

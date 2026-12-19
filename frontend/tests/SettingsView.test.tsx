@@ -42,6 +42,8 @@ describe("M10 SettingsView", () => {
             density: "compact",
             auto_defang_iocs: true,
             ai_assistant_enabled: false,
+            background_effect: "snow",
+            reduced_motion_override: "reduce",
           })
         );
       }
@@ -52,6 +54,8 @@ describe("M10 SettingsView", () => {
           density: "default",
           auto_defang_iocs: true,
           ai_assistant_enabled: false,
+          background_effect: "none",
+          reduced_motion_override: "system",
         })
       );
     });
@@ -73,6 +77,12 @@ describe("M10 SettingsView", () => {
     fireEvent.change(screen.getByLabelText("Timezone (IANA)"), {
       target: { value: "Asia/Kolkata" },
     });
+    fireEvent.change(screen.getByLabelText("Background Effect"), {
+      target: { value: "snow" },
+    });
+    fireEvent.change(screen.getByLabelText("Motion Preference"), {
+      target: { value: "reduce" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save Preferences" }));
 
     await waitFor(() => {
@@ -89,6 +99,8 @@ describe("M10 SettingsView", () => {
       density: "compact",
       auto_defang_iocs: true,
       ai_assistant_enabled: false,
+      background_effect: "snow",
+      reduced_motion_override: "reduce",
     });
   });
 
@@ -106,6 +118,8 @@ describe("M10 SettingsView", () => {
           density: "default",
           auto_defang_iocs: true,
           ai_assistant_enabled: false,
+          background_effect: "none",
+          reduced_motion_override: "system",
         })
       );
     });

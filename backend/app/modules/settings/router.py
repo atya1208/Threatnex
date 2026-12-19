@@ -22,6 +22,8 @@ def _to_response(record: UserSettings | None) -> UserSettingsResponse:
         density=record.density,  # type: ignore[arg-type]
         auto_defang_iocs=record.auto_defang_iocs,
         ai_assistant_enabled=record.ai_assistant_enabled,
+        background_effect=record.background_effect,  # type: ignore[arg-type]
+        reduced_motion_override=record.reduced_motion_override,  # type: ignore[arg-type]
     )
 
 
@@ -63,11 +65,21 @@ def update_my_settings(
             density="default",
             auto_defang_iocs=True,
             ai_assistant_enabled=False,
+            background_effect="none",
+            reduced_motion_override="system",
         )
         db.add(record)
 
     changed: dict[str, object] = {}
-    for field in ("theme", "timezone", "density", "auto_defang_iocs", "ai_assistant_enabled"):
+    for field in (
+        "theme",
+        "timezone",
+        "density",
+        "auto_defang_iocs",
+        "ai_assistant_enabled",
+        "background_effect",
+        "reduced_motion_override",
+    ):
         val = getattr(payload, field)
         if val is not None and getattr(record, field) != val:
             setattr(record, field, val)

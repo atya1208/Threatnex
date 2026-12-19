@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -65,9 +66,31 @@ interface DashboardSummary {
 
 interface DashboardViewProps {
   currentUser: AuthUser | null;
+  onNavigate?: (route: string) => void;
 }
 
-export function DashboardView({ currentUser }: DashboardViewProps) {
+function QuickJump({
+  label,
+  route,
+  onNavigate,
+}: {
+  label: string;
+  route: string;
+  onNavigate?: (route: string) => void;
+}) {
+  if (!onNavigate) return null;
+  return (
+    <button
+      type="button"
+      className="action-btn action-btn-secondary action-btn-compact"
+      onClick={() => onNavigate(route)}
+    >
+      {label}
+    </button>
+  );
+}
+
+export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   const isMountedRef = useRef(true);
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -148,171 +171,230 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
       </div>
 
       {!currentUser && (
-        <p className="muted-line">Sign in to view organization KPIs and recent activity.</p>
+        <EmptyState
+          title="Sign in required"
+          description="Sign in to view organization KPIs and recent activity."
+        />
       )}
 
       {errorMessage && (
-        <div className="error-box" role="alert">
-          <strong>Dashboard Error:</strong> {errorMessage}
-        </div>
+        <ErrorBanner
+          title="Dashboard Error"
+          message={errorMessage}
+          onRetry={() => void loadSummary()}
+        />
       )}
 
-      {loading && !data && <p className="muted-line">Loading dashboard metrics...</p>}
+      {loading && !data && <LoadingSkeleton rows={4} label="Loading dashboard metrics..." />}
 
       {data && (
         <>
-          <div className="meta-grid">
-            <div className="meta-item">
-              <dt>Total Users</dt>
-              <dd>{data.kpis.total_users}</dd>
+          <div className="kpi-band">
+            <div className="kpi-band-header">
+              <h3 className="kpi-band-title">Collection &amp; Freshness</h3>
+              <div className="action-row">
+                <QuickJump label="Sources" route="sources" onNavigate={onNavigate} />
+                <QuickJump label="Feeds" route="feeds" onNavigate={onNavigate} />
+                <QuickJump label="CERT-In" route="certin" onNavigate={onNavigate} />
+                <QuickJump label="Global Feed" route="global-feed" onNavigate={onNavigate} />
+              </div>
             </div>
-            <div className="meta-item">
-              <dt>Active Users</dt>
-              <dd>{data.kpis.active_users}</dd>
+            <div className="meta-grid">
+              <div className="meta-item">
+                <dt>Total Sources</dt>
+                <dd>{data.kpis.total_sources}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Enabled Sources</dt>
+                <dd>{data.kpis.enabled_sources}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Failing Sources</dt>
+                <dd>{data.kpis.failing_sources}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Stale Sources</dt>
+                <dd>{data.kpis.stale_sources}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Intel Items</dt>
+                <dd>{data.kpis.total_intel_items}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Global Feed Items</dt>
+                <dd>{data.kpis.global_feed_items}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>CERT-In Advisories</dt>
+                <dd>{data.kpis.total_certin_advisories}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>CERT-In Crit/High</dt>
+                <dd>{data.kpis.critical_high_certin_advisories}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Processed Items</dt>
+                <dd>{data.kpis.processed_intel_items}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Pending Processing</dt>
+                <dd>{data.kpis.pending_processing_items}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Correlations</dt>
+                <dd>{data.kpis.total_correlations}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Duplicate Links</dt>
+                <dd>{data.kpis.duplicate_links}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Bookmarks</dt>
+                <dd>{data.kpis.total_bookmarks}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Archived Bookmarks</dt>
+                <dd>{data.kpis.archived_bookmarks}</dd>
+              </div>
             </div>
-            <div className="meta-item">
-              <dt>Active Sessions</dt>
-              <dd>{data.kpis.active_sessions}</dd>
+          </div>
+
+          <div className="kpi-band">
+            <div className="kpi-band-header">
+              <h3 className="kpi-band-title">IOC &amp; Risk Pipeline</h3>
+              <div className="action-row">
+                <QuickJump label="IOC Manager" route="iocs" onNavigate={onNavigate} />
+                <QuickJump label="Enrichment" route="enrichment" onNavigate={onNavigate} />
+                <QuickJump
+                  label="Risk Assessment"
+                  route="risk-assessment"
+                  onNavigate={onNavigate}
+                />
+              </div>
             </div>
-            <div className="meta-item">
-              <dt>Audit Events (7d)</dt>
-              <dd>{data.audit_restricted ? "Restricted" : data.kpis.audit_events_last_7d}</dd>
+            <div className="meta-grid">
+              <div className="meta-item">
+                <dt>Total IOCs</dt>
+                <dd>{data.kpis.total_iocs}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>High/Critical IOCs</dt>
+                <dd>{data.kpis.high_critical_iocs}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Import Batches</dt>
+                <dd>{data.kpis.total_import_batches}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Warning IOCs</dt>
+                <dd>{data.kpis.warning_iocs}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Non-Routable IOCs</dt>
+                <dd>{data.kpis.non_routable_iocs}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Enriched IOCs</dt>
+                <dd>{data.kpis.enriched_iocs}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Enrichment Failures</dt>
+                <dd>{data.kpis.enrichment_failures}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>High-Risk IOCs</dt>
+                <dd>{data.kpis.high_risk_iocs}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Unknown-Risk IOCs</dt>
+                <dd>{data.kpis.unknown_risk_iocs}</dd>
+              </div>
             </div>
-            <div className="meta-item">
-              <dt>Open Tasks</dt>
-              <dd>{data.kpis.open_tasks}</dd>
+          </div>
+
+          <div className="kpi-band">
+            <div className="kpi-band-header">
+              <h3 className="kpi-band-title">Threat Entities &amp; CVEs</h3>
+              <div className="action-row">
+                <QuickJump label="Threat Actors" route="threat-actors" onNavigate={onNavigate} />
+                <QuickJump label="Malware" route="malware" onNavigate={onNavigate} />
+                <QuickJump label="Campaigns" route="campaigns" onNavigate={onNavigate} />
+                <QuickJump label="CVEs" route="vulnerabilities" onNavigate={onNavigate} />
+              </div>
             </div>
-            <div className="meta-item">
-              <dt>High-Priority Tasks</dt>
-              <dd>{data.kpis.high_priority_tasks}</dd>
+            <div className="meta-grid">
+              <div className="meta-item">
+                <dt>Threat Actors</dt>
+                <dd>{data.kpis.total_threat_actors}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Active Threat Actors</dt>
+                <dd>{data.kpis.active_threat_actors}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Malware Families</dt>
+                <dd>{data.kpis.total_malware_families}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Active Malware</dt>
+                <dd>{data.kpis.active_malware_families}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Campaigns</dt>
+                <dd>{data.kpis.total_campaigns}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Active Campaigns</dt>
+                <dd>{data.kpis.active_campaigns}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Vulnerabilities</dt>
+                <dd>{data.kpis.total_vulnerabilities}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>KEV CVEs</dt>
+                <dd>{data.kpis.kev_vulnerabilities}</dd>
+              </div>
             </div>
-            <div className="meta-item">
-              <dt>Analyst Notes</dt>
-              <dd>{data.kpis.total_notes}</dd>
+          </div>
+
+          <div className="kpi-band">
+            <div className="kpi-band-header">
+              <h3 className="kpi-band-title">Workspace &amp; Organization</h3>
+              <div className="action-row">
+                <QuickJump label="Workspace" route="workspace" onNavigate={onNavigate} />
+                <QuickJump label="Audit Log" route="audit" onNavigate={onNavigate} />
+              </div>
             </div>
-            <div className="meta-item">
-              <dt>Total Sources</dt>
-              <dd>{data.kpis.total_sources}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Enabled Sources</dt>
-              <dd>{data.kpis.enabled_sources}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Intel Items</dt>
-              <dd>{data.kpis.total_intel_items}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Failing Sources</dt>
-              <dd>{data.kpis.failing_sources}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>CERT-In Advisories</dt>
-              <dd>{data.kpis.total_certin_advisories}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>CERT-In Crit/High</dt>
-              <dd>{data.kpis.critical_high_certin_advisories}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Global Feed Items</dt>
-              <dd>{data.kpis.global_feed_items}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Stale Sources</dt>
-              <dd>{data.kpis.stale_sources}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Processed Items</dt>
-              <dd>{data.kpis.processed_intel_items}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Pending Processing</dt>
-              <dd>{data.kpis.pending_processing_items}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Correlations</dt>
-              <dd>{data.kpis.total_correlations}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Duplicate Links</dt>
-              <dd>{data.kpis.duplicate_links}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Bookmarks</dt>
-              <dd>{data.kpis.total_bookmarks}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Archived Bookmarks</dt>
-              <dd>{data.kpis.archived_bookmarks}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Total IOCs</dt>
-              <dd>{data.kpis.total_iocs}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>High/Critical IOCs</dt>
-              <dd>{data.kpis.high_critical_iocs}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Import Batches</dt>
-              <dd>{data.kpis.total_import_batches}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Warning IOCs</dt>
-              <dd>{data.kpis.warning_iocs}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Non-Routable IOCs</dt>
-              <dd>{data.kpis.non_routable_iocs}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Enriched IOCs</dt>
-              <dd>{data.kpis.enriched_iocs}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Enrichment Failures</dt>
-              <dd>{data.kpis.enrichment_failures}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>High-Risk IOCs</dt>
-              <dd>{data.kpis.high_risk_iocs}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Unknown-Risk IOCs</dt>
-              <dd>{data.kpis.unknown_risk_iocs}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Threat Actors</dt>
-              <dd>{data.kpis.total_threat_actors}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Active Threat Actors</dt>
-              <dd>{data.kpis.active_threat_actors}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Malware Families</dt>
-              <dd>{data.kpis.total_malware_families}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Active Malware</dt>
-              <dd>{data.kpis.active_malware_families}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Campaigns</dt>
-              <dd>{data.kpis.total_campaigns}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Active Campaigns</dt>
-              <dd>{data.kpis.active_campaigns}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Vulnerabilities</dt>
-              <dd>{data.kpis.total_vulnerabilities}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>KEV CVEs</dt>
-              <dd>{data.kpis.kev_vulnerabilities}</dd>
+            <div className="meta-grid">
+              <div className="meta-item">
+                <dt>Total Users</dt>
+                <dd>{data.kpis.total_users}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Active Users</dt>
+                <dd>{data.kpis.active_users}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Active Sessions</dt>
+                <dd>{data.kpis.active_sessions}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Audit Events (7d)</dt>
+                <dd>{data.audit_restricted ? "Restricted" : data.kpis.audit_events_last_7d}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Open Tasks</dt>
+                <dd>{data.kpis.open_tasks}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>High-Priority Tasks</dt>
+                <dd>{data.kpis.high_priority_tasks}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Analyst Notes</dt>
+                <dd>{data.kpis.total_notes}</dd>
+              </div>
             </div>
           </div>
 

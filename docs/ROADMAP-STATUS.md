@@ -5,10 +5,10 @@
 | **Project** | THREATNEX — AI-Powered Cyber Threat Intelligence Analyst Workbench |
 | **Tagline** | Investigate. Correlate. Hunt. Understand. |
 | **Repository** | `https://github.com/atya1208/Threatnex.git` |
-| **Active Verification Branch** | `feat/m27-vulnerability-intelligence` (stacked on `feat/m26-campaign-intelligence` @ `29da1df`; `main` untouched at `7975d7a`) |
+| **Active Verification Branch** | `feat/p1-visual-foundation-snow` (stacked on `feat/m27-vulnerability-intelligence` @ `8231d6e`; `main` untouched at `7975d7a`) |
 | **Checkout Version Baseline** | `0.2.2` (`backend/pyproject.toml` and `frontend/package.json`) |
 | **Last Updated (UTC)** | `2026-12-19` |
-| **First Incomplete Module** | **P1 — Visual Foundation & Snow Theme** *(v1.3 priority sequence; paused awaiting owner review of M27 closeout)* |
+| **First Incomplete Module** | **P2 — M36–M37 Report Studio & Export Engine** *(v1.3 priority sequence; paused awaiting owner review of P1)* |
 | **Archive Reconciliation Note** | Live Git (`feat/m02-lockfile-verification` @ `62f92b4`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
 
 > **Governance Rule:** No module is marked `COMPLETE` until all mandatory runtime, test, database, build, and security gates have passed with real execution evidence.
@@ -96,8 +96,8 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 
 | Priority | Scope | Planned Migration | Status |
 | :--- | :--- | :--- | :--- |
-| **P1** | Visual Foundation & Snow Theme (`feat/p1-visual-foundation-snow`) | `0023` | **Next (awaiting owner approval)** |
-| **P2** | M36–M37 | `0024` | Queued after P1 |
+| **P1** | Visual Foundation, Brand Mark, Optional Snow & Command Palette (`feat/p1-visual-foundation-snow`) | `0023` | **COMPLETE (Live Neon `0023` PASS; `TABLE_COUNT: 33`; `192` pytest, `88/88` Vitest, `index.js` `43.82 kB`; Screenshots: `NOT RUN`)** |
+| **P2** | M36–M37 Report Studio & Export Engine (`feat/p2-report-studio-export`) | `0024` | **Next (awaiting owner approval)** |
 | **P3** | M30–M35 | `0025` | Queued after P2 |
 | **P4** | Next planned v1.3 tier | `0026` | Queued after P3 |
 | **P5** | Final planned v1.3 tier | `0027` | Queued after P4 |

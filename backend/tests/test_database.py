@@ -200,7 +200,7 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
 
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261219_0022"]
+    assert heads == ["20261219_0023"]
 
     initial = script.get_revision("20261217_0001")
     assert initial is not None
@@ -333,6 +333,12 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
     assert vuln_rev.down_revision == "20261219_0021"
     assert callable(getattr(vuln_rev.module, "upgrade", None))
     assert callable(getattr(vuln_rev.module, "downgrade", None))
+
+    motion_rev = script.get_revision("20261219_0023")
+    assert motion_rev is not None
+    assert motion_rev.down_revision == "20261219_0022"
+    assert callable(getattr(motion_rev.module, "upgrade", None))
+    assert callable(getattr(motion_rev.module, "downgrade", None))
 
 
 @pytest.mark.postgres_integration
