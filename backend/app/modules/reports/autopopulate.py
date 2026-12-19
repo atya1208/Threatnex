@@ -11,6 +11,10 @@ from app.db.models import (
     IOC,
     Campaign,
     CertInAdvisory,
+    HuntCase,
+    HuntEdge,
+    HuntEvidence,
+    HuntNode,
     IntelligenceItem,
     IOCEnrichmentRecord,
     IOCRiskAssessment,
@@ -96,8 +100,66 @@ def assemble_from_context(
             }
         )
 
-    if context_type in ("blank", "hunt_case") or context_id is None:
+    if context_type == "blank" or context_id is None:
         title = fallback_title or f"{template.name} Draft"
+        return title, sections, evidence_specs
+
+    if context_type == "hunt_case":
+        case = db.execute(
+            select(HuntCase)
+            .where(HuntCase.id == context_id)
+            .where(HuntCase.organization_id == org_id)
+        ).scalar_one_or_none()
+        if case is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Source hunt case not found."
+            )
+        nodes = list(
+            db.execute(select(HuntNode).where(HuntNode.case_id == case.id)).scalars().all()
+        )
+        edges = list(
+            db.execute(select(HuntEdge).where(HuntEdge.case_id == case.id)).scalars().all()
+        )
+        ev_items = list(
+            db.execute(select(HuntEvidence).where(HuntEvidence.case_id == case.id)).scalars().all()
+        )
+        for ev in ev_items:
+            _add_ev(
+                entity_type="analyst_note",
+                fk_col=None,
+                fk_val=None,
+                title=f"{case.case_code}: {ev.title}",
+                source_name=ev.source_name,
+                ref_url=ev.reference_url,
+                defanged=ev.defanged_indicator,
+                observed_at=ev.observed_at,
+                collected_at=ev.collected_at,
+                epistemic=ev.epistemic_label,
+                confidence=ev.confidence,
+                excerpt=ev.summary,
+            )
+        node_lines = [
+            f"- [{n.node_type}] {n.defanged_value or n.label} ({n.epistemic_label})" for n in nodes
+        ]
+        edge_lines = [
+            f"- {e.relation_type} ({'HYPOTHESIS' if e.is_hypothesis else 'SOURCE-BACKED'})"
+            for e in edges
+        ]
+        title = fallback_title or f"{template.name}: {case.case_code} — {case.title}"
+        _apply_body(
+            sections,
+            "exec_summary",
+            f"Hunt case {case.case_code}: {case.title}. Status: {case.status}. "
+            f"Priority: {case.priority}. Hypothesis: {case.hypothesis or NOT_ESTABLISHED}.",
+        )
+        _apply_body(
+            sections,
+            "findings",
+            "Nodes:\n"
+            + ("\n".join(node_lines) if node_lines else NOT_ESTABLISHED)
+            + "\n\nRelationships:\n"
+            + ("\n".join(edge_lines) if edge_lines else NOT_ESTABLISHED),
+        )
         return title, sections, evidence_specs
 
     if context_type == "ioc":

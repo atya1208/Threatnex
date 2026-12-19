@@ -111,6 +111,11 @@ def test_foundation_model_metadata_and_constraints() -> None:
         "content_processing_runs",
         "correlation_runs",
         "feed_fetch_runs",
+        "hunt_cases",
+        "hunt_edges",
+        "hunt_evidence",
+        "hunt_nodes",
+        "hunt_timeline_events",
         "intelligence_bookmarks",
         "intelligence_correlations",
         "intelligence_items",
@@ -128,6 +133,7 @@ def test_foundation_model_metadata_and_constraints() -> None:
         "report_evidence_links",
         "report_export_jobs",
         "report_versions",
+        "retention_policies",
         "saved_searches",
         "threat_actor_evidence",
         "threat_actors",
@@ -204,7 +210,7 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
 
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261219_0024"]
+    assert heads == ["20261219_0025"]
 
     initial = script.get_revision("20261217_0001")
     assert initial is not None
@@ -349,6 +355,12 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
     assert rpt_rev.down_revision == "20261219_0023"
     assert callable(getattr(rpt_rev.module, "upgrade", None))
     assert callable(getattr(rpt_rev.module, "downgrade", None))
+
+    hunt_rev = script.get_revision("20261219_0025")
+    assert hunt_rev is not None
+    assert hunt_rev.down_revision == "20261219_0024"
+    assert callable(getattr(hunt_rev.module, "upgrade", None))
+    assert callable(getattr(hunt_rev.module, "downgrade", None))
 
 
 @pytest.mark.postgres_integration

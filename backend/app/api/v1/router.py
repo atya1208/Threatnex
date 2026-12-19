@@ -14,6 +14,7 @@ from app.modules.dashboard.router import router as dashboard_router
 from app.modules.enrichment.router import router as enrichment_router
 from app.modules.feeds.router import router as feeds_router
 from app.modules.global_feed.router import router as global_feed_router
+from app.modules.hunting.router import router as hunting_router
 from app.modules.ioc_classification.router import router as ioc_classification_router
 from app.modules.ioc_imports.router import router as ioc_imports_router
 from app.modules.iocs.router import router as iocs_router
@@ -43,6 +44,7 @@ api_v1_router.include_router(dashboard_router)
 api_v1_router.include_router(enrichment_router)
 api_v1_router.include_router(feeds_router)
 api_v1_router.include_router(global_feed_router)
+api_v1_router.include_router(hunting_router)
 api_v1_router.include_router(ioc_classification_router)
 api_v1_router.include_router(ioc_imports_router)
 api_v1_router.include_router(iocs_router)

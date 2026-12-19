@@ -764,15 +764,26 @@ export function ThreatActorsView({ currentUser, csrfToken }: ThreatActorsViewPro
                 <h3 className="sub-card-title">
                   Attribution Evidence Ledger — {detail.name}
                 </h3>
-                <button
-                  type="button"
-                  className="action-btn action-btn-secondary action-btn-compact"
-                  onClick={() => {
-                    globalThis.location.hash = `#/reports?context=threat_actor&id=${encodeURIComponent(detail.id)}`;
-                  }}
-                >
-                  Draft Report
-                </button>
+                <div className="action-row">
+                  <button
+                    type="button"
+                    className="action-btn action-btn-secondary action-btn-compact"
+                    onClick={() => {
+                      globalThis.location.hash = `#/reports?context=threat_actor&id=${encodeURIComponent(detail.id)}`;
+                    }}
+                  >
+                    Draft Report
+                  </button>
+                  <button
+                    type="button"
+                    className="action-btn action-btn-secondary action-btn-compact"
+                    onClick={() => {
+                      globalThis.location.hash = `#/hunting-room?seed_type=threat_actor&seed_id=${encodeURIComponent(detail.id)}`;
+                    }}
+                  >
+                    Open in Hunting Room
+                  </button>
+                </div>
               </div>
               <div className="flag-row">
                 <span className="epistemic-badge epistemic-claim">{detail.epistemic_label}</span>

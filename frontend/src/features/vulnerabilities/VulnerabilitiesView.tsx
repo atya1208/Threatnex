@@ -1016,6 +1016,15 @@ export function VulnerabilitiesView({ currentUser, csrfToken }: VulnerabilitiesV
                     >
                       Draft Report
                     </button>
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary action-btn-compact"
+                      onClick={() => {
+                        globalThis.location.hash = `#/hunting-room?seed_type=vulnerability&seed_id=${encodeURIComponent(detail.id)}`;
+                      }}
+                    >
+                      Open in Hunting Room
+                    </button>
                   </div>
                   <dl className="compact-dl">
                     <div>

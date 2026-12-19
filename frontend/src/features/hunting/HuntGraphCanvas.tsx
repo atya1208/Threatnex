@@ -1,0 +1,276 @@
+import { useMemo, useRef, useState } from "react";
+
+export interface GraphNode {
+  id: string;
+  node_type: string;
+  label: string;
+  defanged_value: string | null;
+  epistemic_label: string;
+  confidence: number;
+}
+
+export interface GraphEdge {
+  id: string;
+  source_node_id: string;
+  target_node_id: string;
+  relation_type: string;
+  label: string | null;
+  is_hypothesis: boolean;
+  epistemic_label: string;
+}
+
+interface HuntGraphCanvasProps {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  nodesTotal: number;
+  truncated: boolean;
+  selectedNodeId: string;
+  onSelectNode: (nodeId: string) => void;
+}
+
+export function HuntGraphCanvas({
+  nodes,
+  edges,
+  nodesTotal,
+  truncated,
+  selectedNodeId,
+  onSelectNode,
+}: HuntGraphCanvasProps) {
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [edgeFilter, setEdgeFilter] = useState("");
+  const dragRef = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
+
+  const relationTypes = useMemo(
+    () => Array.from(new Set(edges.map((e) => e.relation_type))).sort(),
+    [edges]
+  );
+
+  const visibleEdges = useMemo(
+    () => (edgeFilter ? edges.filter((e) => e.relation_type === edgeFilter) : edges),
+    [edges, edgeFilter]
+  );
+
+  // Deterministic radial layout centered at (360, 200)
+  const positions = useMemo(() => {
+    const map = new Map<string, { x: number; y: number }>();
+    if (nodes.length === 1) {
+      map.set(nodes[0].id, { x: 360, y: 200 });
+      return map;
+    }
+    const cx = 360;
+    const cy = 200;
+    const rx = Math.min(280, 110 + nodes.length * 16);
+    const ry = Math.min(155, 80 + nodes.length * 9);
+    nodes.forEach((n, idx) => {
+      if (idx === 0) {
+        map.set(n.id, { x: cx, y: cy });
+      } else {
+        const angle = ((idx - 1) / Math.max(1, nodes.length - 1)) * Math.PI * 2 - Math.PI / 2;
+        map.set(n.id, {
+          x: cx + Math.cos(angle) * rx,
+          y: cy + Math.sin(angle) * ry,
+        });
+      }
+    });
+    return map;
+  }, [nodes]);
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if ((e.target as Element).closest("[data-node-id]")) return;
+    dragRef.current = { x: e.clientX, y: e.clientY, startX: pan.x, startY: pan.y };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!dragRef.current) return;
+    setPan({
+      x: dragRef.current.startX + (e.clientX - dragRef.current.x),
+      y: dragRef.current.startY + (e.clientY - dragRef.current.y),
+    });
+  };
+
+  const handlePointerUp = () => {
+    dragRef.current = null;
+  };
+
+  return (
+    <div className="sub-card">
+      <div className="sub-card-header">
+        <div>
+          <h3 className="sub-card-title">Relationship Graph ({nodes.length} nodes)</h3>
+          {truncated && (
+            <span className="revision-meta">
+              Showing {nodes.length} of {nodesTotal} nodes (progressive cap).
+            </span>
+          )}
+        </div>
+        <div className="action-row">
+          <button
+            type="button"
+            className="action-btn action-btn-secondary action-btn-compact"
+            onClick={() => setZoom((z) => Math.min(2, Number((z + 0.2).toFixed(1))))}
+            aria-label="Zoom in"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="action-btn action-btn-secondary action-btn-compact"
+            onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.2).toFixed(1))))}
+            aria-label="Zoom out"
+          >
+            -
+          </button>
+          <button
+            type="button"
+            className="action-btn action-btn-secondary action-btn-compact"
+            onClick={() => {
+              setZoom(1);
+              setPan({ x: 0, y: 0 });
+            }}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {relationTypes.length > 0 && (
+        <div className="flag-row" aria-label="Edge type filters">
+          <button
+            type="button"
+            className={`tab-btn ${edgeFilter === "" ? "tab-btn-active" : ""}`}
+            onClick={() => setEdgeFilter("")}
+          >
+            All ({edges.length})
+          </button>
+          {relationTypes.map((rt) => (
+            <button
+              key={rt}
+              type="button"
+              className={`tab-btn ${edgeFilter === rt ? "tab-btn-active" : ""}`}
+              onClick={() => setEdgeFilter(rt)}
+            >
+              {rt}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="table-scroll" style={{ padding: "0.25rem", background: "var(--bg-canvas)" }}>
+        <svg
+          viewBox="0 0 720 400"
+          width="100%"
+          height="320"
+          role="img"
+          aria-label="Threat hunt relationship graph"
+          style={{ cursor: "grab", display: "block" }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+        >
+          <defs>
+            <marker id="tnx-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B" />
+            </marker>
+            <marker id="tnx-arrow-hyp" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#D97706" />
+            </marker>
+          </defs>
+          <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
+            {visibleEdges.map((edge) => {
+              const s = positions.get(edge.source_node_id);
+              const t = positions.get(edge.target_node_id);
+              if (!s || !t) return null;
+              const mx = (s.x + t.x) / 2;
+              const my = (s.y + t.y) / 2;
+              return (
+                <g key={edge.id} data-edge-hypothesis={edge.is_hypothesis ? "true" : "false"}>
+                  <line
+                    x1={s.x}
+                    y1={s.y}
+                    x2={t.x}
+                    y2={t.y}
+                    stroke={edge.is_hypothesis ? "#D97706" : "#64748B"}
+                    strokeWidth={1.6}
+                    strokeDasharray={edge.is_hypothesis ? "6 4" : undefined}
+                    markerEnd={edge.is_hypothesis ? "url(#tnx-arrow-hyp)" : "url(#tnx-arrow)"}
+                  />
+                  <text
+                    x={mx}
+                    y={my - 5}
+                    fontSize={9}
+                    textAnchor="middle"
+                    fill={edge.is_hypothesis ? "#FBBF24" : "#94A3B8"}
+                  >
+                    {edge.relation_type}
+                  </text>
+                </g>
+              );
+            })}
+
+            {nodes.map((node) => {
+              const pos = positions.get(node.id) ?? { x: 360, y: 200 };
+              const selected = node.id === selectedNodeId;
+              return (
+                <g
+                  key={node.id}
+                  data-node-id={node.id}
+                  style={{ cursor: "pointer" }}
+                  onClick={() => onSelectNode(node.id)}
+                >
+                  <rect
+                    x={pos.x - 58}
+                    y={pos.y - 22}
+                    width={116}
+                    height={44}
+                    rx={6}
+                    fill={selected ? "var(--accent-soft)" : "var(--bg-surface)"}
+                    stroke={selected ? "var(--accent)" : "var(--border-strong)"}
+                    strokeWidth={selected ? 2.2 : 1.2}
+                  />
+                  <text
+                    x={pos.x}
+                    y={pos.y - 5}
+                    fontSize={9}
+                    fontWeight={700}
+                    textAnchor="middle"
+                    fill="var(--accent)"
+                  >
+                    {node.node_type.toUpperCase()}
+                  </text>
+                  <text
+                    x={pos.x}
+                    y={pos.y + 11}
+                    fontSize={10}
+                    textAnchor="middle"
+                    fill="var(--text-primary)"
+                  >
+                    {node.label.slice(0, 18)}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      </div>
+
+      {/* Keyboard-accessible node selection fallback */}
+      <div className="flag-row" aria-label="Graph nodes list">
+        {nodes.map((n) => (
+          <button
+            key={n.id}
+            type="button"
+            className={`tab-btn ${n.id === selectedNodeId ? "tab-btn-active" : ""}`}
+            onClick={() => onSelectNode(n.id)}
+          >
+            {n.node_type}: {n.label.slice(0, 22)}
+          </button>
+        ))}
+      </div>
+      <div className="revision-meta">
+        Legend: Solid line = source-backed · Dashed amber line = analyst hypothesis
+      </div>
+    </div>
+  );
+}

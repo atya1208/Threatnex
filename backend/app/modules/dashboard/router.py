@@ -18,6 +18,7 @@ from app.db.models import (
     AuditLog,
     Campaign,
     CertInAdvisory,
+    HuntCase,
     IntelligenceBookmark,
     IntelligenceCorrelation,
     IntelligenceItem,
@@ -91,6 +92,8 @@ def get_dashboard_summary(
                 "kev_vulnerabilities": 0,
                 "total_reports": 0,
                 "approved_reports": 0,
+                "total_hunt_cases": 0,
+                "active_hunt_cases": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -403,6 +406,20 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    total_hunt_cases = int(
+        db.execute(
+            select(func.count(HuntCase.id)).where(HuntCase.organization_id == org_id)
+        ).scalar_one()
+        or 0
+    )
+    active_hunt_cases = int(
+        db.execute(
+            select(func.count(HuntCase.id))
+            .where(HuntCase.organization_id == org_id)
+            .where(HuntCase.status.in_(("open", "active", "monitoring")))
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -482,6 +499,8 @@ def get_dashboard_summary(
             "kev_vulnerabilities": kev_vulnerabilities,
             "total_reports": total_reports,
             "approved_reports": approved_reports,
+            "total_hunt_cases": total_hunt_cases,
+            "active_hunt_cases": active_hunt_cases,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

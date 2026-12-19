@@ -68,6 +68,9 @@ const FeedsView = lazy(() =>
 const GlobalFeedView = lazy(() =>
   import("../features/global-feed/GlobalFeedView").then((m) => ({ default: m.GlobalFeedView }))
 );
+const HuntingRoomView = lazy(() =>
+  import("../features/hunting/HuntingRoomView").then((m) => ({ default: m.HuntingRoomView }))
+);
 const IocClassificationView = lazy(() =>
   import("../features/ioc-classification/IocClassificationView").then((m) => ({
     default: m.IocClassificationView,
@@ -125,7 +128,7 @@ const WorkspaceView = lazy(() =>
 );
 
 type ThemeMode = "dark" | "light";
-type NavGroupId = "Command" | "Collection" | "Analysis" | "Reporting" | "System";
+type NavGroupId = "Command" | "Collection" | "Analysis" | "Hunting" | "Reporting" | "System";
 type RouteId =
   | "status"
   | "dashboard"
@@ -147,6 +150,7 @@ type RouteId =
   | "malware"
   | "campaigns"
   | "vulnerabilities"
+  | "hunting-room"
   | "reports"
   | "schema"
   | "auth"
@@ -169,6 +173,7 @@ const NAV_GROUP_ORDER: NavGroupId[] = [
   "Command",
   "Collection",
   "Analysis",
+  "Hunting",
   "Reporting",
   "System",
 ];
@@ -329,6 +334,15 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "CVE registry, KEV & links (M27)",
     icon: IconAlertTriangle,
   },
+  // Hunting
+  {
+    id: "hunting-room",
+    group: "Hunting",
+    label: "Threat Hunting Room",
+    protected: true,
+    subtitle: "Graph, pivots & replay (M30–M35)",
+    icon: IconCrosshair,
+  },
   // Reporting
   {
     id: "reports",
@@ -434,6 +448,7 @@ export function App() {
     Command: true,
     Collection: true,
     Analysis: true,
+    Hunting: true,
     Reporting: true,
     System: true,
   });
@@ -738,7 +753,7 @@ export function App() {
 
           <div className="sidebar-footer">
             {!sidebarCollapsed && (
-              <span className="module-pill">M01–M27 · P1–P2 Report Studio</span>
+              <span className="module-pill">M01–M37 · P1–P3 Hunting Room</span>
             )}
             <button
               type="button"
@@ -951,6 +966,12 @@ export function App() {
                 ) : (
                   renderProtectedNotice("Vulnerability Intelligence")
                 ))}
+              {route === "hunting-room" &&
+                (currentUser ? (
+                  <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Threat Hunting Room")
+                ))}
               {route === "reports" &&
                 (currentUser ? (
                   <ReportsView currentUser={currentUser} csrfToken={csrfToken} />
@@ -985,8 +1006,8 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M27 · P1 Visual Foundation · P2 Report Studio &amp; Export Engine
-            (M36–M37). P3 Threat Hunting Room (M30–M35) next awaiting owner review.
+            THREATNEX M01–M27 · P1 Visual Foundation · P2 Report Studio (M36–M37) · P3 Threat
+            Hunting Room (M30–M35). P4 Topic Recommender next awaiting owner review.
           </footer>
         </div>
       </div>

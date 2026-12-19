@@ -1310,6 +1310,15 @@ class IntelligenceBookmark(TimestampMixin, Base):
         server_default=text("false"),
     )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_preserved: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    retention_hold_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    preserved_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    preserved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class IOC(TimestampMixin, Base):
@@ -3210,4 +3219,398 @@ class ReportExportJob(Base):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     exported_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class HuntCase(TimestampMixin, Base):
+    """Org-private threat hunting case (P3 M30)."""
+
+    __tablename__ = "hunt_cases"
+    __table_args__ = (
+        CheckConstraint("btrim(case_code) <> ''", name="case_code_not_blank"),
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint(
+            "status IN ('open', 'active', 'monitoring', 'closed')", name="status_valid"
+        ),
+        CheckConstraint("priority IN ('low', 'medium', 'high', 'critical')", name="priority_valid"),
+        CheckConstraint(
+            "classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="classification_valid",
+        ),
+        Index("uq_hunt_cases_org_code", "organization_id", "case_code", unique=True),
+        Index("ix_hunt_cases_org_status_updated", "organization_id", "status", "updated_at"),
+        Index("ix_hunt_cases_owner_user_id", "owner_user_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    case_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    hypothesis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="open", server_default=text("'open'")
+    )
+    priority: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="medium", server_default=text("'medium'")
+    )
+    classification: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="tlp_amber", server_default=text("'tlp_amber'")
+    )
+    tags: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    detection_artifacts: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    owner_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    assigned_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    cloned_from_case_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="SET NULL"), nullable=True
+    )
+    is_preserved: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    retention_hold_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    preserved_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    preserved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class HuntNode(TimestampMixin, Base):
+    """Org-private graph node inside a threat hunt case (P3 M31-M32)."""
+
+    __tablename__ = "hunt_nodes"
+    __table_args__ = (
+        CheckConstraint(
+            "node_type IN ('ioc', 'domain', 'ip', 'asn', 'certificate', 'url', 'hash', 'email', "
+            "'threat_actor', 'malware', 'campaign', 'vulnerability', 'certin_advisory', "
+            "'intel_item', 'custom_artifact')",
+            name="node_type_valid",
+        ),
+        CheckConstraint("btrim(node_key) <> ''", name="node_key_not_blank"),
+        CheckConstraint("btrim(label) <> ''", name="label_not_blank"),
+        CheckConstraint("btrim(source_name) <> ''", name="source_not_blank"),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        Index("uq_hunt_nodes_case_key", "case_id", "node_key", unique=True),
+        Index("ix_hunt_nodes_case_type", "case_id", "node_type"),
+        Index("ix_hunt_nodes_org_case", "organization_id", "case_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="CASCADE"), nullable=False
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    node_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    node_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    label: Mapped[str] = mapped_column(String(240), nullable=False)
+    defanged_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ioc_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("iocs.id", ondelete="SET NULL"), nullable=True
+    )
+    threat_actor_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("threat_actors.id", ondelete="SET NULL"), nullable=True
+    )
+    malware_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("malware_families.id", ondelete="SET NULL"), nullable=True
+    )
+    campaign_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True
+    )
+    vulnerability_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("vulnerabilities.id", ondelete="SET NULL"), nullable=True
+    )
+    certin_advisory_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("certin_advisories.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    intelligence_item_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("intelligence_items.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    node_metadata: Mapped[dict[str, object]] = mapped_column(
+        "metadata", JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="source_claim", server_default=text("'source_claim'")
+    )
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    position_x: Mapped[float | None] = mapped_column(Float, nullable=True)
+    position_y: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class HuntEdge(Base):
+    """Org-private graph relationship edge inside a threat hunt case (P3 M31-M32)."""
+
+    __tablename__ = "hunt_edges"
+    __table_args__ = (
+        CheckConstraint("source_node_id <> target_node_id", name="no_self_loop"),
+        CheckConstraint(
+            "relation_type IN ('resolves_to', 'hosted_in_asn', 'uses_certificate', "
+            "'shares_certificate', 'attributed_to', 'delivers', 'part_of_campaign', "
+            "'exploits_cve', 'references', 'co_occurs_with', 'analyst_hypothesis')",
+            name="relation_type_valid",
+        ),
+        CheckConstraint("btrim(source_name) <> ''", name="source_not_blank"),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        Index(
+            "uq_hunt_edges_case_rel",
+            "case_id",
+            "source_node_id",
+            "target_node_id",
+            "relation_type",
+            unique=True,
+        ),
+        Index("ix_hunt_edges_case_id", "case_id"),
+        Index("ix_hunt_edges_source_node_id", "source_node_id"),
+        Index("ix_hunt_edges_target_node_id", "target_node_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="CASCADE"), nullable=False
+    )
+    source_node_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_nodes.id", ondelete="CASCADE"), nullable=False
+    )
+    target_node_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_nodes.id", ondelete="CASCADE"), nullable=False
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    relation_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    label: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    is_hypothesis: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="source_claim", server_default=text("'source_claim'")
+    )
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class HuntEvidence(TimestampMixin, Base):
+    """Org-private evidence ledger entry linked to a threat hunt case (P3 M33)."""
+
+    __tablename__ = "hunt_evidence"
+    __table_args__ = (
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint(
+            "collection_method IN ('api_enrichment', 'manual_pivot', 'feed_ingest', "
+            "'certin_advisory', 'analyst_observation', 'sandbox_note', 'external_report')",
+            name="method_valid",
+        ),
+        CheckConstraint("btrim(source_name) <> ''", name="source_not_blank"),
+        CheckConstraint("btrim(summary) <> ''", name="summary_not_blank"),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        Index("ix_hunt_evidence_case_collected", "case_id", "collected_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="CASCADE"), nullable=False
+    )
+    node_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_nodes.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    collection_method: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    defanged_indicator: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="source_claim", server_default=text("'source_claim'")
+    )
+    is_preserved: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    retention_hold_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    preserved_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    preserved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class HuntTimelineEvent(Base):
+    """Append-only deterministic timeline / replay step for a hunt case (P3 M34-M35)."""
+
+    __tablename__ = "hunt_timeline_events"
+    __table_args__ = (
+        CheckConstraint("step_number >= 1", name="step_positive"),
+        CheckConstraint(
+            "event_type IN ('case_created', 'case_updated', 'case_cloned', 'status_changed', "
+            "'node_added', 'edge_added', 'pivot_executed', 'pivot_manual', 'pivot_unavailable', "
+            "'evidence_added', 'analyst_note', 'decision', 'preserved', 'report_linked')",
+            name="event_type_valid",
+        ),
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        Index("uq_hunt_timeline_case_step", "case_id", "step_number", unique=True),
+        Index("ix_hunt_timeline_case_occurred", "case_id", "occurred_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="CASCADE"), nullable=False
+    )
+    actor_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    step_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="observed_fact", server_default=text("'observed_fact'")
+    )
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class RetentionPolicy(TimestampMixin, Base):
+    """Org-scoped configurable retention policy (M18 / M30 / M33 / M08)."""
+
+    __tablename__ = "retention_policies"
+    __table_args__ = (
+        CheckConstraint(
+            "data_class IN ('transient_noise', 'intelligence_items', 'bookmarks', "
+            "'enrichment_cache', 'hunt_evidence')",
+            name="data_class_valid",
+        ),
+        CheckConstraint(
+            "retention_hours >= 1 AND retention_hours <= 87600", name="retention_hours_range"
+        ),
+        Index("uq_retention_policies_org_class", "organization_id", "data_class", unique=True),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    data_class: Mapped[str] = mapped_column(String(32), nullable=False)
+    retention_hours: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=48, server_default=text("48")
+    )
+    auto_cleanup_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    protect_case_evidence: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    protect_report_linked: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    updated_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

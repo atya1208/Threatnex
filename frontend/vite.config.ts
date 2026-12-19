@@ -21,6 +21,9 @@ export default defineConfig({
           if (id.includes("/features/reports/")) {
             return "p2-reports";
           }
+          if (id.includes("/features/hunting/")) {
+            return "p3-hunting";
+          }
           if (
             id.includes("/features/iocs/") ||
             id.includes("/features/ioc-imports/") ||

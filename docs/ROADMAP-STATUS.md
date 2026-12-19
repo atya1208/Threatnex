@@ -5,10 +5,10 @@
 | **Project** | THREATNEX — AI-Powered Cyber Threat Intelligence Analyst Workbench |
 | **Tagline** | Investigate. Correlate. Hunt. Understand. |
 | **Repository** | `https://github.com/atya1208/Threatnex.git` |
-| **Active Verification Branch** | `feat/p2-report-studio-export` (stacked on `feat/p1-visual-foundation-snow` @ `2e35439`; `main` untouched at `7975d7a`) |
+| **Active Verification Branch** | `feat/p3-threat-hunting-room` (stacked on `feat/p2-report-studio-export` @ `d1b8445`; `main` untouched at `7975d7a`) |
 | **Checkout Version Baseline** | `0.2.2` (`backend/pyproject.toml` and `frontend/package.json`) |
 | **Last Updated (UTC)** | `2026-12-19` |
-| **First Incomplete Module** | **P3 — Threat Hunting Room (M30–M35)** *(v1.3 priority sequence; paused awaiting owner review of P2)* |
+| **First Incomplete Module** | **P4 — Topic Recommender** *(v1.3 priority sequence; paused awaiting owner review of P3)* |
 | **Archive Reconciliation Note** | Live Git (`feat/m02-lockfile-verification` @ `62f92b4`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
 
 > **Governance Rule:** No module is marked `COMPLETE` until all mandatory runtime, test, database, build, and security gates have passed with real execution evidence.
@@ -98,8 +98,8 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 | :--- | :--- | :--- | :--- |
 | **P1** | Visual Foundation, Brand Mark, Optional Snow & Command Palette (`feat/p1-visual-foundation-snow`) | `0023` | **COMPLETE (Live Neon `0023` PASS; `TABLE_COUNT: 33`; `192` pytest, `88/88` Vitest, `index.js` `43.82 kB`; Screenshots: `NOT RUN`)** |
 | **P2** | M36–M37 Report Studio & Export Engine (`feat/p2-report-studio-export`) | `0024` | **COMPLETE (Live Neon `0024` PASS; `TABLE_COUNT: 37`; `197` pytest, `90/90` Vitest, `p2-reports` `23.33 kB`; `python-docx==1.2.0`, `reportlab==5.1.3`)** |
-| **P3** | Threat Hunting Room (M30–M35, `feat/p3-threat-hunting-room`) | `0025` | **Next (awaiting owner approval)** |
-| **P4** | Next planned v1.3 tier | `0026` | Queued after P3 |
+| **P3** | Threat Hunting Room (`M05 + M30–M35 + M18/M08` hooks, `feat/p3-threat-hunting-room`) | `0025` | **COMPLETE (Live Neon `0025` PASS; `TABLE_COUNT: 43`; `203` pytest, `92/92` Vitest, `p3-hunting` `24.65 kB`; zero new deps)** |
+| **P4** | Topic Recommender (`feat/p4-topic-recommender`) | `0026` | **Next (awaiting owner approval)** |
 | **P5** | Final planned v1.3 tier | `0027` | Queued after P4 |
 
 ---

@@ -797,6 +797,15 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
                         >
                           Draft Report
                         </button>
+                        <button
+                          type="button"
+                          className="action-btn action-btn-secondary action-btn-compact"
+                          onClick={() => {
+                            globalThis.location.hash = `#/hunting-room?seed_type=ioc&seed_id=${encodeURIComponent(ioc.id)}`;
+                          }}
+                        >
+                          Open in Hunting Room
+                        </button>
                         {canManage && (
                           <>
                             <button

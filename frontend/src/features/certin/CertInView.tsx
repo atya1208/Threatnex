@@ -599,6 +599,15 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
                       >
                         Draft Report
                       </button>
+                      <button
+                        type="button"
+                        className="action-btn action-btn-secondary action-btn-compact"
+                        onClick={() => {
+                          globalThis.location.hash = `#/hunting-room?seed_type=certin_advisory&seed_id=${encodeURIComponent(adv.id)}`;
+                        }}
+                      >
+                        Open in Hunting Room
+                      </button>
                     </div>
                     <div>
                       {href ? (

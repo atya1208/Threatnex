@@ -827,15 +827,26 @@ export function CampaignsView({ currentUser, csrfToken }: CampaignsViewProps) {
                 <h3 className="sub-card-title">
                   Chronological Kill-Chain Timeline &amp; Linked Entities — {detail.name}
                 </h3>
-                <button
-                  type="button"
-                  className="action-btn action-btn-secondary action-btn-compact"
-                  onClick={() => {
-                    globalThis.location.hash = `#/reports?context=campaign&id=${encodeURIComponent(detail.id)}`;
-                  }}
-                >
-                  Draft Report
-                </button>
+                <div className="action-row">
+                  <button
+                    type="button"
+                    className="action-btn action-btn-secondary action-btn-compact"
+                    onClick={() => {
+                      globalThis.location.hash = `#/reports?context=campaign&id=${encodeURIComponent(detail.id)}`;
+                    }}
+                  >
+                    Draft Report
+                  </button>
+                  <button
+                    type="button"
+                    className="action-btn action-btn-secondary action-btn-compact"
+                    onClick={() => {
+                      globalThis.location.hash = `#/hunting-room?seed_type=campaign&seed_id=${encodeURIComponent(detail.id)}`;
+                    }}
+                  >
+                    Open in Hunting Room
+                  </button>
+                </div>
               </div>
               <div className="flag-row">
                 <span className="epistemic-badge epistemic-claim">{detail.epistemic_label}</span>
