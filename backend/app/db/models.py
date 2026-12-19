@@ -1806,3 +1806,174 @@ class IOCEnrichmentRun(Base):
         server_default=func.now(),
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IOCReputationResult(TimestampMixin, Base):
+    """Strictly org-private recorded IOC reputation verdict (M23)."""
+
+    __tablename__ = "ioc_reputation_results"
+    __table_args__ = (
+        CheckConstraint(
+            "provider IN ('internal_intel_sightings', 'certin_crossref', "
+            "'enrichment_signals', 'public_blocklist_note', 'manual_provider_report')",
+            name="provider_valid",
+        ),
+        CheckConstraint(
+            "verdict IN ('malicious', 'suspicious', 'benign', 'unknown', 'unavailable')",
+            name="verdict_valid",
+        ),
+        CheckConstraint(
+            "provider_score IS NULL OR (provider_score >= 0 AND provider_score <= 100)",
+            name="provider_score_range",
+        ),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        Index(
+            "ix_ioc_rep_results_org_ioc_checked",
+            "organization_id",
+            "ioc_id",
+            "checked_at",
+        ),
+        Index(
+            "ix_ioc_rep_results_ioc_prov_checked",
+            "ioc_id",
+            "provider",
+            "checked_at",
+        ),
+        Index("ix_ioc_rep_results_verdict", "verdict"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    ioc_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("iocs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    recorded_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    verdict: Mapped[str] = mapped_column(String(20), nullable=False)
+    provider_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    confidence: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=50, server_default=text("50")
+    )
+    source_reference_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    raw_signals: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    limitations: Mapped[str | None] = mapped_column(Text, nullable=True)
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="source_claim",
+        server_default=text("'source_claim'"),
+    )
+    checked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IOCRiskAssessment(TimestampMixin, Base):
+    """Strictly org-private explainable IOC risk assessment snapshot (M23)."""
+
+    __tablename__ = "ioc_risk_assessments"
+    __table_args__ = (
+        CheckConstraint(
+            "risk_band IN ('critical', 'high', 'medium', 'low', 'unknown')",
+            name="risk_band_valid",
+        ),
+        CheckConstraint(
+            "(risk_band = 'unknown' AND risk_score IS NULL) OR "
+            "(risk_band <> 'unknown' AND risk_score >= 0 AND risk_score <= 100)",
+            name="risk_score_consistency",
+        ),
+        CheckConstraint("confidence >= 0 AND confidence <= 100", name="confidence_range"),
+        CheckConstraint(
+            "data_completeness IN ('complete', 'partial', 'insufficient')",
+            name="data_completeness_valid",
+        ),
+        CheckConstraint(
+            "epistemic_label IN "
+            "('observed_fact', 'source_claim', 'analyst_assessment', 'hypothesis')",
+            name="epistemic_label_valid",
+        ),
+        CheckConstraint("missing_evidence_count >= 0", name="missing_evidence_non_neg"),
+        CheckConstraint("btrim(explanation_summary) <> ''", name="explanation_not_blank"),
+        Index(
+            "ix_ioc_risk_assess_org_ioc_at",
+            "organization_id",
+            "ioc_id",
+            "assessed_at",
+        ),
+        Index("ix_ioc_risk_assess_org_band", "organization_id", "risk_band"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    ioc_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("iocs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    assessed_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    assessment_version: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="m23.1",
+        server_default=text("'m23.1'"),
+    )
+    risk_band: Mapped[str] = mapped_column(String(16), nullable=False)
+    risk_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    confidence: Mapped[int] = mapped_column(Integer, nullable=False)
+    data_completeness: Mapped[str] = mapped_column(String(20), nullable=False)
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="hypothesis",
+        server_default=text("'hypothesis'"),
+    )
+    signals: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    limitations: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    missing_evidence_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    explanation_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    assessed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

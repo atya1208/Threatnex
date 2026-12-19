@@ -14,6 +14,7 @@ import { IocClassificationView } from "../features/ioc-classification/IocClassif
 import { BulkImportView } from "../features/ioc-imports/BulkImportView";
 import { IocManagerView } from "../features/iocs/IocManagerView";
 import { ProcessingView } from "../features/processing/ProcessingView";
+import { RiskAssessmentView } from "../features/risk-assessment/RiskAssessmentView";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
 import { SearchView } from "../features/search/SearchView";
 import { SettingsView } from "../features/settings/SettingsView";
@@ -40,6 +41,7 @@ type RouteId =
   | "ioc-import"
   | "ioc-classification"
   | "enrichment"
+  | "risk-assessment"
   | "schema"
   | "auth"
   | "users"
@@ -137,6 +139,12 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "Zero-key passive OSINT (M22)",
   },
   {
+    id: "risk-assessment",
+    label: "Risk Assessment",
+    protected: true,
+    subtitle: "Explainable risk & verdicts (M23)",
+  },
+  {
     id: "schema",
     label: "Schema & Migrations",
     protected: false,
@@ -188,6 +196,7 @@ function parseRouteFromHash(): RouteId {
     raw === "ioc-import" ||
     raw === "ioc-classification" ||
     raw === "enrichment" ||
+    raw === "risk-assessment" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -354,7 +363,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 3 Active · M01–M22 (v0.2.2)</span>
+          <span className="module-pill">Phase 3 Active · M01–M23 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -491,6 +500,12 @@ export function App() {
             ) : (
               renderProtectedNotice("IOC Enrichment")
             ))}
+          {route === "risk-assessment" &&
+            (currentUser ? (
+              <RiskAssessmentView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Risk Assessment")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -518,8 +533,9 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10), Phase 2 (M11–M18), &amp; Phase 3 M19–M22 (IOC Enrichment Engine)
-          active. Reputation &amp; Risk Assessment (M23+) remains paused awaiting owner review.
+          Phase 1 (M01–M10), Phase 2 (M11–M18), &amp; Phase 3 M19–M23 (Reputation &amp; Risk
+          Assessment) active. Threat Actor / Malware / Campaign profiles (M24+) remain paused
+          awaiting owner review.
         </footer>
       </div>
     </div>

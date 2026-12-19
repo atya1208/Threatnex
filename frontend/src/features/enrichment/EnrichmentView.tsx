@@ -427,6 +427,17 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
                   {busy ? "Enriching..." : "Run Enrichment"}
                 </button>
               )}
+              {selectedIocId && (
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary"
+                  onClick={() => {
+                    globalThis.location.hash = `#/risk-assessment?ioc=${encodeURIComponent(selectedIocId)}`;
+                  }}
+                >
+                  Assess Risk
+                </button>
+              )}
             </div>
           </div>
 

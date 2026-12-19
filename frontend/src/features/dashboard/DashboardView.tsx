@@ -32,6 +32,8 @@ interface DashboardSummary {
     non_routable_iocs: number;
     enriched_iocs: number;
     enrichment_failures: number;
+    high_risk_iocs: number;
+    unknown_risk_iocs: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -263,6 +265,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Enrichment Failures</dt>
               <dd>{data.kpis.enrichment_failures}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>High-Risk IOCs</dt>
+              <dd>{data.kpis.high_risk_iocs}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Unknown-Risk IOCs</dt>
+              <dd>{data.kpis.unknown_risk_iocs}</dd>
             </div>
           </div>
 

@@ -23,6 +23,7 @@ from app.db.models import (
     IntelligenceSource,
     IOCEnrichmentRecord,
     IOCImportBatch,
+    IOCRiskAssessment,
     User,
     UserSession,
 )
@@ -73,6 +74,8 @@ def get_dashboard_summary(
                 "non_routable_iocs": 0,
                 "enriched_iocs": 0,
                 "enrichment_failures": 0,
+                "high_risk_iocs": 0,
+                "unknown_risk_iocs": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -290,6 +293,27 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    risk_rows = list(
+        db.execute(
+            select(IOCRiskAssessment)
+            .where(IOCRiskAssessment.organization_id == org_id)
+            .order_by(IOCRiskAssessment.assessed_at.desc(), IOCRiskAssessment.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+    latest_risk_by_ioc: dict[object, IOCRiskAssessment] = {}
+    for r_row in risk_rows:
+        if r_row.ioc_id not in latest_risk_by_ioc:
+            latest_risk_by_ioc[r_row.ioc_id] = r_row
+    high_risk_iocs = sum(
+        1 for r in latest_risk_by_ioc.values() if r.risk_band in ("critical", "high")
+    )
+    unknown_risk_iocs = sum(
+        1
+        for r in latest_risk_by_ioc.values()
+        if r.risk_band == "unknown" or r.data_completeness == "insufficient"
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -357,6 +381,8 @@ def get_dashboard_summary(
             "non_routable_iocs": non_routable_iocs,
             "enriched_iocs": enriched_iocs,
             "enrichment_failures": enrichment_failures,
+            "high_risk_iocs": high_risk_iocs,
+            "unknown_risk_iocs": unknown_risk_iocs,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

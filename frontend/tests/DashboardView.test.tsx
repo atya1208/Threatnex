@@ -73,6 +73,8 @@ describe("M06 DashboardView", () => {
           non_routable_iocs: 19,
           enriched_iocs: 21,
           enrichment_failures: 23,
+          high_risk_iocs: 27,
+          unknown_risk_iocs: 29,
         },
         recent_audit_events: [
           {
@@ -137,6 +139,8 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Non-Routable IOCs")).toBeInTheDocument();
     expect(screen.getByText("Enriched IOCs")).toBeInTheDocument();
     expect(screen.getByText("Enrichment Failures")).toBeInTheDocument();
+    expect(screen.getByText("High-Risk IOCs")).toBeInTheDocument();
+    expect(screen.getByText("Unknown-Risk IOCs")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -171,6 +175,8 @@ describe("M06 DashboardView", () => {
           non_routable_iocs: 0,
           enriched_iocs: 0,
           enrichment_failures: 0,
+          high_risk_iocs: 0,
+          unknown_risk_iocs: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

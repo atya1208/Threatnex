@@ -779,6 +779,15 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
                         >
                           Enrich
                         </button>
+                        <button
+                          type="button"
+                          className="action-btn action-btn-secondary"
+                          onClick={() => {
+                            globalThis.location.hash = `#/risk-assessment?ioc=${encodeURIComponent(ioc.id)}`;
+                          }}
+                        >
+                          Assess Risk
+                        </button>
                         {canManage && (
                           <>
                             <button
