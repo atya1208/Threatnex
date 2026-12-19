@@ -36,6 +36,8 @@ interface DashboardSummary {
     unknown_risk_iocs: number;
     total_threat_actors: number;
     active_threat_actors: number;
+    total_malware_families: number;
+    active_malware_families: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -283,6 +285,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Active Threat Actors</dt>
               <dd>{data.kpis.active_threat_actors}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Malware Families</dt>
+              <dd>{data.kpis.total_malware_families}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Active Malware</dt>
+              <dd>{data.kpis.active_malware_families}</dd>
             </div>
           </div>
 

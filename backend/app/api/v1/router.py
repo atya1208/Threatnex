@@ -16,6 +16,7 @@ from app.modules.global_feed.router import router as global_feed_router
 from app.modules.ioc_classification.router import router as ioc_classification_router
 from app.modules.ioc_imports.router import router as ioc_imports_router
 from app.modules.iocs.router import router as iocs_router
+from app.modules.malware.router import router as malware_router
 from app.modules.processing.router import router as processing_router
 from app.modules.risk_assessment.router import router as risk_assessment_router
 from app.modules.search.router import router as search_router
@@ -41,6 +42,7 @@ api_v1_router.include_router(global_feed_router)
 api_v1_router.include_router(ioc_classification_router)
 api_v1_router.include_router(ioc_imports_router)
 api_v1_router.include_router(iocs_router)
+api_v1_router.include_router(malware_router)
 api_v1_router.include_router(processing_router)
 api_v1_router.include_router(risk_assessment_router)
 api_v1_router.include_router(search_router)

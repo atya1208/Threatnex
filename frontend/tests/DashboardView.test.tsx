@@ -77,6 +77,8 @@ describe("M06 DashboardView", () => {
           unknown_risk_iocs: 29,
           total_threat_actors: 31,
           active_threat_actors: 33,
+          total_malware_families: 35,
+          active_malware_families: 37,
         },
         recent_audit_events: [
           {
@@ -145,6 +147,8 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Unknown-Risk IOCs")).toBeInTheDocument();
     expect(screen.getByText("Threat Actors")).toBeInTheDocument();
     expect(screen.getByText("Active Threat Actors")).toBeInTheDocument();
+    expect(screen.getByText("Malware Families")).toBeInTheDocument();
+    expect(screen.getByText("Active Malware")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -183,6 +187,8 @@ describe("M06 DashboardView", () => {
           unknown_risk_iocs: 0,
           total_threat_actors: 0,
           active_threat_actors: 0,
+          total_malware_families: 0,
+          active_malware_families: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

@@ -24,6 +24,7 @@ from app.db.models import (
     IOCEnrichmentRecord,
     IOCImportBatch,
     IOCRiskAssessment,
+    MalwareFamily,
     ThreatActor,
     User,
     UserSession,
@@ -79,6 +80,8 @@ def get_dashboard_summary(
                 "unknown_risk_iocs": 0,
                 "total_threat_actors": 0,
                 "active_threat_actors": 0,
+                "total_malware_families": 0,
+                "active_malware_families": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -332,6 +335,21 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    visible_malware = or_(
+        MalwareFamily.organization_id.is_(None),
+        MalwareFamily.organization_id == org_id,
+    )
+    total_malware_families = int(
+        db.execute(select(func.count(MalwareFamily.id)).where(visible_malware)).scalar_one() or 0
+    )
+    active_malware_families = int(
+        db.execute(
+            select(func.count(MalwareFamily.id))
+            .where(visible_malware)
+            .where(MalwareFamily.activity_status == "active")
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -403,6 +421,8 @@ def get_dashboard_summary(
             "unknown_risk_iocs": unknown_risk_iocs,
             "total_threat_actors": total_threat_actors,
             "active_threat_actors": active_threat_actors,
+            "total_malware_families": total_malware_families,
+            "active_malware_families": active_malware_families,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

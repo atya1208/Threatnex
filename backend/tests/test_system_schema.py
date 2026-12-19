@@ -33,11 +33,11 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
     assert db_cfg["connect_timeout_seconds"] == 5
 
     migrations = body["migrations"]
-    assert migrations["head_revision"] == "20261219_0019"
-    assert migrations["total_revisions"] == 19
+    assert migrations["head_revision"] == "20261219_0020"
+    assert migrations["total_revisions"] == 20
     assert migrations["live_state"] == "not_verified_live"
-    assert migrations["revisions"][0]["revision"] == "20261219_0019"
-    assert migrations["revisions"][0]["down_revision"] == "20261219_0018"
+    assert migrations["revisions"][0]["revision"] == "20261219_0020"
+    assert migrations["revisions"][0]["down_revision"] == "20261219_0019"
     assert migrations["revisions"][0]["is_head"] is True
 
     table_names = [t["name"] for t in body["tables"]]
@@ -60,6 +60,8 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
         "ioc_reputation_results",
         "ioc_risk_assessments",
         "iocs",
+        "malware_families",
+        "malware_references",
         "organizations",
         "saved_searches",
         "threat_actor_evidence",
