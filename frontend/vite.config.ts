@@ -30,6 +30,9 @@ export default defineConfig({
           if (id.includes("/features/mitre/")) {
             return "p6-mitre";
           }
+          if (id.includes("/features/threat-correlation/")) {
+            return "p6-correlation";
+          }
           if (
             id.includes("/features/iocs/") ||
             id.includes("/features/ioc-imports/") ||

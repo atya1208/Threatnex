@@ -19,6 +19,7 @@ from app.db.models import (
     Campaign,
     CertInAdvisory,
     EnrichmentProviderConfig,
+    EntityCorrelation,
     HuntCase,
     IntelligenceBookmark,
     IntelligenceCorrelation,
@@ -103,6 +104,8 @@ def get_dashboard_summary(
                 "enabled_providers": 0,
                 "degraded_providers": 0,
                 "mapped_mitre_techniques": 0,
+                "total_entity_correlations": 0,
+                "confirmed_entity_correlations": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -494,6 +497,24 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    visible_entity_corrs = or_(
+        EntityCorrelation.organization_id.is_(None),
+        EntityCorrelation.organization_id == org_id,
+    )
+    total_entity_correlations = int(
+        db.execute(
+            select(func.count(EntityCorrelation.id)).where(visible_entity_corrs)
+        ).scalar_one()
+        or 0
+    )
+    confirmed_entity_correlations = int(
+        db.execute(
+            select(func.count(EntityCorrelation.id))
+            .where(visible_entity_corrs)
+            .where(EntityCorrelation.review_status == "confirmed")
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -580,6 +601,8 @@ def get_dashboard_summary(
             "enabled_providers": enabled_providers,
             "degraded_providers": degraded_providers,
             "mapped_mitre_techniques": mapped_mitre_techniques,
+            "total_entity_correlations": total_entity_correlations,
+            "confirmed_entity_correlations": confirmed_entity_correlations,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

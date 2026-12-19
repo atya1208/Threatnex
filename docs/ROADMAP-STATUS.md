@@ -5,10 +5,10 @@
 | **Project** | THREATNEX — AI-Powered Cyber Threat Intelligence Analyst Workbench |
 | **Tagline** | Investigate. Correlate. Hunt. Understand. |
 | **Repository** | `https://github.com/atya1208/Threatnex.git` |
-| **Active Verification Branch** | `feat/m28-mitre-attack-explorer` (stacked on `feat/p5-provider-adapter-framework` @ `c550463`; `main` untouched at `7975d7a`) |
+| **Active Verification Branch** | `feat/m29-threat-correlation-engine` (stacked on `feat/m28-mitre-attack-explorer` @ `d88e011`; `main` untouched at `7975d7a`) |
 | **Checkout Version Baseline** | `0.2.2` (`backend/pyproject.toml` and `frontend/package.json`) |
 | **Last Updated (UTC)** | `2026-12-19` |
-| **First Incomplete Module** | **P6.2 — M29 Threat Correlation Engine** *(paused awaiting owner review of M28)* |
+| **First Incomplete Module** | **P6.3 — M38–M39 (Optional AI Research Assistant & Local AI)** *(paused awaiting owner review of M29; all Phase 3 modules M19–M29 complete)* |
 | **Archive Reconciliation Note** | Live Git (`feat/m02-lockfile-verification` @ `62f92b4`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
 
 > **Governance Rule:** No module is marked `COMPLETE` until all mandatory runtime, test, database, build, and security gates have passed with real execution evidence.
@@ -101,8 +101,9 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 | **P3** | Threat Hunting Room (`M05 + M30–M35 + M18/M08` hooks, `feat/p3-threat-hunting-room`) | `0025` | **COMPLETE (Live Neon `0025` PASS; `TABLE_COUNT: 43`; `203` pytest, `92/92` Vitest, `p3-hunting` `24.65 kB`; zero new deps)** |
 | **P4** | Topic Recommender (cross-cutting M06/M15/M24–M27/M30/M36, `feat/p4-topic-recommender`) | `0026` | **COMPLETE (Live Neon `0026` PASS; `TABLE_COUNT: 45`; `210` pytest, `94/94` Vitest, `p4-recommender` `14.83 kB`; zero new deps)** |
 | **P5** | Provider-Adapter Architecture Hardening (`M11–M14, M19–M23, M27 EPSS/KEV`, `feat/p5-provider-adapter-framework`) | `0027` | **COMPLETE (`c550463`; Live Neon `0027` PASS; `TABLE_COUNT: 46`; `215` pytest, `96/96` Vitest; zero new deps)** |
-| **P6.1** | M28 — MITRE ATT&CK Explorer (`feat/m28-mitre-attack-explorer`) | `0028` | **COMPLETE (Live Neon `0028` PASS; `TABLE_COUNT: 49`; `15` v20.1 tactics, `22` starter techniques; `219` pytest, `98/98` Vitest, `p6-mitre` `13.27 kB`; zero new deps)** |
-| **P6.2+** | M29 Threat Correlation Engine, M38–M45 & Release Hardening | `0029+` | **Next (awaiting owner approval)** |
+| **P6.1** | M28 — MITRE ATT&CK Explorer (`feat/m28-mitre-attack-explorer`) | `0028` | **COMPLETE (`d88e011`; Live Neon `0028` PASS; `TABLE_COUNT: 49`; `15` v20.1 tactics, `22` starter techniques; `219` pytest, `98/98` Vitest, `p6-mitre` `13.27 kB`; zero new deps)** |
+| **P6.2** | M29 — Threat Correlation Engine (`feat/m29-threat-correlation-engine`) | `0029` | **COMPLETE (Live Neon `0029` PASS; `TABLE_COUNT: 51`; all Phase 3 `M19–M29` complete; `223` pytest, `100/100` Vitest, `p6-correlation` `19.02 kB`; zero new deps)** |
+| **P6.3+** | M38–M39 (Optional AI Research Assistant & Local AI), M40–M45 & Release Hardening | `0030+` | **Next (awaiting owner approval)** |
 
 ---
 

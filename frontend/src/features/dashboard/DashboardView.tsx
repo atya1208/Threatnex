@@ -52,6 +52,8 @@ interface DashboardSummary {
     enabled_providers: number;
     degraded_providers: number;
     mapped_mitre_techniques: number;
+    total_entity_correlations: number;
+    confirmed_entity_correlations: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -466,6 +468,14 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               <div className="meta-item">
                 <dt>ATT&amp;CK Mapped</dt>
                 <dd>{data.kpis.mapped_mitre_techniques}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Entity Correlations</dt>
+                <dd>{data.kpis.total_entity_correlations}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Confirmed Correlations</dt>
+                <dd>{data.kpis.confirmed_entity_correlations}</dd>
               </div>
             </div>
           </div>

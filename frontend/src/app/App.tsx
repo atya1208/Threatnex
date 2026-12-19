@@ -88,6 +88,11 @@ const MalwareView = lazy(() =>
 const MitreExplorerView = lazy(() =>
   import("../features/mitre/MitreExplorerView").then((m) => ({ default: m.MitreExplorerView }))
 );
+const ThreatCorrelationView = lazy(() =>
+  import("../features/threat-correlation/ThreatCorrelationView").then((m) => ({
+    default: m.ThreatCorrelationView,
+  }))
+);
 const ProcessingView = lazy(() =>
   import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
 );
@@ -160,6 +165,7 @@ type RouteId =
   | "campaigns"
   | "vulnerabilities"
   | "mitre"
+  | "threat-correlation"
   | "hunting-room"
   | "reports"
   | "schema"
@@ -359,6 +365,14 @@ const NAV_ITEMS: NavItem[] = [
     protected: true,
     subtitle: "v20.1 matrix & mappings (M28)",
     icon: IconShield,
+  },
+  {
+    id: "threat-correlation",
+    group: "Analysis",
+    label: "Threat Correlation",
+    protected: true,
+    subtitle: "Cross-entity links & graph (M29)",
+    icon: IconLayers,
   },
   // Hunting
   {
@@ -1004,6 +1018,16 @@ export function App() {
                 ) : (
                   renderProtectedNotice("MITRE ATT&CK Explorer")
                 ))}
+              {route === "threat-correlation" &&
+                (currentUser ? (
+                  <ThreatCorrelationView
+                    currentUser={currentUser}
+                    csrfToken={csrfToken}
+                    onNavigateHunting={() => navigate("hunting-room")}
+                  />
+                ) : (
+                  renderProtectedNotice("Threat Correlation Engine")
+                ))}
               {route === "hunting-room" &&
                 (currentUser ? (
                   <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
@@ -1044,8 +1068,7 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M28 · P1–P5 Complete · P6.1 MITRE ATT&amp;CK v20.1. P6.2 M29 Threat
-            Correlation Engine next.
+            THREATNEX M01–M29 · Phase 3 Complete · P1–P5 Complete · P6.3 M38–M39 Optional AI next.
           </footer>
         </div>
       </div>

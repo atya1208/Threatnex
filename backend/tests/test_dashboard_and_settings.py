@@ -161,6 +161,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         _ExecResult(scalar=7),
         _ExecResult(scalar=1),
         _ExecResult(scalar=9),
+        _ExecResult(scalar=15),
+        _ExecResult(scalar=6),
         _ExecResult(scalar=11),
         _ExecResult(rows=[audit_entry]),
     ]
@@ -219,14 +221,16 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         "enabled_providers": 7,
         "degraded_providers": 1,
         "mapped_mitre_techniques": 9,
+        "total_entity_correlations": 15,
+        "confirmed_entity_correlations": 6,
     }
     assert body["audit_restricted"] is False
     assert len(body["recent_audit_events"]) == 1
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0028"
-    assert body["system"]["total_migrations"] == 28
+    assert body["system"]["schema_head"] == "20261219_0029"
+    assert body["system"]["total_migrations"] == 29
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(
@@ -297,6 +301,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
         _ExecResult(7),
         _ExecResult(2),
         _ExecResult(5),
+        _ExecResult(12),
+        _ExecResult(4),
     ]
     client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
 
@@ -350,6 +356,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
     assert body["kpis"]["enabled_providers"] == 7
     assert body["kpis"]["degraded_providers"] == 2
     assert body["kpis"]["mapped_mitre_techniques"] == 5
+    assert body["kpis"]["total_entity_correlations"] == 12
+    assert body["kpis"]["confirmed_entity_correlations"] == 4
 
 
 def test_dashboard_summary_without_org_returns_empty_restricted() -> None:

@@ -4183,3 +4183,169 @@ class MitreMapping(TimestampMixin, Base):
         server_default=text("'analyst_assessment'"),
     )
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EntityCorrelation(TimestampMixin, Base):
+    """Cross-entity threat correlation link with provenance & hybrid RLS (M29)."""
+
+    __tablename__ = "entity_correlations"
+    __table_args__ = (
+        CheckConstraint(
+            "left_entity_type IN ('ioc', 'threat_actor', 'malware', 'campaign', 'vulnerability', "
+            "'certin_advisory', 'intel_item', 'mitre_technique')",
+            name="left_type_valid",
+        ),
+        CheckConstraint(
+            "right_entity_type IN ('ioc', 'threat_actor', 'malware', 'campaign', 'vulnerability', "
+            "'certin_advisory', 'intel_item', 'mitre_technique')",
+            name="right_type_valid",
+        ),
+        CheckConstraint("btrim(left_entity_key) <> ''", name="left_key_not_blank"),
+        CheckConstraint("btrim(right_entity_key) <> ''", name="right_key_not_blank"),
+        CheckConstraint("left_entity_key < right_entity_key", name="canonical_pair_order"),
+        CheckConstraint("btrim(left_label_snapshot) <> ''", name="left_label_not_blank"),
+        CheckConstraint("btrim(right_label_snapshot) <> ''", name="right_label_not_blank"),
+        CheckConstraint(
+            "(left_entity_type <> 'ioc' AND right_entity_type <> 'ioc') "
+            "OR organization_id IS NOT NULL",
+            name="ioc_never_shared",
+        ),
+        CheckConstraint(
+            "relation_type IN ('direct_evidence', 'shared_ioc', 'shared_cve', "
+            "'shared_mitre_overlap', 'shared_intel_item', 'shared_certin_advisory', "
+            "'co_referenced', 'analyst_linked')",
+            name="relation_type_valid",
+        ),
+        CheckConstraint(
+            "correlation_score >= 0.0 AND correlation_score <= 1.0",
+            name="score_range",
+        ),
+        CheckConstraint(
+            "review_status IN ('auto_detected', 'confirmed', 'dismissed')",
+            name="review_status_valid",
+        ),
+        CheckConstraint(
+            "epistemic_label IN ('observed_fact', 'source_claim', "
+            "'analyst_assessment', 'hypothesis', 'not_established')",
+            name="epistemic_valid",
+        ),
+        CheckConstraint("btrim(detector_version) <> ''", name="version_not_blank"),
+        Index(
+            "uq_entity_corr_shared_pair",
+            "left_entity_key",
+            "right_entity_key",
+            unique=True,
+            postgresql_where=text("organization_id IS NULL"),
+        ),
+        Index(
+            "uq_entity_corr_org_pair",
+            "organization_id",
+            "left_entity_key",
+            "right_entity_key",
+            unique=True,
+            postgresql_where=text("organization_id IS NOT NULL"),
+        ),
+        Index("ix_entity_corr_left_key", "left_entity_key"),
+        Index("ix_entity_corr_right_key", "right_entity_key"),
+        Index("ix_entity_corr_relation_type", "relation_type"),
+        Index("ix_entity_corr_review_status", "review_status"),
+        Index("ix_entity_corr_org_score", "organization_id", "correlation_score"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True
+    )
+    left_entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    right_entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    left_entity_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    right_entity_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    left_entity_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    right_entity_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    left_label_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    right_label_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    relation_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    correlation_score: Mapped[float] = mapped_column(Float, nullable=False)
+    match_reasons: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    provenance_refs: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    review_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="auto_detected", server_default=text("'auto_detected'")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="hypothesis", server_default=text("'hypothesis'")
+    )
+    detector_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="m29.1", server_default=text("'m29.1'")
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EntityCorrelationRun(Base):
+    """Execution audit row for M29 cross-entity correlation runs (hybrid RLS)."""
+
+    __tablename__ = "entity_correlation_runs"
+    __table_args__ = (
+        CheckConstraint("scope IN ('org', 'all')", name="scope_valid"),
+        CheckConstraint("status IN ('ok', 'error')", name="status_valid"),
+        CheckConstraint("entities_scanned >= 0", name="entities_scanned_nn"),
+        CheckConstraint("links_created >= 0", name="links_created_nn"),
+        CheckConstraint("links_updated >= 0", name="links_updated_nn"),
+        CheckConstraint("direct_links_found >= 0", name="direct_links_nn"),
+        CheckConstraint("derived_links_found >= 0", name="derived_links_nn"),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_nn"),
+        Index("ix_entity_corr_runs_org_started", "organization_id", "started_at"),
+        Index("ix_entity_corr_runs_status", "status"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True
+    )
+    triggered_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    scope: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    entities_scanned: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    links_created: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    links_updated: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    direct_links_found: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    derived_links_found: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

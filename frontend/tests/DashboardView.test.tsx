@@ -92,6 +92,8 @@ describe("M06 DashboardView", () => {
           enabled_providers: 59,
           degraded_providers: 61,
           mapped_mitre_techniques: 63,
+          total_entity_correlations: 65,
+          confirmed_entity_correlations: 67,
         },
         recent_audit_events: [
           {
@@ -240,6 +242,8 @@ describe("M06 DashboardView", () => {
           enabled_providers: 0,
           degraded_providers: 0,
           mapped_mitre_techniques: 0,
+          total_entity_correlations: 0,
+          confirmed_entity_correlations: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,
