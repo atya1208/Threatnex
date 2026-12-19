@@ -55,6 +55,8 @@ def get_dashboard_summary(
                 "critical_high_certin_advisories": 0,
                 "global_feed_items": 0,
                 "stale_sources": 0,
+                "processed_intel_items": 0,
+                "pending_processing_items": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -170,6 +172,22 @@ def get_dashboard_summary(
     stale_sources = sum(
         1 for src in all_visible_sources if compute_source_freshness(src, now=now) == "stale"
     )
+    processed_intel_items = int(
+        db.execute(
+            select(func.count(IntelligenceItem.id))
+            .where(visible_items)
+            .where(IntelligenceItem.processing_status == "processed")
+        ).scalar_one()
+        or 0
+    )
+    pending_processing_items = int(
+        db.execute(
+            select(func.count(IntelligenceItem.id))
+            .where(visible_items)
+            .where(IntelligenceItem.processing_status == "pending")
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -224,6 +242,8 @@ def get_dashboard_summary(
             "critical_high_certin_advisories": critical_high_certin_advisories,
             "global_feed_items": global_feed_items,
             "stale_sources": stale_sources,
+            "processed_intel_items": processed_intel_items,
+            "pending_processing_items": pending_processing_items,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

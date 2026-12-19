@@ -544,6 +544,15 @@ class IntelligenceItem(TimestampMixin, Base):
             "triage_status IN ('new', 'reviewed', 'archived')",
             name="triage_status_valid",
         ),
+        CheckConstraint("word_count >= 0", name="word_count_non_negative"),
+        CheckConstraint(
+            "processing_status IN ('pending', 'processed', 'failed')",
+            name="processing_status_valid",
+        ),
+        CheckConstraint(
+            "normalized_fingerprint IS NULL OR normalized_fingerprint ~ '^[0-9a-f]{64}$'",
+            name="normalized_fingerprint_hex",
+        ),
         UniqueConstraint(
             "source_id",
             "canonical_url",
@@ -558,6 +567,8 @@ class IntelligenceItem(TimestampMixin, Base):
         Index("ix_intelligence_items_threat_type", "threat_type"),
         Index("ix_intelligence_items_severity_hint", "severity_hint"),
         Index("ix_intelligence_items_triage_status", "triage_status"),
+        Index("ix_intelligence_items_processing_status", "processing_status"),
+        Index("ix_intelligence_items_normalized_fingerprint", "normalized_fingerprint"),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -636,6 +647,37 @@ class IntelligenceItem(TimestampMixin, Base):
         default="new",
         server_default=text("'new'"),
     )
+    normalized_title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cleaned_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    normalized_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    extracted_iocs: Mapped[dict[str, list[str]]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=lambda: {"ipv4": [], "domains": [], "urls": [], "hashes": [], "emails": []},
+        server_default=text(
+            '\'{"ipv4":[],"domains":[],"urls":[],"hashes":[],"emails":[]}\'::jsonb'
+        ),
+    )
+    mitre_techniques: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    word_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
+    processing_status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="pending",
+        server_default=text("'pending'"),
+    )
+    processor_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class FeedFetchRun(Base):
@@ -891,3 +933,63 @@ class SavedSearch(TimestampMixin, Base):
     @validates("name")
     def _normalize_name(self, _key: str, value: str) -> str:
         return value.strip()
+
+
+class ContentProcessingRun(Base):
+    """Audit/telemetry record for M16 content processing runs (hybrid RLS)."""
+
+    __tablename__ = "content_processing_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "mode IN ('pending', 'reprocess_all', 'single_item')",
+            name="mode_valid",
+        ),
+        CheckConstraint(
+            "status IN ('ok', 'partial', 'error')",
+            name="status_valid",
+        ),
+        CheckConstraint("items_scanned >= 0", name="items_scanned_non_negative"),
+        CheckConstraint("items_processed >= 0", name="items_processed_non_negative"),
+        CheckConstraint("items_failed >= 0", name="items_failed_non_negative"),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
+        Index("ix_content_processing_runs_started_at", "started_at"),
+        Index("ix_content_processing_runs_organization_id", "organization_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    triggered_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    mode: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    items_scanned: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    items_processed: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    items_failed: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -60,6 +60,8 @@ describe("M06 DashboardView", () => {
           critical_high_certin_advisories: 4,
           global_feed_items: 22,
           stale_sources: 2,
+          processed_intel_items: 18,
+          pending_processing_items: 4,
         },
         recent_audit_events: [
           {
@@ -107,6 +109,9 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("Global Feed Items")).toBeInTheDocument();
     expect(screen.getByText("22")).toBeInTheDocument();
     expect(screen.getByText("Stale Sources")).toBeInTheDocument();
+    expect(screen.getByText("Processed Items")).toBeInTheDocument();
+    expect(screen.getByText("18")).toBeInTheDocument();
+    expect(screen.getByText("Pending Processing")).toBeInTheDocument();
   });
 
   it("shows restricted audit notice for non-admin users", async () => {
@@ -128,6 +133,8 @@ describe("M06 DashboardView", () => {
           critical_high_certin_advisories: 0,
           global_feed_items: 0,
           stale_sources: 0,
+          processed_intel_items: 0,
+          pending_processing_items: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

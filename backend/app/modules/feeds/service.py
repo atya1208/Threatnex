@@ -13,6 +13,7 @@ from app.db.models import FeedFetchRun, IntelligenceItem, IntelligenceSource
 from app.modules.feeds.fetcher import FeedFetchError, fetch_feed_safely
 from app.modules.feeds.parsers import FeedParseError, parse_feed_payload
 from app.modules.global_feed.classifier import classify_intel_item
+from app.modules.processing.normalizer import process_content
 from app.modules.security.ssrf import ResolverFn, default_dns_resolver
 from app.modules.users.audit import record_audit_event
 
@@ -83,28 +84,41 @@ def ingest_source(
                 summary=item.summary,
                 raw_categories=item.raw_categories,
             )
-            db.add(
-                IntelligenceItem(
-                    organization_id=source.organization_id,
-                    source_id=source.id,
-                    source_name_snapshot=source.name,
-                    external_id=item.external_id,
-                    canonical_url=item.canonical_url,
-                    title=item.title,
-                    summary=item.summary,
-                    raw_categories=item.raw_categories,
-                    published_at=item.published_at,
-                    collected_at=collected_at,
-                    content_hash=item.content_hash,
-                    epistemic_label="source_claim",
-                    region=source.region,
-                    category=source.category,
-                    threat_type=classified.threat_type,
-                    severity_hint=classified.severity_hint,
-                    cve_ids=classified.cve_ids,
-                    triage_status="new",
-                )
+            intel_item = IntelligenceItem(
+                organization_id=source.organization_id,
+                source_id=source.id,
+                source_name_snapshot=source.name,
+                external_id=item.external_id,
+                canonical_url=item.canonical_url,
+                title=item.title,
+                summary=item.summary,
+                raw_categories=item.raw_categories,
+                published_at=item.published_at,
+                collected_at=collected_at,
+                content_hash=item.content_hash,
+                epistemic_label="source_claim",
+                region=source.region,
+                category=source.category,
+                threat_type=classified.threat_type,
+                severity_hint=classified.severity_hint,
+                cve_ids=classified.cve_ids,
+                triage_status="new",
             )
+            try:
+                proc = process_content(item.title, item.summary)
+                intel_item.normalized_title = proc.normalized_title
+                intel_item.cleaned_text = proc.cleaned_text
+                intel_item.normalized_fingerprint = proc.normalized_fingerprint
+                intel_item.extracted_iocs = proc.extracted_iocs
+                intel_item.mitre_techniques = proc.mitre_techniques
+                intel_item.word_count = proc.word_count
+                intel_item.cve_ids = sorted({*classified.cve_ids, *proc.cve_ids})
+                intel_item.processing_status = "processed"
+                intel_item.processor_version = proc.processor_version
+                intel_item.processed_at = collected_at
+            except Exception:
+                intel_item.processing_status = "failed"
+            db.add(intel_item)
             items_created += 1
 
         status = "ok"

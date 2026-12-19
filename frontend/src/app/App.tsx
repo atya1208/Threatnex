@@ -7,6 +7,7 @@ import { CertInView } from "../features/certin/CertInView";
 import { DashboardView } from "../features/dashboard/DashboardView";
 import { FeedsView } from "../features/feeds/FeedsView";
 import { GlobalFeedView } from "../features/global-feed/GlobalFeedView";
+import { ProcessingView } from "../features/processing/ProcessingView";
 import { SchemaInspectorPanel } from "../features/schema-inspector/SchemaInspectorPanel";
 import { SearchView } from "../features/search/SearchView";
 import { SettingsView } from "../features/settings/SettingsView";
@@ -26,6 +27,7 @@ type RouteId =
   | "certin"
   | "global-feed"
   | "search"
+  | "processing"
   | "schema"
   | "auth"
   | "users"
@@ -81,6 +83,12 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "Unified FTS & saved presets (M15)",
   },
   {
+    id: "processing",
+    label: "Content Processing",
+    protected: true,
+    subtitle: "Normalize & extract IOCs (M16)",
+  },
+  {
     id: "schema",
     label: "Schema & Migrations",
     protected: false,
@@ -121,6 +129,7 @@ function parseRouteFromHash(): RouteId {
     raw === "certin" ||
     raw === "global-feed" ||
     raw === "search" ||
+    raw === "processing" ||
     raw === "schema" ||
     raw === "auth" ||
     raw === "users" ||
@@ -287,7 +296,7 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="module-pill">Phase 2 Active · M01–M15 (v0.2.2)</span>
+          <span className="module-pill">Phase 2 Active · M01–M16 (v0.2.2)</span>
         </div>
       </aside>
 
@@ -382,6 +391,12 @@ export function App() {
             ) : (
               renderProtectedNotice("Intel Search")
             ))}
+          {route === "processing" &&
+            (currentUser ? (
+              <ProcessingView currentUser={currentUser} csrfToken={csrfToken} />
+            ) : (
+              renderProtectedNotice("Content Processing")
+            ))}
           {route === "schema" && <SchemaInspectorPanel />}
           {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
           {route === "users" &&
@@ -409,8 +424,8 @@ export function App() {
         </main>
 
         <footer className="footer-note shell-footer">
-          Phase 1 (M01–M10) &amp; Phase 2 M11–M15 (Intelligence Search Engine) active. Content
-          Processing Engine (M16+) remains paused awaiting owner review.
+          Phase 1 (M01–M10) &amp; Phase 2 M11–M16 (Content Processing Engine) active. Deduplication
+          &amp; Correlation (M17+) remains paused awaiting owner review.
         </footer>
       </div>
     </div>

@@ -19,6 +19,8 @@ interface DashboardSummary {
     critical_high_certin_advisories: number;
     global_feed_items: number;
     stale_sources: number;
+    processed_intel_items: number;
+    pending_processing_items: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -198,6 +200,14 @@ export function DashboardView({ currentUser }: DashboardViewProps) {
             <div className="meta-item">
               <dt>Stale Sources</dt>
               <dd>{data.kpis.stale_sources}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Processed Items</dt>
+              <dd>{data.kpis.processed_intel_items}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Pending Processing</dt>
+              <dd>{data.kpis.pending_processing_items}</dd>
             </div>
           </div>
 
