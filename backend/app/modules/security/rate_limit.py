@@ -4,14 +4,91 @@ import math
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app.core.errors import build_error_payload
 from app.core.logging import request_id_ctx
+
+IPAddress = IPv4Address | IPv6Address
+IPNetwork = IPv4Network | IPv6Network
+
+
+def parse_trusted_proxy_networks(
+    raw: str | Iterable[str] | None,
+) -> tuple[IPNetwork, ...]:
+    """Parse an explicit allowlist of trusted reverse-proxy CIDRs (empty = trust none)."""
+    if raw is None:
+        return ()
+    entries = raw.split(",") if isinstance(raw, str) else raw
+    networks: list[IPNetwork] = []
+    for entry in entries:
+        cleaned = str(entry).strip()
+        if not cleaned:
+            continue
+        networks.append(ip_network(cleaned, strict=False))
+    return tuple(networks)
+
+
+def _parse_ip(raw: str) -> IPAddress | None:
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    # Strip optional IPv6 brackets and :port on IPv4
+    if cleaned.startswith("[") and "]" in cleaned:
+        cleaned = cleaned[1 : cleaned.index("]")]
+    elif cleaned.count(":") == 1 and "." in cleaned:
+        cleaned = cleaned.split(":", 1)[0]
+    try:
+        return ip_address(cleaned)
+    except ValueError:
+        return None
+
+
+def _is_trusted_ip(addr: IPAddress, trusted_networks: tuple[IPNetwork, ...]) -> bool:
+    return any(addr in net for net in trusted_networks)
+
+
+def resolve_client_ip(
+    request: Request,
+    *,
+    trusted_proxy_networks: tuple[IPNetwork, ...] = (),
+) -> str:
+    """Resolve client IP safely, trusting X-Forwarded-For ONLY from explicitly trusted proxies.
+
+    Walks X-Forwarded-For right-to-left skipping trusted proxy hops so client-prepended
+    spoofed addresses are ignored. Falls back to request.client.host on missing/malformed
+    headers or when the immediate peer is not in trusted_proxy_networks.
+    """
+    peer_raw = request.client.host if request.client and request.client.host else ""
+    if not peer_raw:
+        return "unknown"
+
+    peer_ip = _parse_ip(peer_raw)
+    if peer_ip is None or not trusted_proxy_networks:
+        return peer_raw
+
+    if not _is_trusted_ip(peer_ip, trusted_proxy_networks):
+        return str(peer_ip)
+
+    xff = request.headers.get("x-forwarded-for", "")
+    if not xff.strip():
+        return str(peer_ip)
+
+    hops = [part.strip() for part in xff.split(",") if part.strip()]
+    for hop in reversed(hops):
+        hop_ip = _parse_ip(hop)
+        if hop_ip is None:
+            # Malformed hop: stop trusting further left and fall back safely to peer IP.
+            return str(peer_ip)
+        if not _is_trusted_ip(hop_ip, trusted_proxy_networks):
+            return str(hop_ip)
+
+    return str(peer_ip)
 
 
 @dataclass(frozen=True)
@@ -106,9 +183,13 @@ class SlidingWindowRateLimiter:
 
 
 def default_client_key(request: Request) -> str:
-    """Derive a safe loopback/client key without trusting spoofable forwarding headers."""
-    client_host = request.client.host if request.client else "unknown"
-    return f"{client_host}:{request.url.path}"
+    """Derive a safe client key honoring opt-in trusted proxy CIDRs from app settings."""
+    app_obj = request.scope.get("app")
+    settings = getattr(getattr(app_obj, "state", None), "settings", None)
+    raw_cidrs = getattr(settings, "trusted_proxy_cidrs", "") if settings is not None else ""
+    trusted = parse_trusted_proxy_networks(raw_cidrs) if raw_cidrs else ()
+    client_ip = resolve_client_ip(request, trusted_proxy_networks=trusted)
+    return f"{client_ip}:{request.url.path}"
 
 
 def make_rate_limit_dependency(

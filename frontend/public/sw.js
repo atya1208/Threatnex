@@ -1,7 +1,14 @@
 // THREATNEX Safe Offline App-Shell Service Worker (M45)
 // SECURITY RULE: NEVER cache /api/, auth, or non-GET threat intelligence payloads.
 const SHELL_CACHE = "threatnex-shell-v1";
-const SHELL_ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/icons/threatnex-icon.svg"];
+const SHELL_ASSETS = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/icons/threatnex-icon.svg",
+  "/icons/threatnex-192.png",
+  "/icons/threatnex-512.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

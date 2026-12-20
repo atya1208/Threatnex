@@ -68,6 +68,7 @@ Never commit `.env` files or secrets to Git. Set these in your host's secret man
 | `THREATNEX_ENV` | `prod` — accepted values: `dev`, `test`, `prod` (`backend/app/core/config.py:112`). Setting `prod` **automatically** enables `Strict-Transport-Security` (HSTS) and `Secure` flags on session/CSRF cookies (`auth/router.py`, `security/headers.py`). Do **not** use `production` (rejected at startup). |
 | `DATABASE_URL` *(or `THREATNEX_DATABASE_URL`)* | `postgresql+psycopg://threatnex_app:<PASS>@<HOST>/neondb?sslmode=require` (both names accepted via `AliasChoices`) |
 | `THREATNEX_CORS_ORIGINS` | `https://your-frontend.pages.dev` (exact origin, comma-separated, no `*`; `THREATNEX_` prefix is required) |
+| `THREATNEX_TRUSTED_PROXY_CIDRS` | *(Optional, default empty = trust none)* Comma-separated CIDRs of your reverse proxy (e.g. `127.0.0.1/32` for local Caddy/Nginx). Required behind a reverse proxy so `SlidingWindowRateLimiter` identifies real client IPs without trusting spoofed `X-Forwarded-For` headers. |
 | *(Optional)* Provider keys | Referenced **only** by uppercase env var name in DB (`ABUSECH_AUTH_KEY`, etc.) |
 
 > **Session cookie note:** There is no separate `SESSION_COOKIE_SECURE` setting in `Settings`. Cookie `Secure` flags (`HttpOnly`, `SameSite=Lax`, `Secure`) are derived strictly from `THREATNEX_ENV=prod`. Always terminate HTTPS in front of FastAPI when running with `THREATNEX_ENV=prod`.

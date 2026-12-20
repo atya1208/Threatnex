@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ipaddress import ip_network
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -114,6 +115,9 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, ge=1024, le=65535)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
+    # Opt-in comma-separated CIDR allowlist of reverse proxies trusted to set X-Forwarded-For.
+    # Empty by default so forwarded headers from direct/untrusted peers are NEVER trusted.
+    trusted_proxy_cidrs: str = ""
 
     # Database configuration (supports standard DATABASE_* and THREATNEX_DATABASE_* env vars)
     database_url: SecretStr | None = Field(
@@ -201,6 +205,22 @@ class Settings(BaseSettings):
     @classmethod
     def validate_database_url(cls, value: Any) -> SecretStr | None:
         return validate_database_url_value(value)
+
+    @field_validator("trusted_proxy_cidrs")
+    @classmethod
+    def validate_trusted_proxy_cidrs(cls, value: str) -> str:
+        raw = value.strip()
+        if not raw:
+            return ""
+        normalized: list[str] = []
+        for item in raw.split(","):
+            entry = item.strip()
+            if not entry:
+                continue
+            # Raises ValueError cleanly on invalid CIDR/IP entries
+            net = ip_network(entry, strict=False)
+            normalized.append(str(net))
+        return ",".join(normalized)
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -20,7 +20,10 @@ describe("M45 PWA Release & Offline Safety", () => {
     expect(manifest.display).toBe("standalone");
     expect(manifest.background_color).toBe("#0b1220");
     expect(manifest.theme_color).toBe("#0b1220");
-    expect(manifest.icons[0].src).toBe("/icons/threatnex-icon.svg");
+    const srcs = manifest.icons.map((i) => i.src);
+    expect(srcs).toContain("/icons/threatnex-192.png");
+    expect(srcs).toContain("/icons/threatnex-512.png");
+    expect(srcs).toContain("/icons/threatnex-icon.svg");
     expect(iconRaw).toContain("<svg");
     expect(iconRaw).toContain("THREATNEX");
   });
