@@ -40,6 +40,7 @@ class StixImportRequest(BaseModel):
     bundle: dict[str, object]
     domain: MitreDomain = "enterprise"
     attack_version: str = Field(default="v20.1", min_length=1, max_length=32)
+    dry_run: bool = False
 
 
 class StixImportResponse(BaseModel):
@@ -48,6 +49,24 @@ class StixImportResponse(BaseModel):
     subtechniques_upserted: int
     skipped_objects: int
     attack_version: str
+    dry_run: bool = False
+    tactics_created: int = 0
+    tactics_updated: int = 0
+    techniques_created: int = 0
+    techniques_updated: int = 0
+    subtechniques_created: int = 0
+    subtechniques_updated: int = 0
+    duplicate_objects: int = 0
+    older_version_skipped: int = 0
+    unchanged_objects: int = 0
+    revoked_count: int = 0
+    deprecated_count: int = 0
+    relationships_valid: int = 0
+    relationships_missing_target: int = 0
+    duplicate_relationships: int = 0
+    supported_object_counts: dict[str, int] = Field(default_factory=dict)
+    unsupported_object_counts: dict[str, int] = Field(default_factory=dict)
+    failed_objects: list[str] = Field(default_factory=list)
 
 
 class CreateMitreMappingRequest(BaseModel):

@@ -35,7 +35,7 @@ from app.modules.mitre.catalog_seed import (
 )
 from app.modules.mitre.schemas import CreateMitreMappingRequest
 from app.modules.mitre.service import create_mitre_mapping, seed_starter_catalog
-from app.modules.mitre.stix_importer import import_stix_bundle
+from app.modules.mitre.stix_importer import import_stix_bundle, import_stix_bundle_detailed
 from app.modules.security.crypto import hash_token_sha256
 
 mitre_router = importlib.import_module("app.modules.mitre.router")
@@ -314,3 +314,152 @@ def test_no_leak_scoping_ssrf_and_rbac_on_mappings(monkeypatch: pytest.MonkeyPat
         ).status_code
         == 403
     )
+
+
+def test_stix_importer_detailed_version_guard_dedup_relationships_and_dry_run() -> None:
+    existing_newer = MitreTechnique(
+        technique_id="T1059",
+        domain="enterprise",
+        name="Command and Scripting Interpreter",
+        tactic_ids=["TA0002"],
+        platforms=["Windows"],
+        attack_version="v20.1",
+        catalog_source="stix_import",
+        is_subtechnique=False,
+        is_deprecated=False,
+        is_revoked=False,
+    )
+    db = MagicMock()
+    db.execute.side_effect = [_Res(rows=[]), _Res(rows=[existing_newer])]
+
+    bundle = {
+        "type": "bundle",
+        "spec_version": "2.1",
+        "id": "bundle--gap07",
+        "objects": [
+            {
+                "type": "x-mitre-tactic",
+                "id": "x-mitre-tactic--1",
+                "name": "Execution",
+                "x_mitre_shortname": "execution",
+                "external_references": [{"source_name": "mitre-attack", "external_id": "TA0002"}],
+            },
+            {
+                "type": "attack-pattern",
+                "id": "attack-pattern--1",
+                "name": "Old Name Should Be Skipped",
+                "x_mitre_is_subtechnique": False,
+                "external_references": [{"source_name": "mitre-attack", "external_id": "T1059"}],
+            },
+            # Duplicate STIX ID
+            {
+                "type": "attack-pattern",
+                "id": "attack-pattern--1",
+                "name": "Duplicate Entry",
+                "external_references": [{"source_name": "mitre-attack", "external_id": "T1059"}],
+            },
+            # Valid new sub-technique with detection guidance + revoked flag
+            {
+                "type": "attack-pattern",
+                "id": "attack-pattern--2",
+                "name": "PowerShell",
+                "x_mitre_is_subtechnique": True,
+                "revoked": True,
+                "x_mitre_deprecated": True,
+                "x_mitre_detection": "Monitor Script Block Logging.",
+                "x_mitre_data_sources": ["Command: Command Execution"],
+                "kill_chain_phases": [
+                    {"kill_chain_name": "mitre-attack", "phase_name": "execution"}
+                ],
+                "external_references": [
+                    {"source_name": "mitre-attack", "external_id": "T1059.001"}
+                ],
+            },
+            # Relationships: 1 valid, 1 duplicate, 1 missing target
+            {
+                "type": "relationship",
+                "id": "relationship--1",
+                "relationship_type": "subtechnique-of",
+                "source_ref": "attack-pattern--2",
+                "target_ref": "attack-pattern--1",
+            },
+            {
+                "type": "relationship",
+                "id": "relationship--2",
+                "relationship_type": "subtechnique-of",
+                "source_ref": "attack-pattern--2",
+                "target_ref": "attack-pattern--1",
+            },
+            {
+                "type": "relationship",
+                "id": "relationship--3",
+                "relationship_type": "uses",
+                "source_ref": "attack-pattern--2",
+                "target_ref": "malware--missing",
+            },
+            # Unsupported custom type must be reported, never silently dropped
+            {"type": "x-custom-vendor-object", "id": "x-custom-vendor-object--1"},
+        ],
+    }
+
+    # Older v14.0 bundle: dry_run=True -> zero db.add/flush calls!
+    rep = import_stix_bundle_detailed(
+        db, bundle=bundle, domain="enterprise", attack_version="v14.0", dry_run=True
+    )
+    assert rep.dry_run is True
+    assert rep.tactics_created == 1
+    assert rep.subtechniques_created == 1
+    assert rep.duplicate_objects == 1
+    assert rep.older_version_skipped == 1
+    assert rep.revoked_count == 1
+    assert rep.deprecated_count == 1
+    assert rep.relationships_valid == 1
+    assert rep.duplicate_relationships == 1
+    assert rep.relationships_missing_target == 1
+    assert rep.unsupported_object_counts == {"x-custom-vendor-object": 1}
+    db.add.assert_not_called()
+    db.flush.assert_not_called()
+
+    # Reject wrong STIX spec_version
+    with pytest.raises(HTTPException) as exc:
+        import_stix_bundle_detailed(
+            db,
+            bundle={"type": "bundle", "spec_version": "2.0", "objects": []},
+            domain="enterprise",
+            attack_version="v20.1",
+        )
+    assert exc.value.status_code == 422
+
+
+def test_stix_import_populates_detection_guidance_and_is_idempotent() -> None:
+    db = MagicMock()
+    db.execute.side_effect = [_Res(rows=[]), _Res(rows=[])]
+    bundle = {
+        "type": "bundle",
+        "spec_version": "2.1",
+        "objects": [
+            {
+                "type": "attack-pattern",
+                "id": "attack-pattern--guide",
+                "name": "Process Injection",
+                "x_mitre_detection": "Monitor CreateRemoteThread calls.",
+                "x_mitre_data_sources": ["Process: OS API Execution"],
+                "external_references": [{"source_name": "mitre-attack", "external_id": "T1055"}],
+            }
+        ],
+    }
+    r1 = import_stix_bundle_detailed(db, bundle=bundle, domain="enterprise", attack_version="v20.1")
+    assert r1.techniques_created == 1
+    added_row = db.add.call_args[0][0]
+    assert "CreateRemoteThread" in added_row.detection_guidance
+    assert "Process: OS API Execution" in added_row.detection_guidance
+
+    # Re-importing exact same bundle -> unchanged_objects == 1, 0 created/updated
+    db2 = MagicMock()
+    db2.execute.side_effect = [_Res(rows=[]), _Res(rows=[added_row])]
+    r2 = import_stix_bundle_detailed(
+        db2, bundle=bundle, domain="enterprise", attack_version="v20.1"
+    )
+    assert r2.techniques_created == 0
+    assert r2.techniques_updated == 0
+    assert r2.unchanged_objects == 1

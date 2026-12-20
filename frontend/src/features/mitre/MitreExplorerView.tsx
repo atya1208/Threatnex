@@ -124,6 +124,27 @@ export function MitreExplorerView({ currentUser, csrfToken }: MitreExplorerViewP
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dryRunImport, setDryRunImport] = useState(false);
+  const [importSummary, setImportSummary] = useState<{
+    dry_run?: boolean;
+    attack_version?: string;
+    tactics_created?: number;
+    tactics_updated?: number;
+    techniques_created?: number;
+    techniques_updated?: number;
+    subtechniques_created?: number;
+    subtechniques_updated?: number;
+    duplicate_objects?: number;
+    older_version_skipped?: number;
+    unchanged_objects?: number;
+    revoked_count?: number;
+    deprecated_count?: number;
+    relationships_valid?: number;
+    relationships_missing_target?: number;
+    duplicate_relationships?: number;
+    unsupported_object_counts?: Record<string, number>;
+    failed_objects?: string[];
+  } | null>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -235,21 +256,49 @@ export function MitreExplorerView({ currentUser, csrfToken }: MitreExplorerViewP
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
         credentials: "include",
-        body: JSON.stringify({ bundle: parsed, domain: "enterprise", attack_version: "v20.1" }),
+        body: JSON.stringify({
+          bundle: parsed,
+          domain: "enterprise",
+          attack_version: "v20.1",
+          dry_run: dryRunImport,
+        }),
       });
       const body = (await resp.json().catch(() => null)) as {
         tactics_upserted?: number;
         techniques_upserted?: number;
         subtechniques_upserted?: number;
+        dry_run?: boolean;
+        attack_version?: string;
+        tactics_created?: number;
+        tactics_updated?: number;
+        techniques_created?: number;
+        techniques_updated?: number;
+        subtechniques_created?: number;
+        subtechniques_updated?: number;
+        duplicate_objects?: number;
+        older_version_skipped?: number;
+        unchanged_objects?: number;
+        revoked_count?: number;
+        deprecated_count?: number;
+        relationships_valid?: number;
+        relationships_missing_target?: number;
+        duplicate_relationships?: number;
+        unsupported_object_counts?: Record<string, number>;
+        failed_objects?: string[];
         detail?: string;
       } | null;
       if (!resp.ok) throw new Error(body?.detail || `STIX import failed (HTTP ${resp.status}).`);
       if (!isMountedRef.current) return;
+      setImportSummary(body);
       setNotice(
-        `Imported STIX bundle: ${body?.tactics_upserted ?? 0} tactics, ` +
-          `${body?.techniques_upserted ?? 0} techniques, ${body?.subtechniques_upserted ?? 0} sub-techniques.`
+        `${body?.dry_run ? "Dry-run validated" : "Imported"} STIX bundle: ` +
+          `${body?.tactics_upserted ?? 0} tactics, ` +
+          `${body?.techniques_upserted ?? 0} techniques, ` +
+          `${body?.subtechniques_upserted ?? 0} sub-techniques.`
       );
-      await loadMatrix();
+      if (!body?.dry_run) {
+        await loadMatrix();
+      }
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof Error ? err.message : "Invalid STIX JSON file.");
@@ -345,6 +394,14 @@ export function MitreExplorerView({ currentUser, csrfToken }: MitreExplorerViewP
             >
               Seed Starter Catalog
             </button>
+            <label className="revision-meta" style={{ display: "inline-flex", gap: "0.35rem", alignItems: "center" }}>
+              <input
+                type="checkbox"
+                checked={dryRunImport}
+                onChange={(e) => setDryRunImport(e.target.checked)}
+              />
+              Dry-run only
+            </label>
             <label className="action-btn action-btn-compact" style={{ cursor: "pointer" }}>
               Import Local STIX JSON
               <input
@@ -369,6 +426,43 @@ export function MitreExplorerView({ currentUser, csrfToken }: MitreExplorerViewP
         <div className="ok-box" role="status">
           {notice}
         </div>
+      )}
+      {importSummary && (
+        <section className="sub-card" aria-label="STIX import summary">
+          <h3 className="sub-card-title">
+            STIX Import Summary {importSummary.dry_run ? "(Dry-Run — No DB Writes)" : ""}
+          </h3>
+          <div className="meta-grid">
+            <span>Created: {(importSummary.tactics_created ?? 0) + (importSummary.techniques_created ?? 0) + (importSummary.subtechniques_created ?? 0)}</span>
+            <span>Updated: {(importSummary.tactics_updated ?? 0) + (importSummary.techniques_updated ?? 0) + (importSummary.subtechniques_updated ?? 0)}</span>
+            <span>Unchanged: {importSummary.unchanged_objects ?? 0}</span>
+            <span>Duplicates skipped: {importSummary.duplicate_objects ?? 0}</span>
+            <span>Older version skipped: {importSummary.older_version_skipped ?? 0}</span>
+            <span>Revoked: {importSummary.revoked_count ?? 0}</span>
+            <span>Deprecated: {importSummary.deprecated_count ?? 0}</span>
+            <span>Valid relationships: {importSummary.relationships_valid ?? 0}</span>
+            <span>Missing rel targets: {importSummary.relationships_missing_target ?? 0}</span>
+            <span>Duplicate rels: {importSummary.duplicate_relationships ?? 0}</span>
+          </div>
+          {importSummary.unsupported_object_counts &&
+            Object.keys(importSummary.unsupported_object_counts).length > 0 && (
+              <p className="revision-meta">
+                Unsupported types reported:{" "}
+                {Object.entries(importSummary.unsupported_object_counts)
+                  .map(([k, v]) => `${k} (${v})`)
+                  .join(", ")}
+              </p>
+            )}
+          {importSummary.failed_objects && importSummary.failed_objects.length > 0 && (
+            <ul className="revision-list">
+              {importSummary.failed_objects.map((msg, i) => (
+                <li key={i} className="revision-meta">
+                  {msg}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       {currentUser && (

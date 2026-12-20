@@ -47,7 +47,7 @@ from app.modules.mitre.service import (
     create_mitre_mapping,
     seed_starter_catalog,
 )
-from app.modules.mitre.stix_importer import import_stix_bundle
+from app.modules.mitre.stix_importer import import_stix_bundle_detailed
 from app.modules.users.audit import record_audit_event
 from app.modules.users.rbac import Permission, require_permission
 
@@ -224,35 +224,58 @@ def post_import_stix(
     _sess, user = auth
     assert user.organization_id is not None
     _bind_context(db, user)
-    ta_cnt, tech_cnt, sub_cnt, skipped = import_stix_bundle(
+    rep = import_stix_bundle_detailed(
         db,
         bundle=payload.bundle,
         domain=payload.domain,
         attack_version=payload.attack_version,
         org_id=None,
+        dry_run=payload.dry_run,
     )
-    record_audit_event(
-        db,
-        organization_id=user.organization_id,
-        actor_user_id=user.id,
-        action="mitre.catalog_imported",
-        target_type="mitre_catalog",
-        target_id=payload.attack_version,
-        details={
-            "domain": payload.domain,
-            "tactics_upserted": ta_cnt,
-            "techniques_upserted": tech_cnt,
-            "subtechniques_upserted": sub_cnt,
-            "skipped_objects": skipped,
-        },
-    )
-    db.commit()
+    if not payload.dry_run:
+        record_audit_event(
+            db,
+            organization_id=user.organization_id,
+            actor_user_id=user.id,
+            action="mitre.catalog_imported",
+            target_type="mitre_catalog",
+            target_id=payload.attack_version,
+            details={
+                "domain": payload.domain,
+                "tactics_upserted": rep.tactics_upserted,
+                "techniques_upserted": rep.techniques_upserted,
+                "subtechniques_upserted": rep.subtechniques_upserted,
+                "skipped_objects": rep.skipped_objects,
+                "duplicate_objects": rep.duplicate_objects,
+                "older_version_skipped": rep.older_version_skipped,
+                "relationships_valid": rep.relationships_valid,
+            },
+        )
+        db.commit()
     return StixImportResponse(
-        tactics_upserted=ta_cnt,
-        techniques_upserted=tech_cnt,
-        subtechniques_upserted=sub_cnt,
-        skipped_objects=skipped,
-        attack_version=payload.attack_version,
+        tactics_upserted=rep.tactics_upserted,
+        techniques_upserted=rep.techniques_upserted,
+        subtechniques_upserted=rep.subtechniques_upserted,
+        skipped_objects=rep.skipped_objects,
+        attack_version=rep.attack_version,
+        dry_run=rep.dry_run,
+        tactics_created=rep.tactics_created,
+        tactics_updated=rep.tactics_updated,
+        techniques_created=rep.techniques_created,
+        techniques_updated=rep.techniques_updated,
+        subtechniques_created=rep.subtechniques_created,
+        subtechniques_updated=rep.subtechniques_updated,
+        duplicate_objects=rep.duplicate_objects,
+        older_version_skipped=rep.older_version_skipped,
+        unchanged_objects=rep.unchanged_objects,
+        revoked_count=rep.revoked_count,
+        deprecated_count=rep.deprecated_count,
+        relationships_valid=rep.relationships_valid,
+        relationships_missing_target=rep.relationships_missing_target,
+        duplicate_relationships=rep.duplicate_relationships,
+        supported_object_counts=rep.supported_object_counts,
+        unsupported_object_counts=rep.unsupported_object_counts,
+        failed_objects=rep.failed_objects,
     )
 
 
