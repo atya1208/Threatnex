@@ -33,11 +33,11 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
     assert db_cfg["connect_timeout_seconds"] == 5
 
     migrations = body["migrations"]
-    assert migrations["head_revision"] == "20261219_0031"
-    assert migrations["total_revisions"] == 31
+    assert migrations["head_revision"] == "20261219_0032"
+    assert migrations["total_revisions"] == 32
     assert migrations["live_state"] == "not_verified_live"
-    assert migrations["revisions"][0]["revision"] == "20261219_0031"
-    assert migrations["revisions"][0]["down_revision"] == "20261219_0030"
+    assert migrations["revisions"][0]["revision"] == "20261219_0032"
+    assert migrations["revisions"][0]["down_revision"] == "20261219_0031"
     assert migrations["revisions"][0]["is_head"] is True
 
     table_names = [t["name"] for t in body["tables"]]
@@ -77,6 +77,8 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
         "mitre_mappings",
         "mitre_tactics",
         "mitre_techniques",
+        "notification_rules",
+        "notifications",
         "organizations",
         "report_evidence_links",
         "report_export_jobs",

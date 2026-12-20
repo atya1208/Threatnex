@@ -39,6 +39,12 @@ export default defineConfig({
           if (id.includes("/features/stix-taxii/")) {
             return "p6-stix";
           }
+          if (id.includes("/features/analytics/")) {
+            return "p6-analytics";
+          }
+          if (id.includes("/features/notifications/")) {
+            return "p6-notifications";
+          }
           if (
             id.includes("/features/iocs/") ||
             id.includes("/features/ioc-imports/") ||

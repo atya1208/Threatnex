@@ -4653,3 +4653,105 @@ class StixExchangeRun(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class NotificationRule(TimestampMixin, Base):
+    """Org-private notification alert rule (M43)."""
+
+    __tablename__ = "notification_rules"
+    __table_args__ = (
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        CheckConstraint(
+            "event_type IN ('critical_certin', 'kev_vuln', 'high_risk_ioc', "
+            "'failing_source', 'ai_draft_pending', 'stix_poll_error', 'correlation_confirmed')",
+            name="event_type_valid",
+        ),
+        CheckConstraint(
+            "min_severity IN ('info', 'low', 'medium', 'high', 'critical')",
+            name="min_severity_valid",
+        ),
+        CheckConstraint("channel IN ('in_app', 'webhook_env')", name="channel_valid"),
+        CheckConstraint(
+            "secret_env_var_name IS NULL OR secret_env_var_name ~ '^[A-Z][A-Z0-9_]{2,63}$'",
+            name="env_var_format",
+        ),
+        Index("uq_notif_rules_org_name", "organization_id", "name", unique=True),
+        Index("ix_notif_rules_org_enabled_event", "organization_id", "is_enabled", "event_type"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    min_severity: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="high", server_default=text("'high'")
+    )
+    channel: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="in_app", server_default=text("'in_app'")
+    )
+    webhook_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    secret_env_var_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class Notification(Base):
+    """Org-private in-app or webhook notification record (M43)."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint("btrim(message) <> ''", name="message_not_blank"),
+        CheckConstraint(
+            "severity IN ('info', 'low', 'medium', 'high', 'critical')",
+            name="severity_valid",
+        ),
+        CheckConstraint(
+            "delivery_status IN ('in_app_unread', 'in_app_read', 'webhook_sent', 'webhook_failed')",
+            name="delivery_status_valid",
+        ),
+        Index("ix_notif_org_status_created", "organization_id", "delivery_status", "created_at"),
+        Index("ix_notif_org_created", "organization_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    rule_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("notification_rules.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    event_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_type: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    delivery_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="in_app_unread", server_default=text("'in_app_unread'")
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    read_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

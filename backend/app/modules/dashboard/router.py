@@ -32,6 +32,7 @@ from app.db.models import (
     IOCRiskAssessment,
     MalwareFamily,
     MitreMapping,
+    Notification,
     StixExchangeRun,
     ThreatActor,
     ThreatReport,
@@ -112,6 +113,7 @@ def get_dashboard_summary(
                 "ai_drafts_pending_review": 0,
                 "local_ai_status": "unknown",
                 "stix_exchange_runs_total": 0,
+                "unread_notifications": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -542,6 +544,14 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    unread_notifications = int(
+        db.execute(
+            select(func.count(Notification.id))
+            .where(Notification.organization_id == org_id)
+            .where(Notification.delivery_status == "in_app_unread")
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -633,6 +643,7 @@ def get_dashboard_summary(
             "ai_drafts_pending_review": ai_drafts_pending_review,
             "local_ai_status": local_ai_status,
             "stix_exchange_runs_total": stix_exchange_runs_total,
+            "unread_notifications": unread_notifications,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

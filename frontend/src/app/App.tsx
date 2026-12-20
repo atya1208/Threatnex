@@ -103,6 +103,16 @@ const StixTaxiiView = lazy(() =>
     default: m.StixTaxiiView,
   }))
 );
+const AnalyticsView = lazy(() =>
+  import("../features/analytics/AnalyticsView").then((m) => ({
+    default: m.AnalyticsView,
+  }))
+);
+const NotificationsView = lazy(() =>
+  import("../features/notifications/NotificationsView").then((m) => ({
+    default: m.NotificationsView,
+  }))
+);
 const ProcessingView = lazy(() =>
   import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
 );
@@ -178,6 +188,8 @@ type RouteId =
   | "threat-correlation"
   | "ai-assistant"
   | "stix-taxii"
+  | "analytics"
+  | "notifications"
   | "hunting-room"
   | "reports"
   | "schema"
@@ -401,6 +413,22 @@ const NAV_ITEMS: NavItem[] = [
     protected: true,
     subtitle: "STIX 2.1 bundles & TAXII 2.1 (M40–M41)",
     icon: IconGlobe,
+  },
+  {
+    id: "analytics",
+    group: "Reporting",
+    label: "Analytics",
+    protected: true,
+    subtitle: "Trends, reliability & CSV (M42)",
+    icon: IconActivity,
+  },
+  {
+    id: "notifications",
+    group: "System",
+    label: "Notifications",
+    protected: true,
+    subtitle: "Alert rules & webhooks (M43)",
+    icon: IconAlertTriangle,
   },
   // Hunting
   {
@@ -1068,6 +1096,18 @@ export function App() {
                 ) : (
                   renderProtectedNotice("STIX 2.1 & TAXII 2.1 Exchange")
                 ))}
+              {route === "analytics" &&
+                (currentUser ? (
+                  <AnalyticsView />
+                ) : (
+                  renderProtectedNotice("Advanced Analytics")
+                ))}
+              {route === "notifications" &&
+                (currentUser ? (
+                  <NotificationsView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Notification Engine")
+                ))}
               {route === "hunting-room" &&
                 (currentUser ? (
                   <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
@@ -1108,7 +1148,7 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M41 · P1–P5 Complete · P6.4 STIX 2.1 &amp; TAXII 2.1 · M42–M43 next.
+            THREATNEX M01–M43 · P1–P5 Complete · P6.5 Analytics &amp; Notifications · M44–M45 next.
           </footer>
         </div>
       </div>

@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1.health import router as health_router
 from app.api.v1.system import router as system_router
 from app.modules.ai_assistant.router import router as ai_assistant_router
+from app.modules.analytics.router import router as analytics_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.bookmarks.router import router as bookmarks_router
@@ -21,6 +22,7 @@ from app.modules.ioc_imports.router import router as ioc_imports_router
 from app.modules.iocs.router import router as iocs_router
 from app.modules.malware.router import router as malware_router
 from app.modules.mitre.router import router as mitre_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.processing.router import router as processing_router
 from app.modules.recommendations.router import router as recommendations_router
 from app.modules.reports.router import router as reports_router
@@ -39,6 +41,7 @@ api_v1_router = APIRouter()
 api_v1_router.include_router(health_router)
 api_v1_router.include_router(system_router)
 api_v1_router.include_router(ai_assistant_router)
+api_v1_router.include_router(analytics_router)
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(bookmarks_router)
 api_v1_router.include_router(campaigns_router)
@@ -56,6 +59,7 @@ api_v1_router.include_router(ioc_imports_router)
 api_v1_router.include_router(iocs_router)
 api_v1_router.include_router(malware_router)
 api_v1_router.include_router(mitre_router)
+api_v1_router.include_router(notifications_router)
 api_v1_router.include_router(processing_router)
 api_v1_router.include_router(recommendations_router)
 api_v1_router.include_router(reports_router)
