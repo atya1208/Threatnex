@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
+import { LocalFileHasherCard } from "./LocalFileHasherCard";
 
 type IOCType = "ipv4" | "ipv6" | "domain" | "url" | "md5" | "sha1" | "sha256" | "email";
 type IOCStatus =
@@ -460,7 +461,17 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
           </div>
 
           {canManage && (
-            <form className="sub-card auth-form" onSubmit={(e) => void handleCreate(e)}>
+            <>
+              <LocalFileHasherCard
+                onUseHash={(iocType, digest, fileName) => {
+                  setNewType(iocType);
+                  setNewValue(digest);
+                  if (!newSourceName.trim()) {
+                    setNewSourceName(`local-file-hash:${fileName}`);
+                  }
+                }}
+              />
+              <form className="sub-card auth-form" onSubmit={(e) => void handleCreate(e)}>
               <h3 className="sub-card-title">Add Indicator of Compromise</h3>
               <div className="filter-row">
                 <label className="form-field">
@@ -610,6 +621,7 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
                 </button>
               </div>
             </form>
+            </>
           )}
 
           <div className="filter-row">
