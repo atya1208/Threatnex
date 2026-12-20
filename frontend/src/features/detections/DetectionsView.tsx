@@ -4,6 +4,23 @@ import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/St
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
+interface ValidationDiagnostic {
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  suggestion: string;
+  line: number | null;
+  column: number | null;
+}
+
+interface DetectionValidationResult {
+  rule_format: string;
+  status: "valid" | "valid_with_warnings" | "invalid";
+  parser_mode: string;
+  limitation_note: string;
+  diagnostics: ValidationDiagnostic[];
+}
+
 interface DetectionRuleItem {
   id: string;
   rule_code: string;
@@ -18,10 +35,26 @@ interface DetectionRuleItem {
   linked_entity_type: string;
   linked_entity_id: string | null;
   author_notes: string | null;
+  validation_status?: "valid" | "valid_with_warnings" | "invalid";
   validation_warnings: string[];
+  validation_diagnostics?: ValidationDiagnostic[];
   created_at: string;
   updated_at: string;
 }
+
+const VALIDATION_LABEL: Record<"valid" | "valid_with_warnings" | "invalid", string> = {
+  valid: "Valid",
+  valid_with_warnings: "Valid with warnings",
+  invalid: "Invalid",
+};
+
+const EXPORT_EXT_OPTIONS: Record<string, string[]> = {
+  yara: ["yar", "yara"],
+  sigma: ["yml", "yaml"],
+  snort: ["rules"],
+  suricata: ["rules"],
+  kql_hunt: ["kql"],
+};
 
 interface DetectionsViewProps {
   currentUser: AuthUser;
@@ -67,6 +100,8 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
   const [linkedType, setLinkedType] = useState<string>("none");
   const [linkedId, setLinkedId] = useState("");
   const [ruleContent, setRuleContent] = useState("");
+  const [validating, setValidating] = useState(false);
+  const [draftValidation, setDraftValidation] = useState<DetectionValidationResult | null>(null);
 
   const loadRules = useCallback(async () => {
     setLoading(true);
@@ -135,12 +170,43 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
       setMitreInput("");
       setRuleContent("");
       setLinkedId("");
+      setDraftValidation(null);
       setNotice(`Created detection rule ${created.rule_code}.`);
       await loadRules();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create detection rule.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleValidateDraft = async () => {
+    setValidating(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`${apiBase}/api/v1/detections/validate`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+        },
+        body: JSON.stringify({
+          rule_format: ruleFormat,
+          rule_content: ruleContent,
+        }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { detail?: string } | null;
+        throw new Error(body?.detail ?? `Validation request failed (HTTP ${res.status}).`);
+      }
+      const report = (await res.json()) as DetectionValidationResult;
+      setDraftValidation(report);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Validation failed.");
+    } finally {
+      setValidating(false);
     }
   };
 
@@ -326,10 +392,40 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
             />
           </label>
           <div className="action-row">
+            <button
+              type="button"
+              className="action-btn action-btn-secondary"
+              disabled={validating || busy || !ruleContent.trim()}
+              onClick={() => void handleValidateDraft()}
+            >
+              {validating ? "Validating..." : "Validate Draft"}
+            </button>
             <button type="submit" className="action-btn" disabled={busy}>
               Save Rule
             </button>
           </div>
+          {draftValidation && (
+            <div className="sub-card" role="status" aria-label="Draft validation diagnostics">
+              <div className="sub-card-header">
+                <strong>Validation Status: {VALIDATION_LABEL[draftValidation.status]}</strong>
+                <span className="tiny-pill tiny-pill-muted">{draftValidation.parser_mode}</span>
+              </div>
+              <p className="revision-meta">{draftValidation.limitation_note}</p>
+              {draftValidation.diagnostics.length === 0 ? (
+                <p className="revision-meta">No structural issues detected.</p>
+              ) : (
+                <ul className="revision-list">
+                  {draftValidation.diagnostics.map((d, idx) => (
+                    <li key={`${d.code}-${idx}`} className="revision-meta">
+                      <strong>[{d.severity.toUpperCase()}]</strong>
+                      {d.line !== null ? ` L${d.line}${d.column !== null ? `:C${d.column}` : ""}` : ""}{" "}
+                      {d.message} — <em>{d.suggestion}</em>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </form>
       )}
 
@@ -430,14 +526,34 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
                   ATT&amp;CK: {selected.mitre_technique_ids.join(", ")}
                 </p>
               )}
-              {selected.validation_warnings.length > 0 && (
-                <ul className="revision-list">
-                  {selected.validation_warnings.map((w, idx) => (
-                    <li key={idx} className="revision-meta">
-                      Warning: {w}
+              {selected.validation_status && (
+                <p className="revision-meta">
+                  Validation:{" "}
+                  <span className="tiny-pill">
+                    {VALIDATION_LABEL[selected.validation_status]}
+                  </span>
+                </p>
+              )}
+              {selected.validation_diagnostics && selected.validation_diagnostics.length > 0 ? (
+                <ul className="revision-list" aria-label="Rule validation diagnostics">
+                  {selected.validation_diagnostics.map((d, idx) => (
+                    <li key={`${d.code}-${idx}`} className="revision-meta">
+                      <strong>[{d.severity.toUpperCase()}]</strong>
+                      {d.line !== null ? ` L${d.line}${d.column !== null ? `:C${d.column}` : ""}` : ""}{" "}
+                      {d.message} — <em>{d.suggestion}</em>
                     </li>
                   ))}
                 </ul>
+              ) : (
+                selected.validation_warnings.length > 0 && (
+                  <ul className="revision-list">
+                    {selected.validation_warnings.map((w, idx) => (
+                      <li key={idx} className="revision-meta">
+                        Warning: {w}
+                      </li>
+                    ))}
+                  </ul>
+                )
               )}
               <pre
                 style={{
@@ -459,12 +575,15 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
                 >
                   Copy Rule
                 </button>
-                <a
-                  href={`${apiBase}/api/v1/detections/${selected.id}/export`}
-                  className="action-btn action-btn-secondary action-btn-compact"
-                >
-                  Download Rule
-                </a>
+                {(EXPORT_EXT_OPTIONS[selected.rule_format] ?? ["txt"]).map((ext) => (
+                  <a
+                    key={ext}
+                    href={`${apiBase}/api/v1/detections/${selected.id}/export?ext=${ext}`}
+                    className="action-btn action-btn-secondary action-btn-compact"
+                  >
+                    Export .{ext}
+                  </a>
+                ))}
                 {canMutate && (
                   <>
                     <button

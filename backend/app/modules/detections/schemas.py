@@ -74,6 +74,30 @@ class DetectionRuleUpdateRequest(BaseModel):
         return None if value is None else normalize_mitre_ids(value)
 
 
+class ValidationDiagnosticSchema(BaseModel):
+    severity: Literal["error", "warning"]
+    code: str
+    message: str
+    suggestion: str
+    line: int | None = None
+    column: int | None = None
+
+
+class DetectionValidateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rule_format: RuleFormat
+    rule_content: str = Field(max_length=32000)
+
+
+class DetectionValidationResponse(BaseModel):
+    rule_format: RuleFormat
+    status: Literal["valid", "valid_with_warnings", "invalid"]
+    parser_mode: str
+    limitation_note: str
+    diagnostics: list[ValidationDiagnosticSchema]
+
+
 class DetectionRuleResponse(BaseModel):
     id: UUID
     rule_code: str
@@ -88,7 +112,9 @@ class DetectionRuleResponse(BaseModel):
     linked_entity_type: LinkedEntityType
     linked_entity_id: UUID | None
     author_notes: str | None
+    validation_status: Literal["valid", "valid_with_warnings", "invalid"] = "valid"
     validation_warnings: list[str]
+    validation_diagnostics: list[ValidationDiagnosticSchema] = Field(default_factory=list)
     created_by_user_id: UUID | None
     reviewed_by_user_id: UUID | None
     created_at: datetime

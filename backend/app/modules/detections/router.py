@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -25,8 +24,16 @@ from app.modules.detections.schemas import (
     DetectionRuleCreateRequest,
     DetectionRuleResponse,
     DetectionRuleUpdateRequest,
+    DetectionValidateRequest,
+    DetectionValidationResponse,
+    ValidationDiagnosticSchema,
 )
-from app.modules.detections.validator import FORMAT_EXTENSIONS, validate_rule_syntax_static
+from app.modules.detections.validator import (
+    ALLOWED_EXPORT_EXTENSIONS,
+    FORMAT_EXTENSIONS,
+    sanitize_export_filename,
+    validate_rule_report,
+)
 from app.modules.users.audit import record_audit_event
 from app.modules.users.rbac import Permission, require_permission
 
@@ -47,7 +54,23 @@ def _bind_context(db: Session, user: User) -> None:
     set_tenant_context(db, user.organization_id, actor_user_id=user.id, actor_role=user.role)
 
 
+def _to_diag_schemas(report: Any) -> list[ValidationDiagnosticSchema]:
+    return [
+        ValidationDiagnosticSchema(
+            severity=d.severity,
+            code=d.code,
+            message=d.message,
+            suggestion=d.suggestion,
+            line=d.line,
+            column=d.column,
+        )
+        for d in report.diagnostics
+    ]
+
+
 def _to_resp(row: DetectionRule) -> DetectionRuleResponse:
+    report = validate_rule_report(row.rule_format, row.rule_content)
+    diags = _to_diag_schemas(report)
     return DetectionRuleResponse(
         id=row.id,
         rule_code=row.rule_code,
@@ -62,7 +85,9 @@ def _to_resp(row: DetectionRule) -> DetectionRuleResponse:
         linked_entity_type=row.linked_entity_type,  # type: ignore[arg-type]
         linked_entity_id=row.linked_entity_id,
         author_notes=row.author_notes,
-        validation_warnings=validate_rule_syntax_static(row.rule_format, row.rule_content),
+        validation_status=report.status,
+        validation_warnings=[d.message for d in report.diagnostics],
+        validation_diagnostics=diags,
         created_by_user_id=row.created_by_user_id,
         reviewed_by_user_id=row.reviewed_by_user_id,
         created_at=row.created_at,
@@ -176,6 +201,25 @@ def create_detection_rule(
     )
     db.commit()
     return _to_resp(row)
+
+
+@router.post("/validate", response_model=DetectionValidationResponse)
+def validate_detection_rule_draft(
+    payload: DetectionValidateRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ, enforce_csrf=True)
+    ),
+) -> DetectionValidationResponse:
+    """Offline static structural validation (never executes rule content or stores drafts)."""
+    _sess, _user = auth
+    report = validate_rule_report(payload.rule_format, payload.rule_content)
+    return DetectionValidationResponse(
+        rule_format=payload.rule_format,
+        status=report.status,
+        parser_mode=report.parser_mode,
+        limitation_note=report.limitation_note,
+        diagnostics=_to_diag_schemas(report),
+    )
 
 
 @router.get("/{rule_id}", response_model=DetectionRuleResponse)
@@ -294,6 +338,7 @@ def delete_detection_rule(
 @router.get("/{rule_id}/export")
 def export_detection_rule(
     rule_id: UUID,
+    ext: str | None = Query(default=None, max_length=12),
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
         require_permission(Permission.INTEL_READ)
     ),
@@ -309,13 +354,37 @@ def export_detection_rule(
     ).scalar_one_or_none()
     if row is None:
         raise HTTPException(status_code=404, detail="Detection rule not found.")
-    ext = FORMAT_EXTENSIONS.get(row.rule_format, "txt")
-    safe_code = re.sub(r"[^A-Za-z0-9_.-]+", "-", row.rule_code).strip("-") or "rule"
+    allowed_exts = ALLOWED_EXPORT_EXTENSIONS.get(row.rule_format, ("txt",))
+    if ext is not None and ext.strip():
+        requested = ext.strip().lower().lstrip(".")
+        if requested not in allowed_exts:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=(
+                    f"Invalid extension '.{requested}' for format '{row.rule_format}'. "
+                    f"Allowed: {allowed_exts}."
+                ),
+            )
+        chosen_ext = requested
+    else:
+        chosen_ext = FORMAT_EXTENSIONS.get(row.rule_format, "txt")
+    safe_filename = sanitize_export_filename(row.rule_code, chosen_ext)
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="detection.exported",
+        target_type="detection_rule",
+        target_id=str(row.id),
+        details={"rule_code": row.rule_code, "rule_format": row.rule_format, "ext": chosen_ext},
+    )
+    db.commit()
     return Response(
         content=row.rule_content,
         media_type="text/plain; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="{safe_code}.{ext}"',
+            "Content-Disposition": f'attachment; filename="{safe_filename}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
         },
     )

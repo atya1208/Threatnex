@@ -17,7 +17,11 @@ from app.modules.auth.dependencies import (
     get_current_session,
 )
 from app.modules.detections import router as det_router
-from app.modules.detections.validator import validate_rule_syntax_static
+from app.modules.detections.validator import (
+    sanitize_export_filename,
+    validate_rule_report,
+    validate_rule_syntax_static,
+)
 from app.modules.security.crypto import hash_token_sha256
 
 
@@ -117,11 +121,75 @@ def _build_client(
 
 
 def test_static_rule_syntax_sanity_warnings() -> None:
-    assert validate_rule_syntax_static("yara", "rule t { condition: true }") == []
-    assert len(validate_rule_syntax_static("yara", "invalid yara text")) == 3
-    assert validate_rule_syntax_static("sigma", "title: Test\ndetection:\n  sel: {}") == []
-    assert len(validate_rule_syntax_static("sigma", "foo: bar")) == 2
-    assert validate_rule_syntax_static("snort", "alert tcp any any -> any any (msg:'x';)") == []
+    yara_ok = 'rule t { meta: author = "a" strings: $s = "x" condition: $s }'
+    assert validate_rule_report("yara", yara_ok).status == "valid"
+    assert validate_rule_syntax_static("yara", yara_ok) == []
+
+    # Minimal valid YARA emits only meta/strings recommendations -> valid_with_warnings
+    yara_min = validate_rule_report("yara", "rule t { condition: true }")
+    assert yara_min.status == "valid_with_warnings"
+    assert all(d.severity == "warning" for d in yara_min.diagnostics)
+
+    # Invalid YARA cases
+    assert validate_rule_report("yara", "").status == "invalid"
+    assert validate_rule_report("yara", "rule 123bad { condition: true }").status == "invalid"
+    assert validate_rule_report("yara", "rule t { meta: author = 'a' }").status == "invalid"
+    unbalanced = validate_rule_report("yara", "rule t { condition: true")
+    assert unbalanced.status == "invalid"
+    assert any(d.code == "yara.unbalanced_brace" and d.line == 1 for d in unbalanced.diagnostics)
+    # Braces inside comments/strings do NOT trigger false positives
+    commented = 'rule t { meta: author = "a" strings: $s = "{" // }\n condition: $s }'
+    assert validate_rule_report("yara", commented).status == "valid"
+    assert validate_rule_report("yara", "a" * 33_000).status == "invalid"
+
+    # Sigma valid / warning / invalid
+    sigma_ok = (
+        "title: Suspicious PS\n"
+        "id: 11111111-1111-1111-1111-111111111111\n"
+        "level: high\n"
+        "logsource:\n"
+        "  product: windows\n"
+        "detection:\n"
+        "  selection:\n"
+        "    CommandLine|contains: '-enc'\n"
+        "  condition: selection\n"
+    )
+    assert validate_rule_report("sigma", sigma_ok).status == "valid"
+    assert validate_rule_report("sigma", "").status == "invalid"
+    assert (
+        validate_rule_report(
+            "sigma", "title: No Logsource\ndetection:\n  sel: {}\n  condition: sel"
+        ).status
+        == "invalid"
+    )
+    assert (
+        validate_rule_report("sigma", "title: No Detection\nlogsource:\n  product: linux").status
+        == "invalid"
+    )
+    assert (
+        validate_rule_report(
+            "sigma", "title: Bad\nlogsource:\n\tproduct: linux\ndetection:\n  condition: sel"
+        ).status
+        == "invalid"
+    )
+    assert (
+        validate_rule_report(
+            "sigma", "title: 'unclosed\nlogsource:\n  product: linux\ndetection:\n  condition: "
+        ).status
+        == "invalid"
+    )
+    assert validate_rule_report("sigma", "a" * 33_000).status == "invalid"
+
+    assert (
+        validate_rule_report("snort", "alert tcp any any -> any any (msg:'x';)").status == "valid"
+    )
+
+
+def test_sanitize_export_filename_prevents_path_traversal() -> None:
+    assert sanitize_export_filename("../../etc/passwd", "yar") == "passwd.yar"
+    assert sanitize_export_filename("..\\..\\secret rule", "yara") == "secret-rule.yara"
+    assert sanitize_export_filename("TNX-SIGMA-001", "yaml") == "TNX-SIGMA-001.yaml"
+    assert sanitize_export_filename("///", "yml") == "rule.yml"
 
 
 def test_detections_crud_export_duplicate_rbac_and_isolation(
@@ -147,7 +215,9 @@ def test_detections_crud_export_duplicate_rbac_and_isolation(
     data = resp.json()
     rule_id = data["id"]
     assert data["mitre_technique_ids"] == ["T1059"]
-    assert data["validation_warnings"] == []
+    assert data["validation_status"] == "valid_with_warnings"
+    assert len(data["validation_warnings"]) == 2
+    assert all(d["severity"] == "warning" for d in data["validation_diagnostics"])
 
     # Duplicate rule_code -> 409
     dup = analyst_client.post(
@@ -162,11 +232,44 @@ def test_detections_crud_export_duplicate_rbac_and_isolation(
     )
     assert dup.status_code == 409
 
-    # Export plain-text headers
+    # Export plain-text headers (default .yar and explicit .yara) + reject mismatched ext
     exp = analyst_client.get(f"/api/v1/detections/{rule_id}/export")
     assert exp.status_code == 200
     assert exp.headers["x-content-type-options"] == "nosniff"
+    assert exp.headers["cache-control"] == "no-store"
     assert 'filename="TNX-YARA-001.yar"' in exp.headers["content-disposition"]
+    assert exp.text == "rule demo { condition: true }"
+
+    exp_yara = analyst_client.get(f"/api/v1/detections/{rule_id}/export?ext=yara")
+    assert exp_yara.status_code == 200
+    assert 'filename="TNX-YARA-001.yara"' in exp_yara.headers["content-disposition"]
+
+    bad_ext = analyst_client.get(f"/api/v1/detections/{rule_id}/export?ext=yaml")
+    assert bad_ext.status_code == 422
+
+    # Dry-run validate endpoint (with CSRF)
+    val_resp = analyst_client.post(
+        "/api/v1/detections/validate",
+        headers={CSRF_HEADER_NAME: "csrf-ok"},
+        json={
+            "rule_format": "sigma",
+            "rule_content": "title: Missing\nlogsource:\n  product: linux",
+        },
+    )
+    assert val_resp.status_code == 200
+    val_json = val_resp.json()
+    assert val_json["status"] == "invalid"
+    assert val_json["parser_mode"] == "offline_structural_static"
+    assert any(d["code"] == "sigma.missing_detection" for d in val_json["diagnostics"])
+
+    # Cross-org export prevention -> 404
+    org_b_check, _, _ = _build_client(db, role="analyst")
+    assert org_b_check.get(f"/api/v1/detections/{rule_id}/export").status_code == 404
+    # Audit log recorded export without leaking raw rule content
+    assert any(
+        a.action == "detection.exported" and "condition: true" not in str(a.details)
+        for a in db.audits
+    )
 
     # Update status -> active
     upd = analyst_client.patch(

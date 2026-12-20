@@ -39,8 +39,30 @@ describe("DetectionsView", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders rule table, plain-text code viewer, download link, and create form", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+  it("renders rule table, plain-text code viewer, format-aware exports, and validate draft flow", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/detections/validate")) {
+        return new Response(
+          JSON.stringify({
+            rule_format: "yara",
+            status: "invalid",
+            parser_mode: "offline_structural_static",
+            limitation_note: "Conservative offline static structural validation only.",
+            diagnostics: [
+              {
+                severity: "error",
+                code: "yara.missing_condition",
+                message: "YARA rule is missing a required 'condition:' section.",
+                suggestion: "Add 'condition:' followed by a boolean expression.",
+                line: 1,
+                column: 1,
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
       if (init?.method === "POST") {
         return new Response(JSON.stringify(sampleRule), { status: 201 });
       }
@@ -51,9 +73,13 @@ describe("DetectionsView", () => {
     expect(await screen.findByText("Demo Beacon Rule")).toBeInTheDocument();
     expect(screen.getByText("Analyst Draft")).toBeInTheDocument();
     expect(screen.getByText("rule demo_beacon { condition: true }")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Download Rule" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Export .yar" })).toHaveAttribute(
       "href",
-      expect.stringContaining("/api/v1/detections/det-1/export")
+      expect.stringContaining("/api/v1/detections/det-1/export?ext=yar")
+    );
+    expect(screen.getByRole("link", { name: "Export .yara" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/api/v1/detections/det-1/export?ext=yara")
     );
 
     fireEvent.click(screen.getByRole("button", { name: "New Detection Rule" }));
@@ -62,9 +88,17 @@ describe("DetectionsView", () => {
     fireEvent.change(screen.getByLabelText(/Rule Content/i), {
       target: { value: "rule second { condition: true }" },
     });
+    fireEvent.click(screen.getByRole("button", { name: "Validate Draft" }));
+    expect(await screen.findByText(/Validation Status: Invalid/i)).toBeInTheDocument();
+    expect(screen.getByText(/L1:C1/i)).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Save Rule" }));
     await waitFor(() =>
-      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true)
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) => !String(url).endsWith("/validate") && init?.method === "POST"
+        )
+      ).toBe(true)
     );
   });
 
