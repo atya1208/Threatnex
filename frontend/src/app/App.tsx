@@ -1,23 +1,1158 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { CommandPalette, type PaletteCommand } from "../components/ui/CommandPalette";
+import {
+  IconActivity,
+  IconAlertTriangle,
+  IconBookmark,
+  IconBug,
+  IconChevron,
+  IconClose,
+  IconCrosshair,
+  IconDashboard,
+  IconDatabase,
+  IconGlobe,
+  IconLayers,
+  IconLock,
+  IconMenu,
+  IconMoon,
+  IconRss,
+  IconSearch,
+  IconSettings,
+  IconShield,
+  IconSidebarToggle,
+  IconSnow,
+  IconSun,
+  IconUpload,
+  IconUsers,
+  IconWorkspace,
+  ThreatNexLogo,
+} from "../components/ui/Icons";
+import {
+  SnowCanvas,
+  type BackgroundEffect,
+  type ReducedMotionOverride,
+} from "../components/ui/SnowCanvas";
+import { LoadingSkeleton } from "../components/ui/StateViews";
+import { AuthPanel } from "../features/auth/AuthPanel";
+import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
+import type { AuthUser } from "../features/auth/types";
+import type { UserPreferences } from "../features/settings/SettingsView";
 import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
+import { getFrontendEnv } from "../lib/env";
+
+// Route-level code splitting for secondary feature modules
+const AuditLogView = lazy(() =>
+  import("../features/audit/AuditLogView").then((m) => ({ default: m.AuditLogView }))
+);
+const BookmarksView = lazy(() =>
+  import("../features/bookmarks/BookmarksView").then((m) => ({ default: m.BookmarksView }))
+);
+const CampaignsView = lazy(() =>
+  import("../features/campaigns/CampaignsView").then((m) => ({ default: m.CampaignsView }))
+);
+const CertInView = lazy(() =>
+  import("../features/certin/CertInView").then((m) => ({ default: m.CertInView }))
+);
+const CorrelationView = lazy(() =>
+  import("../features/correlation/CorrelationView").then((m) => ({ default: m.CorrelationView }))
+);
+const DashboardView = lazy(() =>
+  import("../features/dashboard/DashboardView").then((m) => ({ default: m.DashboardView }))
+);
+const EnrichmentView = lazy(() =>
+  import("../features/enrichment/EnrichmentView").then((m) => ({ default: m.EnrichmentView }))
+);
+const FeedsView = lazy(() =>
+  import("../features/feeds/FeedsView").then((m) => ({ default: m.FeedsView }))
+);
+const GlobalFeedView = lazy(() =>
+  import("../features/global-feed/GlobalFeedView").then((m) => ({ default: m.GlobalFeedView }))
+);
+const HuntingRoomView = lazy(() =>
+  import("../features/hunting/HuntingRoomView").then((m) => ({ default: m.HuntingRoomView }))
+);
+const IocClassificationView = lazy(() =>
+  import("../features/ioc-classification/IocClassificationView").then((m) => ({
+    default: m.IocClassificationView,
+  }))
+);
+const BulkImportView = lazy(() =>
+  import("../features/ioc-imports/BulkImportView").then((m) => ({ default: m.BulkImportView }))
+);
+const IocManagerView = lazy(() =>
+  import("../features/iocs/IocManagerView").then((m) => ({ default: m.IocManagerView }))
+);
+const MalwareView = lazy(() =>
+  import("../features/malware/MalwareView").then((m) => ({ default: m.MalwareView }))
+);
+const MitreExplorerView = lazy(() =>
+  import("../features/mitre/MitreExplorerView").then((m) => ({ default: m.MitreExplorerView }))
+);
+const ThreatCorrelationView = lazy(() =>
+  import("../features/threat-correlation/ThreatCorrelationView").then((m) => ({
+    default: m.ThreatCorrelationView,
+  }))
+);
+const AiAssistantView = lazy(() =>
+  import("../features/ai-assistant/AiAssistantView").then((m) => ({
+    default: m.AiAssistantView,
+  }))
+);
+const StixTaxiiView = lazy(() =>
+  import("../features/stix-taxii/StixTaxiiView").then((m) => ({
+    default: m.StixTaxiiView,
+  }))
+);
+const AnalyticsView = lazy(() =>
+  import("../features/analytics/AnalyticsView").then((m) => ({
+    default: m.AnalyticsView,
+  }))
+);
+const NotificationsView = lazy(() =>
+  import("../features/notifications/NotificationsView").then((m) => ({
+    default: m.NotificationsView,
+  }))
+);
+const ProcessingView = lazy(() =>
+  import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
+);
+const TopicRecommenderView = lazy(() =>
+  import("../features/recommendations/TopicRecommenderView").then((m) => ({
+    default: m.TopicRecommenderView,
+  }))
+);
+const ReportsView = lazy(() =>
+  import("../features/reports/ReportsView").then((m) => ({ default: m.ReportsView }))
+);
+const RiskAssessmentView = lazy(() =>
+  import("../features/risk-assessment/RiskAssessmentView").then((m) => ({
+    default: m.RiskAssessmentView,
+  }))
+);
+const SchemaInspectorPanel = lazy(() =>
+  import("../features/schema-inspector/SchemaInspectorPanel").then((m) => ({
+    default: m.SchemaInspectorPanel,
+  }))
+);
+const SearchView = lazy(() =>
+  import("../features/search/SearchView").then((m) => ({ default: m.SearchView }))
+);
+const SettingsView = lazy(() =>
+  import("../features/settings/SettingsView").then((m) => ({ default: m.SettingsView }))
+);
+const SourcesView = lazy(() =>
+  import("../features/sources/SourcesView").then((m) => ({ default: m.SourcesView }))
+);
+const ThreatActorsView = lazy(() =>
+  import("../features/threat-actors/ThreatActorsView").then((m) => ({
+    default: m.ThreatActorsView,
+  }))
+);
+const UsersManagementView = lazy(() =>
+  import("../features/users/UsersManagementView").then((m) => ({ default: m.UsersManagementView }))
+);
+const VulnerabilitiesView = lazy(() =>
+  import("../features/vulnerabilities/VulnerabilitiesView").then((m) => ({
+    default: m.VulnerabilitiesView,
+  }))
+);
+const WorkspaceView = lazy(() =>
+  import("../features/workspace/WorkspaceView").then((m) => ({ default: m.WorkspaceView }))
+);
+
+type ThemeMode = "dark" | "light";
+type NavGroupId = "Command" | "Collection" | "Analysis" | "Hunting" | "Reporting" | "System";
+type RouteId =
+  | "status"
+  | "dashboard"
+  | "recommendations"
+  | "workspace"
+  | "sources"
+  | "feeds"
+  | "certin"
+  | "global-feed"
+  | "search"
+  | "processing"
+  | "correlations"
+  | "bookmarks"
+  | "iocs"
+  | "ioc-import"
+  | "ioc-classification"
+  | "enrichment"
+  | "risk-assessment"
+  | "threat-actors"
+  | "malware"
+  | "campaigns"
+  | "vulnerabilities"
+  | "mitre"
+  | "threat-correlation"
+  | "ai-assistant"
+  | "stix-taxii"
+  | "analytics"
+  | "notifications"
+  | "hunting-room"
+  | "reports"
+  | "schema"
+  | "auth"
+  | "users"
+  | "audit"
+  | "settings";
+
+interface NavItem {
+  id: RouteId;
+  group: NavGroupId;
+  label: string;
+  protected: boolean;
+  subtitle: string;
+  icon: React.ComponentType<{ size?: number }>;
+  adminOnly?: boolean;
+}
+
+const THEME_STORAGE_KEY = "threatnex-theme";
+const NAV_GROUP_ORDER: NavGroupId[] = [
+  "Command",
+  "Collection",
+  "Analysis",
+  "Hunting",
+  "Reporting",
+  "System",
+];
+
+const NAV_ITEMS: NavItem[] = [
+  // Command
+  {
+    id: "dashboard",
+    group: "Command",
+    label: "Dashboard",
+    protected: true,
+    subtitle: "Org KPIs & activity",
+    icon: IconDashboard,
+  },
+  {
+    id: "recommendations",
+    group: "Command",
+    label: "Topic Recommender",
+    protected: true,
+    subtitle: "Deterministic CTI leads (P4)",
+    icon: IconCrosshair,
+  },
+  {
+    id: "workspace",
+    group: "Command",
+    label: "Workspace",
+    protected: true,
+    subtitle: "Tasks & epistemic notes",
+    icon: IconWorkspace,
+  },
+  // Collection
+  {
+    id: "sources",
+    group: "Collection",
+    label: "Intel Sources",
+    protected: true,
+    subtitle: "CTI feed registry (M11)",
+    icon: IconRss,
+  },
+  {
+    id: "feeds",
+    group: "Collection",
+    label: "Feed Engine",
+    protected: true,
+    subtitle: "Ingested items & health (M12)",
+    icon: IconActivity,
+  },
+  {
+    id: "certin",
+    group: "Collection",
+    label: "CERT-In Center",
+    protected: true,
+    subtitle: "India CERT advisories (M13)",
+    icon: IconShield,
+  },
+  {
+    id: "global-feed",
+    group: "Collection",
+    label: "Global Feed",
+    protected: true,
+    subtitle: "International CTI stream (M14)",
+    icon: IconGlobe,
+  },
+  {
+    id: "search",
+    group: "Collection",
+    label: "Intel Search",
+    protected: true,
+    subtitle: "Unified FTS & saved presets (M15)",
+    icon: IconSearch,
+  },
+  {
+    id: "processing",
+    group: "Collection",
+    label: "Content Processing",
+    protected: true,
+    subtitle: "Normalize & extract IOCs (M16)",
+    icon: IconLayers,
+  },
+  {
+    id: "correlations",
+    group: "Collection",
+    label: "Correlations",
+    protected: true,
+    subtitle: "Dedup & shared signals (M17)",
+    icon: IconLayers,
+  },
+  {
+    id: "bookmarks",
+    group: "Collection",
+    label: "Bookmarks & Archive",
+    protected: true,
+    subtitle: "Curated TLP snapshots (M18)",
+    icon: IconBookmark,
+  },
+  // Analysis
+  {
+    id: "iocs",
+    group: "Analysis",
+    label: "IOC Manager",
+    protected: true,
+    subtitle: "Indicators & safe export (M19)",
+    icon: IconCrosshair,
+  },
+  {
+    id: "ioc-import",
+    group: "Analysis",
+    label: "Bulk IOC Import",
+    protected: true,
+    subtitle: "TXT/CSV batch import (M20)",
+    icon: IconUpload,
+  },
+  {
+    id: "ioc-classification",
+    group: "Analysis",
+    label: "IOC Classification",
+    protected: true,
+    subtitle: "Offline scope & heuristics (M21)",
+    icon: IconShield,
+  },
+  {
+    id: "enrichment",
+    group: "Analysis",
+    label: "IOC Enrichment",
+    protected: true,
+    subtitle: "Zero-key passive OSINT (M22)",
+    icon: IconGlobe,
+  },
+  {
+    id: "risk-assessment",
+    group: "Analysis",
+    label: "Risk Assessment",
+    protected: true,
+    subtitle: "Explainable risk & verdicts (M23)",
+    icon: IconAlertTriangle,
+  },
+  {
+    id: "threat-actors",
+    group: "Analysis",
+    label: "Threat Actors",
+    protected: true,
+    subtitle: "Adversary profiles & attribution (M24)",
+    icon: IconUsers,
+  },
+  {
+    id: "malware",
+    group: "Analysis",
+    label: "Malware Intel",
+    protected: true,
+    subtitle: "Families, behaviours & refs (M25)",
+    icon: IconBug,
+  },
+  {
+    id: "campaigns",
+    group: "Analysis",
+    label: "Campaigns",
+    protected: true,
+    subtitle: "Kill-chain timelines & links (M26)",
+    icon: IconLayers,
+  },
+  {
+    id: "vulnerabilities",
+    group: "Analysis",
+    label: "Vulnerabilities",
+    protected: true,
+    subtitle: "CVE registry, KEV & links (M27)",
+    icon: IconAlertTriangle,
+  },
+  {
+    id: "mitre",
+    group: "Analysis",
+    label: "MITRE ATT&CK",
+    protected: true,
+    subtitle: "v20.1 matrix & mappings (M28)",
+    icon: IconShield,
+  },
+  {
+    id: "threat-correlation",
+    group: "Analysis",
+    label: "Threat Correlation",
+    protected: true,
+    subtitle: "Cross-entity links & graph (M29)",
+    icon: IconLayers,
+  },
+  {
+    id: "ai-assistant",
+    group: "Analysis",
+    label: "AI Research Assistant",
+    protected: true,
+    subtitle: "Offline & local LLM drafts (M38–M39)",
+    icon: IconCrosshair,
+  },
+  {
+    id: "stix-taxii",
+    group: "Collection",
+    label: "STIX & TAXII",
+    protected: true,
+    subtitle: "STIX 2.1 bundles & TAXII 2.1 (M40–M41)",
+    icon: IconGlobe,
+  },
+  {
+    id: "analytics",
+    group: "Reporting",
+    label: "Analytics",
+    protected: true,
+    subtitle: "Trends, reliability & CSV (M42)",
+    icon: IconActivity,
+  },
+  {
+    id: "notifications",
+    group: "System",
+    label: "Notifications",
+    protected: true,
+    subtitle: "Alert rules & webhooks (M43)",
+    icon: IconAlertTriangle,
+  },
+  // Hunting
+  {
+    id: "hunting-room",
+    group: "Hunting",
+    label: "Threat Hunting Room",
+    protected: true,
+    subtitle: "Graph, pivots & replay (M30–M35)",
+    icon: IconCrosshair,
+  },
+  // Reporting
+  {
+    id: "reports",
+    group: "Reporting",
+    label: "Report Studio",
+    protected: true,
+    subtitle: "16 templates & DOCX/PDF/HTML (P2)",
+    icon: IconWorkspace,
+  },
+  // System
+  {
+    id: "status",
+    group: "System",
+    label: "System Status",
+    protected: false,
+    subtitle: "Live backend & DB probes",
+    icon: IconActivity,
+  },
+  {
+    id: "schema",
+    group: "System",
+    label: "Schema & Migrations",
+    protected: false,
+    subtitle: "ORM models & Alembic chain",
+    icon: IconDatabase,
+  },
+  {
+    id: "auth",
+    group: "System",
+    label: "Authentication",
+    protected: false,
+    subtitle: "Sign in, bootstrap & session",
+    icon: IconLock,
+  },
+  {
+    id: "users",
+    group: "System",
+    label: "Users & Roles",
+    protected: true,
+    subtitle: "Org RBAC & RLS controls",
+    icon: IconUsers,
+  },
+  {
+    id: "audit",
+    group: "System",
+    label: "Audit Log",
+    protected: true,
+    subtitle: "Read-only security events",
+    icon: IconShield,
+  },
+  {
+    id: "settings",
+    group: "System",
+    label: "Settings",
+    protected: true,
+    subtitle: "Theme, TZ & motion",
+    icon: IconSettings,
+  },
+];
+
+const ROUTE_IDS = new Set<string>(NAV_ITEMS.map((item) => item.id));
+
+function getInitialTheme(): ThemeMode {
+  try {
+    const stored = globalThis.localStorage?.getItem(THEME_STORAGE_KEY);
+    if (stored === "dark" || stored === "light") {
+      return stored;
+    }
+  } catch {
+    // Ignore storage access errors in restricted browser contexts.
+  }
+  if (
+    typeof globalThis.matchMedia === "function" &&
+    globalThis.matchMedia("(prefers-color-scheme: light)").matches
+  ) {
+    return "light";
+  }
+  return "dark";
+}
+
+function parseRouteFromHash(): RouteId {
+  const raw = globalThis.location.hash
+    .replace(/^#\/?/, "")
+    .split("?")[0]
+    .trim()
+    .toLowerCase();
+  if (ROUTE_IDS.has(raw)) {
+    return raw as RouteId;
+  }
+  return "status";
+}
 
 export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [density, setDensity] = useState<"default" | "compact">("default");
+  const [backgroundEffect, setBackgroundEffect] = useState<BackgroundEffect>("none");
+  const [motionOverride, setMotionOverride] = useState<ReducedMotionOverride>("system");
+  const [route, setRoute] = useState<RouteId>(parseRouteFromHash);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<NavGroupId, boolean>>({
+    Command: true,
+    Collection: true,
+    Analysis: true,
+    Hunting: true,
+    Reporting: true,
+    System: true,
+  });
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleAuthChange = useCallback((user: AuthUser | null, token: string | null) => {
+    setCurrentUser(user);
+    setCsrfToken(token);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      globalThis.localStorage?.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-density", density);
+  }, [density]);
+
+  const handlePreferencesApplied = useCallback((prefs: UserPreferences) => {
+    setTheme(prefs.theme);
+    setDensity(prefs.density);
+    setBackgroundEffect(prefs.background_effect ?? "none");
+    setMotionOverride(prefs.reduced_motion_override ?? "system");
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseRouteFromHash());
+    globalThis.addEventListener("hashchange", onHashChange);
+    return () => globalThis.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+        return;
+      }
+      if (event.key === "Escape") {
+        setDrawerOpen(false);
+        setPaletteOpen(false);
+      }
+    };
+    globalThis.addEventListener("keydown", onKeyDown);
+    return () => globalThis.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Hydrate in-memory auth state on shell mount without storing tokens in localStorage.
+  useEffect(() => {
+    let active = true;
+    fetchAuthStatus()
+      .then((res) => {
+        if (!active) return;
+        setCurrentUser(res.authenticated ? res.user : null);
+        setCsrfToken(res.csrf_token ?? null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setCurrentUser(null);
+        setCsrfToken(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Hydrate user preferences (including motion/snow) once authenticated.
+  useEffect(() => {
+    if (!currentUser) {
+      setBackgroundEffect("none");
+      setMotionOverride("system");
+      return;
+    }
+    let active = true;
+    const { apiBaseUrl } = getFrontendEnv();
+    globalThis
+      .fetch(`${apiBaseUrl}/settings/me`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        credentials: "include",
+      })
+      .then((resp) => (resp.ok ? (resp.json() as Promise<UserPreferences>) : null))
+      .then((prefs) => {
+        if (!active || !prefs) return;
+        setTheme(prefs.theme);
+        setDensity(prefs.density);
+        setBackgroundEffect(prefs.background_effect ?? "none");
+        setMotionOverride(prefs.reduced_motion_override ?? "system");
+      })
+      .catch(() => {
+        // Non-blocking fallback to defaults when settings endpoint is unavailable.
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser]);
+
+  const navigate = useCallback((nextRoute: RouteId) => {
+    setRoute(nextRoute);
+    setDrawerOpen(false);
+    if (globalThis.location.hash !== `#/${nextRoute}`) {
+      globalThis.location.hash = `#/${nextRoute}`;
+    }
+  }, []);
+
+  const handleToggleSnow = useCallback(() => {
+    const next: BackgroundEffect = backgroundEffect === "snow" ? "none" : "snow";
+    setBackgroundEffect(next);
+    if (currentUser && csrfToken) {
+      const { apiBaseUrl } = getFrontendEnv();
+      void globalThis
+        .fetch(`${apiBaseUrl}/settings/me`, {
+          method: "PATCH",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrfToken,
+          },
+          credentials: "include",
+          body: JSON.stringify({ background_effect: next }),
+        })
+        .catch(() => {
+          // Keep in-memory state responsive if offline.
+        });
+    }
+  }, [backgroundEffect, currentUser, csrfToken]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }, []);
+
+  const handleTopbarLogout = async () => {
+    if (!csrfToken) return;
+    setLoggingOut(true);
+    try {
+      await submitLogout(csrfToken);
+      setCurrentUser(null);
+      setCsrfToken(null);
+      setBackgroundEffect("none");
+      navigate("auth");
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  const activeNav = NAV_ITEMS.find((item) => item.id === route) ?? NAV_ITEMS[0];
+
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const routeCmds: PaletteCommand[] = NAV_ITEMS.map((item) => ({
+      id: `route-${item.id}`,
+      label: item.label,
+      subtitle: item.subtitle,
+      group: item.group,
+      onSelect: () => navigate(item.id),
+    }));
+    const actionCmds: PaletteCommand[] = [
+      {
+        id: "action-toggle-theme",
+        label: `Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`,
+        subtitle: "Toggle CTI Ops Center / Daylight theme",
+        group: "Action",
+        onSelect: handleToggleTheme,
+      },
+      {
+        id: "action-toggle-snow",
+        label: backgroundEffect === "snow" ? "Mute Ambient Snow" : "Enable Subtle Snow",
+        subtitle: "Low-resource optional canvas effect",
+        group: "Action",
+        onSelect: handleToggleSnow,
+      },
+    ];
+    return [...routeCmds, ...actionCmds];
+  }, [navigate, theme, backgroundEffect, handleToggleTheme, handleToggleSnow]);
+
+  const renderProtectedNotice = (featureLabel: string) => (
+    <section className="status-card" role="alert">
+      <h2 className="panel-title">Authentication Required</h2>
+      <p className="panel-subtitle">
+        {featureLabel} is a protected route. Sign in to access organization-scoped data.
+      </p>
+      <div className="action-row">
+        <button type="button" className="action-btn" onClick={() => navigate("auth")}>
+          Go to Sign In
+        </button>
+      </div>
+    </section>
+  );
+
   return (
-    <div className="page-shell">
-      <header className="header-block">
-        <h1 className="brand-title">THREATNEX</h1>
-        <p className="brand-tagline">Investigate. Correlate. Hunt. Understand.</p>
-        <span className="module-pill">M02 — Database &amp; Migration System (v0.2.2)</span>
-      </header>
+    <>
+      <SnowCanvas
+        backgroundEffect={backgroundEffect}
+        reducedMotionOverride={motionOverride}
+        theme={theme}
+      />
 
-      <main>
-        <SystemStatusPanel />
-      </main>
+      <CommandPalette
+        open={paletteOpen}
+        commands={paletteCommands}
+        onClose={() => setPaletteOpen(false)}
+      />
 
-      <footer className="footer-note">
-        M02 database foundation active. Security baseline &amp; RLS (M09), authentication (M03),
-        RBAC (M04), operations shell (M05), and cross-platform PWA validation (M45) arrive in later
-        modules.
-      </footer>
-    </div>
+      <div className={`app-shell ${sidebarCollapsed ? "app-shell-collapsed" : ""}`}>
+        {drawerOpen && (
+          <div
+            className="drawer-backdrop"
+            role="presentation"
+            onClick={() => setDrawerOpen(false)}
+          />
+        )}
+
+        <aside
+          className={`shell-sidebar ${drawerOpen ? "shell-sidebar-open" : ""}`}
+          aria-label="Primary navigation"
+        >
+          <div className="sidebar-brand">
+            <div className="brand-mark-row">
+              <span style={{ color: "var(--accent)", display: "inline-flex" }}>
+                <ThreatNexLogo size={sidebarCollapsed ? 24 : 26} />
+              </span>
+              {!sidebarCollapsed && (
+                <div>
+                  <h1 className="brand-title brand-title-sm">THREATNEX</h1>
+                  <p className="brand-tagline brand-tagline-sm">
+                    Investigate. Correlate. Hunt. Understand.
+                  </p>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact mobile-only-btn"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Close navigation menu"
+            >
+              <IconClose size={14} />
+              Close
+            </button>
+          </div>
+
+          <nav className="sidebar-nav">
+            {NAV_GROUP_ORDER.map((groupName) => {
+              const items = NAV_ITEMS.filter((i) => i.group === groupName);
+              const isOpen = sidebarCollapsed || expandedGroups[groupName];
+              return (
+                <div key={groupName} className="nav-group">
+                  {!sidebarCollapsed && (
+                    <button
+                      type="button"
+                      className="nav-group-toggle"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setExpandedGroups((prev) => ({
+                          ...prev,
+                          [groupName]: !prev[groupName],
+                        }))
+                      }
+                    >
+                      <span>{groupName}</span>
+                      <IconChevron open={isOpen} size={13} />
+                    </button>
+                  )}
+                  {isOpen &&
+                    items.map((item) => {
+                      const active = route === item.id;
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`nav-item ${active ? "nav-item-active" : ""}`}
+                          aria-current={active ? "page" : undefined}
+                          title={sidebarCollapsed ? item.label : undefined}
+                          onClick={() => navigate(item.id)}
+                        >
+                          <span className="nav-item-label">
+                            <span className="nav-item-label-inner">
+                              <Icon size={15} />
+                              {!sidebarCollapsed && <span>{item.label}</span>}
+                            </span>
+                            {!sidebarCollapsed && item.protected && !currentUser && (
+                              <span className="tiny-pill tiny-pill-muted">Locked</span>
+                            )}
+                          </span>
+                          {!sidebarCollapsed && (
+                            <span className="nav-item-sub">{item.subtitle}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                </div>
+              );
+            })}
+          </nav>
+
+          <div className="sidebar-footer">
+            {!sidebarCollapsed && (
+              <span className="module-pill">M01–M37 · P1–P3 Hunting Room</span>
+            )}
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact desktop-only-btn"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              <IconSidebarToggle size={14} />
+              {!sidebarCollapsed && <span>Collapse Rail</span>}
+            </button>
+          </div>
+        </aside>
+
+        <div className="shell-main">
+          <header className="shell-topbar">
+            <div className="topbar-left">
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact mobile-only-btn"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open navigation menu"
+              >
+                <IconMenu size={15} />
+                Menu
+              </button>
+              <div>
+                <div className="topbar-breadcrumb">
+                  {activeNav.group} / {activeNav.label}
+                </div>
+                <div className="topbar-title">{activeNav.label}</div>
+                <div className="topbar-sub">{activeNav.subtitle}</div>
+              </div>
+            </div>
+
+            <div className="topbar-right">
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Open command palette"
+              >
+                <IconSearch size={14} />
+                <span>Search</span>
+                <span className="cmd-kbd">Ctrl+K</span>
+              </button>
+
+              <button
+                type="button"
+                className={`action-btn action-btn-secondary action-btn-compact ${
+                  backgroundEffect === "snow" ? "action-btn-active" : ""
+                }`}
+                onClick={handleToggleSnow}
+                aria-pressed={backgroundEffect === "snow"}
+                aria-label={
+                  backgroundEffect === "snow" ? "Disable ambient snow" : "Enable ambient snow"
+                }
+                title={backgroundEffect === "snow" ? "Snow: On (click to mute)" : "Snow: Off"}
+              >
+                <IconSnow size={14} />
+                <span>{backgroundEffect === "snow" ? "Snow On" : "Snow Off"}</span>
+              </button>
+
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact"
+                onClick={handleToggleTheme}
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              >
+                {theme === "dark" ? <IconSun size={14} /> : <IconMoon size={14} />}
+                <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+              </button>
+
+              {currentUser && (
+                <div className="topbar-user">
+                  <span className="mono-strong">{currentUser.email}</span>
+                  {currentUser.role && <span className="tiny-pill">{currentUser.role}</span>}
+                </div>
+              )}
+
+              {currentUser && (
+                <button
+                  type="button"
+                  className="action-btn action-btn-compact"
+                  onClick={() => void handleTopbarLogout()}
+                  disabled={loggingOut}
+                >
+                  {loggingOut ? "Signing Out..." : "Sign Out"}
+                </button>
+              )}
+            </div>
+          </header>
+
+          <main className="shell-content">
+            <Suspense fallback={<LoadingSkeleton rows={4} label="Loading module view..." />}>
+              {route === "status" && <SystemStatusPanel />}
+              {route === "dashboard" &&
+                (currentUser ? (
+                  <DashboardView
+                    currentUser={currentUser}
+                    onNavigate={(r) => navigate(r as RouteId)}
+                  />
+                ) : (
+                  renderProtectedNotice("Dashboard")
+                ))}
+              {route === "recommendations" &&
+                (currentUser ? (
+                  <TopicRecommenderView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Topic Recommender")
+                ))}
+              {route === "workspace" &&
+                (currentUser ? (
+                  <WorkspaceView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Workspace")
+                ))}
+              {route === "sources" &&
+                (currentUser ? (
+                  <SourcesView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Intel Sources")
+                ))}
+              {route === "feeds" &&
+                (currentUser ? (
+                  <FeedsView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Feed Engine")
+                ))}
+              {route === "certin" &&
+                (currentUser ? (
+                  <CertInView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("CERT-In Center")
+                ))}
+              {route === "global-feed" &&
+                (currentUser ? (
+                  <GlobalFeedView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Global Feed")
+                ))}
+              {route === "search" &&
+                (currentUser ? (
+                  <SearchView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Intel Search")
+                ))}
+              {route === "processing" &&
+                (currentUser ? (
+                  <ProcessingView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Content Processing")
+                ))}
+              {route === "correlations" &&
+                (currentUser ? (
+                  <CorrelationView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Correlations")
+                ))}
+              {route === "bookmarks" &&
+                (currentUser ? (
+                  <BookmarksView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Bookmarks & Archive")
+                ))}
+              {route === "iocs" &&
+                (currentUser ? (
+                  <IocManagerView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("IOC Manager")
+                ))}
+              {route === "ioc-import" &&
+                (currentUser ? (
+                  <BulkImportView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Bulk IOC Import")
+                ))}
+              {route === "ioc-classification" &&
+                (currentUser ? (
+                  <IocClassificationView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("IOC Classification")
+                ))}
+              {route === "enrichment" &&
+                (currentUser ? (
+                  <EnrichmentView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("IOC Enrichment")
+                ))}
+              {route === "risk-assessment" &&
+                (currentUser ? (
+                  <RiskAssessmentView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Risk Assessment")
+                ))}
+              {route === "threat-actors" &&
+                (currentUser ? (
+                  <ThreatActorsView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Threat Actors")
+                ))}
+              {route === "malware" &&
+                (currentUser ? (
+                  <MalwareView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Malware Intelligence")
+                ))}
+              {route === "campaigns" &&
+                (currentUser ? (
+                  <CampaignsView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Campaign Intelligence")
+                ))}
+              {route === "vulnerabilities" &&
+                (currentUser ? (
+                  <VulnerabilitiesView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Vulnerability Intelligence")
+                ))}
+              {route === "mitre" &&
+                (currentUser ? (
+                  <MitreExplorerView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("MITRE ATT&CK Explorer")
+                ))}
+              {route === "threat-correlation" &&
+                (currentUser ? (
+                  <ThreatCorrelationView
+                    currentUser={currentUser}
+                    csrfToken={csrfToken}
+                    onNavigateHunting={() => navigate("hunting-room")}
+                  />
+                ) : (
+                  renderProtectedNotice("Threat Correlation Engine")
+                ))}
+              {route === "ai-assistant" &&
+                (currentUser ? (
+                  <AiAssistantView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("AI Research Assistant")
+                ))}
+              {route === "stix-taxii" &&
+                (currentUser ? (
+                  <StixTaxiiView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("STIX 2.1 & TAXII 2.1 Exchange")
+                ))}
+              {route === "analytics" &&
+                (currentUser ? (
+                  <AnalyticsView />
+                ) : (
+                  renderProtectedNotice("Advanced Analytics")
+                ))}
+              {route === "notifications" &&
+                (currentUser ? (
+                  <NotificationsView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Notification Engine")
+                ))}
+              {route === "hunting-room" &&
+                (currentUser ? (
+                  <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Threat Hunting Room")
+                ))}
+              {route === "reports" &&
+                (currentUser ? (
+                  <ReportsView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Report Studio")
+                ))}
+              {route === "schema" && <SchemaInspectorPanel />}
+              {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
+              {route === "users" &&
+                (currentUser ? (
+                  <UsersManagementView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Users & Roles")
+                ))}
+              {route === "audit" &&
+                (currentUser ? (
+                  <AuditLogView currentUser={currentUser} />
+                ) : (
+                  renderProtectedNotice("Audit Log")
+                ))}
+              {route === "settings" &&
+                (currentUser ? (
+                  <SettingsView
+                    currentUser={currentUser}
+                    csrfToken={csrfToken}
+                    onPreferencesApplied={handlePreferencesApplied}
+                  />
+                ) : (
+                  renderProtectedNotice("Settings")
+                ))}
+            </Suspense>
+          </main>
+
+          <footer className="footer-note shell-footer">
+            THREATNEX v1.0 · M01–M45 &amp; P1–P6 Complete · Investigate. Correlate. Hunt.
+            Understand.
+          </footer>
+        </div>
+      </div>
+    </>
   );
 }

@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>THREATNEX M02 — System &amp; Database Status Preview</title>
+    <title>THREATNEX M02 — System Status &amp; Schema Inspector Preview</title>
     <style>
-      :root[data-theme="dark"] {
+      :root {
+        color-scheme: dark light;
         --bg-canvas: #0b1220;
         --bg-surface: #111c30;
-        --bg-elevated: #172540;
+        --bg-surface-alt: #0d1628;
         --border-subtle: #24344d;
         --text-primary: #e6eef8;
         --text-muted: #9ab0cc;
         --accent-cyan: #22d3ee;
-        --accent-teal: #14b8a6;
         --status-ok-bg: #0c2e28;
         --status-ok-text: #5eead4;
         --status-warn-bg: #33250c;
@@ -22,18 +22,18 @@
         --status-err-text: #fda4af;
         --status-load-bg: #16243d;
         --status-load-text: #93c5fd;
+        --radius-md: 10px;
         --focus-ring: 0 0 0 3px rgba(34, 211, 238, 0.45);
       }
-
       :root[data-theme="light"] {
+        color-scheme: light;
         --bg-canvas: #f4f7fb;
         --bg-surface: #ffffff;
-        --bg-elevated: #eef3f9;
-        --border-subtle: #cbd5e1;
+        --bg-surface-alt: #f8fafc;
+        --border-subtle: #d4deec;
         --text-primary: #0f172a;
         --text-muted: #475569;
         --accent-cyan: #0e7490;
-        --accent-teal: #0f766e;
         --status-ok-bg: #dcfce7;
         --status-ok-text: #166534;
         --status-warn-bg: #fef3c7;
@@ -42,11 +42,8 @@
         --status-err-text: #9f1239;
         --status-load-bg: #e0f2fe;
         --status-load-text: #075985;
-        --focus-ring: 0 0 0 3px rgba(14, 116, 144, 0.35);
       }
-
       *, *::before, *::after { box-sizing: border-box; }
-
       body {
         margin: 0;
         min-height: 100dvh;
@@ -55,115 +52,77 @@
         color: var(--text-primary);
         line-height: 1.5;
       }
-
       .page-shell {
-        width: min(100% - 2rem, 52rem);
+        width: min(100% - 2rem, 64rem);
         margin-inline: auto;
-        padding-block: clamp(1.25rem, 3.5vw, 2.5rem);
+        padding-block: clamp(1.25rem, 4vw, 2.5rem);
         display: flex;
         flex-direction: column;
         gap: 1.25rem;
       }
-
-      .preview-banner {
-        background: var(--bg-elevated);
-        border: 1px solid var(--border-subtle);
-        border-left: 4px solid var(--accent-cyan);
+      .sim-banner {
+        border: 1px dashed var(--status-warn-text);
+        background: var(--status-warn-bg);
+        color: var(--status-warn-text);
         border-radius: 8px;
-        padding: 0.75rem 1rem;
-        font-size: 0.88rem;
-        color: var(--text-muted);
-      }
-      .preview-banner strong { color: var(--text-primary); }
-
-      .header-row {
+        padding: 0.7rem 0.9rem;
+        font-size: 0.85rem;
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         justify-content: space-between;
-        align-items: flex-start;
-        gap: 1rem;
+        gap: 0.75rem;
+      }
+      .sim-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+      .sim-btn {
+        padding: 0.3rem 0.65rem;
+        border-radius: 6px;
+        border: 1px solid var(--status-warn-text);
+        background: transparent;
+        color: var(--status-warn-text);
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .sim-btn[aria-pressed="true"] {
+        background: var(--status-warn-text);
+        color: #1f1606;
+      }
+      .header-block {
         border-bottom: 1px solid var(--border-subtle);
         padding-bottom: 1rem;
       }
-
-      .brand-title {
-        margin: 0;
-        font-size: clamp(1.5rem, 4vw, 2.1rem);
-        letter-spacing: 0.08em;
-      }
-
-      .brand-tagline {
-        margin: 0.2rem 0 0.5rem;
-        color: var(--accent-cyan);
-        font-weight: 600;
-        font-size: 0.95rem;
-      }
-
-      .module-pill {
-        display: inline-block;
-        padding: 0.25rem 0.7rem;
-        border: 1px solid var(--border-subtle);
-        border-radius: 999px;
-        font-size: 0.84rem;
-        color: var(--text-muted);
-      }
-
-      .controls-card {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 10px;
-        padding: 1rem 1.25rem;
-      }
-
-      .controls-label {
-        font-size: 0.8rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--text-muted);
-        margin: 0 0 0.65rem;
-      }
-
-      .state-buttons {
+      .header-top-row {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
       }
-
-      .btn {
-        min-height: 44px;
-        padding: 0.55rem 0.95rem;
-        border-radius: 8px;
+      .brand-title { margin: 0; font-size: clamp(1.5rem, 4vw, 2.1rem); letter-spacing: 0.08em; }
+      .brand-tagline { margin: 0.25rem 0 0.5rem; color: var(--accent-cyan); font-weight: 600; font-size: 0.95rem; }
+      .module-pill {
+        display: inline-block;
+        padding: 0.25rem 0.65rem;
         border: 1px solid var(--border-subtle);
-        background: var(--bg-elevated);
-        color: var(--text-primary);
-        font-size: 0.88rem;
-        font-weight: 600;
-        cursor: pointer;
-        touch-action: manipulation;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        color: var(--text-muted);
       }
-
-      .btn:hover { border-color: var(--accent-cyan); }
-      .btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-      .btn.active {
-        border-color: var(--accent-cyan);
-        box-shadow: 0 0 0 1px var(--accent-cyan);
-      }
-
-      .btn-primary {
-        border-color: var(--accent-cyan);
-        background: transparent;
-      }
-
+      .main-stack { display: flex; flex-direction: column; gap: 1.25rem; }
       .status-card {
         background: var(--bg-surface);
         border: 1px solid var(--border-subtle);
-        border-radius: 10px;
+        border-radius: var(--radius-md);
         padding: clamp(1rem, 3vw, 1.5rem);
         display: flex;
         flex-direction: column;
         gap: 1rem;
       }
-
       .status-header {
         display: flex;
         flex-wrap: wrap;
@@ -171,81 +130,168 @@
         justify-content: space-between;
         gap: 0.75rem;
       }
-
+      .panel-title { margin: 0; font-size: 1.1rem; }
+      .panel-subtitle { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem; }
       .status-badge {
         display: inline-flex;
         align-items: center;
-        padding: 0.35rem 0.8rem;
+        padding: 0.35rem 0.75rem;
         border-radius: 999px;
         font-weight: 700;
-        font-size: 0.88rem;
+        font-size: 0.86rem;
       }
-
       .status-loading { background: var(--status-load-bg); color: var(--status-load-text); }
       .status-connected { background: var(--status-ok-bg); color: var(--status-ok-text); }
       .status-warn { background: var(--status-warn-bg); color: var(--status-warn-text); }
       .status-unreachable { background: var(--status-err-bg); color: var(--status-err-text); }
-
-      .notice-box {
-        border-radius: 8px;
-        padding: 0.85rem;
-        font-size: 0.92rem;
-        display: none;
-      }
-      .notice-box.visible { display: block; }
-      .notice-box.warn {
+      .warn-box {
         border: 1px solid var(--status-warn-text);
         background: var(--status-warn-bg);
         color: var(--status-warn-text);
+        border-radius: 8px;
+        padding: 0.85rem;
+        font-size: 0.9rem;
       }
-      .notice-box.err {
+      .error-box {
         border: 1px solid var(--status-err-text);
         background: var(--status-err-bg);
         color: var(--status-err-text);
+        border-radius: 8px;
+        padding: 0.85rem;
+        font-size: 0.9rem;
       }
-
       .meta-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
         gap: 0.75rem;
         margin: 0;
       }
-
       .meta-item {
         border: 1px solid var(--border-subtle);
         border-radius: 8px;
-        padding: 0.65rem 0.85rem;
+        padding: 0.65rem 0.8rem;
       }
-
-      .meta-item dt {
-        font-size: 0.76rem;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-
+      .meta-item dt { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
       .meta-item dd {
         margin: 0.2rem 0 0;
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 0.88rem;
         word-break: break-word;
       }
-
-      .json-box {
-        background: var(--bg-canvas);
+      .action-row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+      .action-btn {
+        min-height: 42px;
+        padding: 0.55rem 1rem;
+        border-radius: 8px;
+        border: 1px solid var(--accent-cyan);
+        background: transparent;
+        color: var(--text-primary);
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .action-btn:hover { background: rgba(34, 211, 238, 0.12); }
+      .action-btn:focus-visible, .tab-btn:focus-visible, .filter-input:focus-visible {
+        outline: none;
+        box-shadow: var(--focus-ring);
+      }
+      .action-btn-secondary { border-color: var(--border-subtle); font-weight: 500; }
+      .action-btn-active { border-color: var(--accent-cyan); background: rgba(34, 211, 238, 0.14); }
+      .summary-split {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+        gap: 0.9rem;
+      }
+      .sub-card {
+        background: var(--bg-surface-alt);
         border: 1px solid var(--border-subtle);
         border-radius: 8px;
-        padding: 0.85rem;
-        overflow-x: auto;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 0.82rem;
-        color: var(--text-muted);
-        margin: 0;
+        padding: 0.9rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
       }
-
+      .sub-card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+      .sub-card-title { margin: 0; font-size: 0.95rem; }
+      .compact-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.6rem; margin: 0; }
+      .compact-dl dt { font-size: 0.74rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+      .compact-dl dd { margin: 0.15rem 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; }
+      .revision-item, .masked-url-box {
+        border: 1px solid var(--border-subtle);
+        border-radius: 6px;
+        padding: 0.55rem 0.7rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+      }
+      .revision-top { display: flex; align-items: center; gap: 0.45rem; }
+      .revision-meta, .masked-label { font-size: 0.76rem; color: var(--text-muted); }
+      .masked-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; word-break: break-all; }
+      .schema-explorer { display: flex; flex-direction: column; gap: 1rem; border-top: 1px solid var(--border-subtle); padding-top: 1rem; }
+      .explorer-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+      .tab-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .tab-btn {
+        min-height: 40px;
+        padding: 0.4rem 0.85rem;
+        border-radius: 8px;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-surface-alt);
+        color: var(--text-primary);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.88rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+      }
+      .tab-btn-active { border-color: var(--accent-cyan); background: rgba(34, 211, 238, 0.14); font-weight: 700; }
+      .tab-count {
+        padding: 0.05rem 0.4rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        background: var(--bg-canvas);
+        color: var(--text-muted);
+      }
+      .filter-input {
+        min-width: 14rem;
+        width: 100%;
+        max-width: 22rem;
+        min-height: 40px;
+        padding: 0.4rem 0.75rem;
+        border-radius: 8px;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-surface-alt);
+        color: var(--text-primary);
+        font-size: 0.88rem;
+      }
+      .table-scroll { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: 8px; }
+      .schema-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; text-align: left; }
+      .schema-table th, .schema-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+      .schema-table tbody tr:last-child td { border-bottom: none; }
+      .schema-table th { background: var(--bg-surface-alt); color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+      .schema-table code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-word; }
+      .mono-strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
+      .flag-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+      .tiny-pill {
+        display: inline-block;
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        background: rgba(34, 211, 238, 0.16);
+        color: var(--accent-cyan);
+      }
+      .tiny-pill-muted {
+        background: var(--bg-surface-alt);
+        border: 1px solid var(--border-subtle);
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+      .detail-block { display: flex; flex-direction: column; gap: 0.5rem; }
+      .muted-line { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
       .footer-note {
         color: var(--text-muted);
-        font-size: 0.84rem;
+        font-size: 0.85rem;
         border-top: 1px solid var(--border-subtle);
         padding-top: 0.85rem;
       }
@@ -253,287 +299,478 @@
   </head>
   <body>
     <div class="page-shell">
-      <div class="preview-banner">
-        <strong>Standalone M02 Visual Preview (No Backend Required):</strong>
-        Demonstrates all M02 System &amp; Database Status states offline in Chrome or Firefox.
-        Actual React 19 + TypeScript application source code lives in <code>frontend/src/</code>.
+      <div class="sim-banner" role="note">
+        <span><strong>SIMULATED STATIC PREVIEW</strong> — Reflects actual M02 UI (`a3ed3ef`). No live PostgreSQL connection or migration execution is claimed here.</span>
+        <div class="sim-controls" id="sim-controls" aria-label="Simulate connectivity state"></div>
       </div>
 
-      <header class="header-row">
-        <div>
-          <h1 class="brand-title">THREATNEX</h1>
-          <p class="brand-tagline">Investigate. Correlate. Hunt. Understand.</p>
-          <span class="module-pill">M02 — Database &amp; Migration System (v0.2.2)</span>
+      <header class="header-block">
+        <div class="header-top-row">
+          <div>
+            <h1 class="brand-title">THREATNEX</h1>
+            <p class="brand-tagline">Investigate. Correlate. Hunt. Understand.</p>
+          </div>
+          <button type="button" class="action-btn action-btn-secondary" id="theme-toggle">Light Mode</button>
         </div>
-        <button id="themeBtn" type="button" class="btn" aria-label="Toggle dark or light theme">
-          Switch to Light Theme
-        </button>
+        <span class="module-pill">M02 — Database &amp; Migration System (v0.2.2)</span>
       </header>
 
-      <section class="controls-card" aria-label="Preview state selector">
-        <p class="controls-label">Simulate M02 Health State</p>
-        <div class="state-buttons" role="group" aria-label="Simulated states">
-          <button type="button" class="btn active" data-state="connected">Connected</button>
-          <button type="button" class="btn" data-state="db_not_configured">Database Not Configured</button>
-          <button type="button" class="btn" data-state="db_unavailable">Database Unavailable</button>
-          <button type="button" class="btn" data-state="degraded">Degraded</button>
-          <button type="button" class="btn" data-state="unreachable">Backend Unreachable</button>
-        </div>
-      </section>
-
-      <main>
+      <main class="main-stack">
         <section class="status-card" aria-labelledby="connectivity-heading">
           <div class="status-header">
             <div>
-              <h2 id="connectivity-heading" style="margin:0;font-size:1.1rem;">
-                System &amp; Database Status
-              </h2>
-              <p id="detailMsg" style="margin:0.25rem 0 0;color:var(--text-muted);font-size:0.9rem;"></p>
+              <h2 id="connectivity-heading" class="panel-title">System &amp; Database Status</h2>
+              <p class="panel-subtitle" id="status-detail"></p>
             </div>
-            <span id="statusBadge" role="status" aria-live="polite" class="status-badge"></span>
+            <span role="status" aria-live="polite" class="status-badge" id="status-badge"></span>
+          </div>
+          <div id="status-alert-slot"></div>
+          <dl class="meta-grid" id="status-meta-grid"></dl>
+          <div class="action-row">
+            <button type="button" class="action-btn" id="recheck-btn">Re-check Status</button>
+            <button type="button" class="action-btn action-btn-secondary" id="autorefresh-btn" aria-pressed="false">Auto-refresh (30s): Off</button>
+            <button type="button" class="action-btn action-btn-secondary" id="copy-req-btn">Copy Request ID</button>
+          </div>
+        </section>
+
+        <section class="status-card" aria-labelledby="schema-heading">
+          <div class="status-header">
+            <div>
+              <h2 id="schema-heading" class="panel-title">Schema &amp; Migration Inspector</h2>
+              <p class="panel-subtitle">Declared SQLAlchemy models, Alembic revision chain, and masked connection-pool config (offline metadata).</p>
+            </div>
+            <button type="button" class="action-btn" id="refresh-schema-btn">Refresh Metadata</button>
           </div>
 
-          <div id="noticeBox" class="notice-box" role="alert"></div>
+          <div id="schema-error-slot"></div>
 
-          <dl class="meta-grid">
-            <div class="meta-item">
-              <dt>Backend Status</dt>
-              <dd id="valBackend">—</dd>
-            </div>
-            <div class="meta-item">
-              <dt>Database Status</dt>
-              <dd id="valDatabase">—</dd>
-            </div>
-            <div class="meta-item">
-              <dt>Application Version</dt>
-              <dd id="valVersion">—</dd>
-            </div>
-            <div class="meta-item">
-              <dt>Environment</dt>
-              <dd id="valEnv">—</dd>
-            </div>
-            <div class="meta-item">
-              <dt>Last Health Check (UTC)</dt>
-              <dd id="valTimestamp">—</dd>
-            </div>
-            <div class="meta-item">
-              <dt>Request ID</dt>
-              <dd id="valReqId">—</dd>
-            </div>
-          </dl>
+          <div id="schema-content">
+            <div class="summary-split">
+              <div class="sub-card">
+                <div class="sub-card-header">
+                  <h3 class="sub-card-title">Alembic Migration Chain</h3>
+                  <span class="status-badge status-warn">Live DB: Not Verified</span>
+                </div>
+                <dl class="compact-dl">
+                  <div><dt>Head Revision</dt><dd>20261217_0001</dd></div>
+                  <div><dt>Total Revisions</dt><dd>1</dd></div>
+                </dl>
+                <div class="revision-item">
+                  <div class="revision-top">
+                    <code class="mono-strong">20261217_0001</code>
+                    <span class="tiny-pill">HEAD</span>
+                  </div>
+                  <span>initial foundation schema (organizations and users)</span>
+                  <span class="revision-meta">Parent: base (initial)</span>
+                </div>
+              </div>
 
-          <div>
-            <button id="recheckBtn" type="button" class="btn btn-primary">
-              Re-check Status
-            </button>
+              <div class="sub-card">
+                <div class="sub-card-header">
+                  <h3 class="sub-card-title">Connection Pool Config</h3>
+                  <span class="status-badge status-warn" id="pool-badge">Unset</span>
+                </div>
+                <dl class="compact-dl">
+                  <div><dt>Dialect</dt><dd id="pool-dialect">—</dd></div>
+                  <div><dt>Pool Size / Overflow</dt><dd>5 / 5</dd></div>
+                  <div><dt>Pool Timeout / Recycle</dt><dd>10s / 1800s</dd></div>
+                  <div><dt>Connect Timeout</dt><dd>5s</dd></div>
+                </dl>
+                <div class="masked-url-box">
+                  <span class="masked-label">Masked Target URL</span>
+                  <code class="masked-value" id="pool-masked-url">Not configured (credentials redacted)</code>
+                </div>
+              </div>
+            </div>
+
+            <div class="schema-explorer">
+              <div class="explorer-toolbar">
+                <div class="tab-list" role="tablist" aria-label="Declared database tables" id="table-tabs"></div>
+                <input type="search" class="filter-input" id="schema-filter" placeholder="Filter columns, constraints, indexes..." aria-label="Filter columns, constraints, and indexes" />
+              </div>
+              <div id="table-panel" role="tabpanel"></div>
+            </div>
           </div>
-
-          <details>
-            <summary style="cursor:pointer;color:var(--text-muted);font-size:0.86rem;">
-              Inspect Representative <code>GET /api/v1/health/ready</code> Payload
-            </summary>
-            <pre id="jsonPreview" class="json-box" style="margin-top:0.6rem;"></pre>
-          </details>
         </section>
       </main>
 
       <footer class="footer-note">
-        M02 database foundation preview. Security baseline &amp; RLS (M09), authentication (M03),
-        RBAC (M04), operations shell (M05), and PWA cross-platform validation (M45) are planned in
-        subsequent modules.
+        M02 database foundation active (simulated static preview). Live PostgreSQL migration round-trip and integration tests remain PENDING. M03+ modules are not started.
       </footer>
     </div>
 
     <script>
-      const STATES = {
-        connected: {
-          label: "Connected",
-          badgeClass: "status-connected",
-          backend: "Online",
-          database: "Connected (2.4 ms)",
-          version: "0.2.2",
-          env: "dev",
-          reqId: "req-m02-connected-01",
-          detail: "PostgreSQL connection verified.",
-          noticeType: null,
-          noticeText: "",
-          httpStatus: "HTTP 200 OK",
-          payload: {
-            app: "THREATNEX",
-            version: "0.2.2",
-            environment: "dev",
-            status: "ready",
-            checks: { config: "ok", database: "connected" },
-            database: {
-              configured: true,
-              status: "connected",
-              latency_ms: 2.4,
-              detail: "PostgreSQL connection verified."
-            },
-            request_id: "req-m02-connected-01"
+      (function () {
+        "use strict";
+
+        const STATES = [
+          {
+            id: "db_not_configured",
+            btnLabel: "DB Not Configured",
+            badge: "Database Not Configured",
+            badgeClass: "status-warn",
+            alertClass: "warn-box",
+            alertText: "PostgreSQL is not configured (DATABASE_URL is empty). Configure backend/.env to enable persistence.",
+            backend: "Online",
+            database: "Not Configured",
+            detail: "Backend is online, but DATABASE_URL is not configured yet.",
+            requestId: "sim-req-unconf-01",
+            poolConfigured: false,
+            dialect: "—",
+            maskedUrl: "Not configured (credentials redacted)",
+            schemaOffline: false
+          },
+          {
+            id: "db_unavailable",
+            btnLabel: "DB Unavailable (503)",
+            badge: "Database Unavailable",
+            badgeClass: "status-unreachable",
+            alertClass: "error-box",
+            alertText: "Configured PostgreSQL database is unreachable (HTTP 503). Verify the PostgreSQL service and DATABASE_URL.",
+            backend: "Online",
+            database: "Unavailable",
+            detail: "Unable to connect to the configured PostgreSQL database.",
+            requestId: "sim-req-down-503",
+            poolConfigured: true,
+            dialect: "postgresql+psycopg",
+            maskedUrl: "postgresql+psycopg://***:***@example.invalid:5432/threatnex_test?sslmode=require",
+            schemaOffline: false
+          },
+          {
+            id: "connected",
+            btnLabel: "Connected (Simulated)",
+            badge: "Connected",
+            badgeClass: "status-connected",
+            alertClass: null,
+            alertText: null,
+            backend: "Online",
+            database: "Connected (simulated example)",
+            detail: "Example UI state only — NOT a live database result.",
+            requestId: "sim-req-conn-02",
+            poolConfigured: true,
+            dialect: "postgresql+psycopg",
+            maskedUrl: "postgresql+psycopg://***:***@example.invalid:5432/threatnex_test?sslmode=require",
+            schemaOffline: false
+          },
+          {
+            id: "degraded",
+            btnLabel: "Degraded",
+            badge: "Degraded",
+            badgeClass: "status-warn",
+            alertClass: "warn-box",
+            alertText: "One or more health probes returned an unexpected response. Inspect backend logs for this Request ID.",
+            backend: "Online (Partial)",
+            database: "Unknown",
+            detail: "Backend returned a partial or unexpected readiness response.",
+            requestId: "sim-req-degr-500",
+            poolConfigured: false,
+            dialect: "—",
+            maskedUrl: "Not configured (credentials redacted)",
+            schemaOffline: false
+          },
+          {
+            id: "unreachable",
+            btnLabel: "Backend Offline",
+            badge: "Backend Unreachable",
+            badgeClass: "status-unreachable",
+            alertClass: "error-box",
+            alertText: "Backend is unavailable. THREATNEX never displays a healthy state when connectivity fails.",
+            backend: "Unreachable",
+            database: "Unknown (Backend Offline)",
+            detail: "Cannot connect to the local THREATNEX backend. Verify Uvicorn on 127.0.0.1:8000.",
+            requestId: "—",
+            poolConfigured: false,
+            dialect: "—",
+            maskedUrl: "Unavailable while backend is offline",
+            schemaOffline: true
+          },
+          {
+            id: "loading",
+            btnLabel: "Loading",
+            badge: "Loading",
+            badgeClass: "status-loading",
+            alertClass: null,
+            alertText: null,
+            backend: "Checking...",
+            database: "Checking...",
+            detail: "Checking backend liveness and PostgreSQL readiness...",
+            requestId: "—",
+            poolConfigured: false,
+            dialect: "—",
+            maskedUrl: "Checking...",
+            schemaOffline: false
           }
-        },
-        db_not_configured: {
-          label: "Database Not Configured",
-          badgeClass: "status-warn",
-          backend: "Online",
-          database: "Not Configured",
-          version: "0.2.2",
-          env: "dev",
-          reqId: "req-m02-unconf-02",
-          detail: "DATABASE_URL is not configured.",
-          noticeType: "warn",
-          noticeText:
-            "Status Notice: PostgreSQL is not configured (DATABASE_URL is empty). Configure backend/.env to enable persistence.",
-          httpStatus: "HTTP 200 OK",
-          payload: {
-            app: "THREATNEX",
-            version: "0.2.2",
-            environment: "dev",
-            status: "ready",
-            checks: { config: "ok", database: "not_configured" },
-            database: {
-              configured: false,
-              status: "not_configured",
-              latency_ms: null,
-              detail: "DATABASE_URL is not configured."
-            },
-            request_id: "req-m02-unconf-02"
+        ];
+
+        const TABLES = [
+          {
+            name: "organizations",
+            columns: [
+              { name: "id", type: "UUID", flags: ["PK", "NOT NULL"], def: "gen_random_uuid()" },
+              { name: "name", type: "VARCHAR(200)", flags: ["NOT NULL"], def: "—" },
+              { name: "slug", type: "VARCHAR(120)", flags: ["NOT NULL"], def: "—" },
+              { name: "is_active", type: "BOOLEAN", flags: ["NOT NULL"], def: "true" },
+              { name: "created_at", type: "TIMESTAMP WITH TIME ZONE", flags: ["NOT NULL"], def: "now()" },
+              { name: "updated_at", type: "TIMESTAMP WITH TIME ZONE", flags: ["NOT NULL"], def: "now()" }
+            ],
+            constraints: [
+              { name: "ck_organizations_name_not_blank", type: "CHECK", def: "btrim(name) <> ''" },
+              { name: "ck_organizations_slug_normalized", type: "CHECK", def: "slug = lower(btrim(slug)) AND btrim(slug) <> ''" },
+              { name: "pk_organizations", type: "PRIMARY KEY", def: "PRIMARY KEY (id)" },
+              { name: "uq_organizations_slug", type: "UNIQUE", def: "UNIQUE (slug)" }
+            ],
+            indexes: [
+              { name: "ix_organizations_is_active", columns: "is_active", unique: "No" }
+            ]
+          },
+          {
+            name: "users",
+            columns: [
+              { name: "id", type: "UUID", flags: ["PK", "NOT NULL"], def: "gen_random_uuid()" },
+              { name: "organization_id", type: "UUID", flags: ["FK", "NULL"], def: "—" },
+              { name: "email", type: "VARCHAR(320)", flags: ["NOT NULL"], def: "—" },
+              { name: "is_active", type: "BOOLEAN", flags: ["NOT NULL"], def: "true" },
+              { name: "created_at", type: "TIMESTAMP WITH TIME ZONE", flags: ["NOT NULL"], def: "now()" },
+              { name: "updated_at", type: "TIMESTAMP WITH TIME ZONE", flags: ["NOT NULL"], def: "now()" }
+            ],
+            constraints: [
+              { name: "ck_users_email_normalized", type: "CHECK", def: "email = lower(btrim(email)) AND btrim(email) <> ''" },
+              { name: "fk_users_organization_id_organizations", type: "FOREIGN KEY", def: "(organization_id) -> (organizations.id) ON DELETE SET NULL" },
+              { name: "pk_users", type: "PRIMARY KEY", def: "PRIMARY KEY (id)" },
+              { name: "uq_users_email", type: "UNIQUE", def: "UNIQUE (email)" }
+            ],
+            indexes: [
+              { name: "ix_users_is_active", columns: "is_active", unique: "No" },
+              { name: "ix_users_organization_id", columns: "organization_id", unique: "No" }
+            ]
           }
-        },
-        db_unavailable: {
-          label: "Database Unavailable",
-          badgeClass: "status-unreachable",
-          backend: "Online",
-          database: "Unavailable",
-          version: "0.2.2",
-          env: "dev",
-          reqId: "req-m02-dbdown-03",
-          detail: "Unable to connect to the configured PostgreSQL database.",
-          noticeType: "err",
-          noticeText:
-            "Status Notice: Configured PostgreSQL database is unreachable (HTTP 503). Verify the PostgreSQL service and DATABASE_URL.",
-          httpStatus: "HTTP 503 Service Unavailable",
-          payload: {
-            app: "THREATNEX",
-            version: "0.2.2",
-            environment: "dev",
-            status: "not_ready",
-            checks: { config: "ok", database: "unavailable" },
-            database: {
-              configured: true,
-              status: "unavailable",
-              latency_ms: 14.8,
-              detail: "Unable to connect to the configured PostgreSQL database."
-            },
-            request_id: "req-m02-dbdown-03"
-          }
-        },
-        degraded: {
-          label: "Degraded",
-          badgeClass: "status-warn",
-          backend: "Online (Partial)",
-          database: "Unknown",
-          version: "0.2.2",
-          env: "dev",
-          reqId: "req-m02-degraded-04",
-          detail: "Backend returned a partial or unexpected readiness response. Inspect API logs.",
-          noticeType: "warn",
-          noticeText:
-            "Status Notice: One or more health probes returned an unexpected response. Inspect backend logs for this Request ID.",
-          httpStatus: "HTTP 500 Internal Server Error",
-          payload: {
-            error: {
-              code: "INTERNAL_ERROR",
-              message: "An unexpected internal error occurred.",
-              request_id: "req-m02-degraded-04"
-            }
-          }
-        },
-        unreachable: {
-          label: "Backend Unreachable",
-          badgeClass: "status-unreachable",
-          backend: "Unreachable",
-          database: "Unknown (Backend Offline)",
-          version: "—",
-          env: "—",
-          reqId: "—",
-          detail:
-            "Cannot connect to the local THREATNEX backend. Verify that Uvicorn is running on 127.0.0.1:8000.",
-          noticeType: "err",
-          noticeText:
-            "Status Notice: Backend is unavailable. THREATNEX never displays a healthy state when connectivity fails.",
-          httpStatus: "Network Error (No HTTP Response)",
-          payload: {
-            client_error: "Unable to reach backend service at /api/v1/health/ready"
+        ];
+
+        let currentState = STATES[0];
+        let activeTableName = "organizations";
+        let filterText = "";
+        let autoRefresh = false;
+
+        function el(tag, className, text) {
+          const node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined && text !== null) node.textContent = text;
+          return node;
+        }
+
+        function renderSimButtons() {
+          const container = document.getElementById("sim-controls");
+          container.replaceChildren();
+          for (const st of STATES) {
+            const btn = el("button", "sim-btn", st.btnLabel);
+            btn.type = "button";
+            btn.setAttribute("aria-pressed", String(st.id === currentState.id));
+            btn.addEventListener("click", () => {
+              currentState = st;
+              renderAll();
+            });
+            container.appendChild(btn);
           }
         }
-      };
 
-      let activeState = "connected";
+        function renderStatus() {
+          document.getElementById("status-detail").textContent = currentState.detail;
+          const badge = document.getElementById("status-badge");
+          badge.className = "status-badge " + currentState.badgeClass;
+          badge.textContent = currentState.badge;
 
-      function renderState(key) {
-        activeState = key;
-        const s = STATES[key];
-        const nowIso = new Date().toISOString();
+          const alertSlot = document.getElementById("status-alert-slot");
+          alertSlot.replaceChildren();
+          if (currentState.alertText) {
+            const box = el("div", currentState.alertClass);
+            box.setAttribute("role", "alert");
+            const strong = el("strong", "", "Status Notice: ");
+            box.appendChild(strong);
+            box.appendChild(document.createTextNode(currentState.alertText));
+            alertSlot.appendChild(box);
+          }
 
-        document.querySelectorAll("[data-state]").forEach((btn) => {
-          btn.classList.toggle("active", btn.dataset.state === key);
+          const grid = document.getElementById("status-meta-grid");
+          grid.replaceChildren();
+          const items = [
+            ["Backend Status", currentState.backend],
+            ["Database Status", currentState.database],
+            ["Application Version", "0.2.2"],
+            ["Environment", "preview (simulated)"],
+            ["Last Health Check (UTC)", new Date().toISOString().replace(/\.\d+Z$/, "Z")],
+            ["Request ID", currentState.requestId]
+          ];
+          for (const [k, v] of items) {
+            const wrap = el("div", "meta-item");
+            wrap.appendChild(el("dt", "", k));
+            wrap.appendChild(el("dd", "", v));
+            grid.appendChild(wrap);
+          }
+
+          const poolBadge = document.getElementById("pool-badge");
+          poolBadge.className = "status-badge " + (currentState.poolConfigured ? "status-connected" : "status-warn");
+          poolBadge.textContent = currentState.poolConfigured ? "Configured" : "Unset";
+          document.getElementById("pool-dialect").textContent = currentState.dialect;
+          document.getElementById("pool-masked-url").textContent = currentState.maskedUrl;
+
+          const errSlot = document.getElementById("schema-error-slot");
+          const schemaContent = document.getElementById("schema-content");
+          errSlot.replaceChildren();
+          if (currentState.schemaOffline) {
+            const box = el("div", "warn-box");
+            box.setAttribute("role", "alert");
+            box.appendChild(el("strong", "", "Metadata Unavailable: "));
+            box.appendChild(document.createTextNode("Backend is unreachable (simulated offline state). Start the THREATNEX backend to inspect declared models and migrations."));
+            errSlot.appendChild(box);
+            schemaContent.style.display = "none";
+          } else {
+            schemaContent.style.display = "";
+          }
+        }
+
+        function renderSchemaTabs() {
+          const tabs = document.getElementById("table-tabs");
+          tabs.replaceChildren();
+          for (const t of TABLES) {
+            const isActive = t.name === activeTableName;
+            const btn = el("button", "tab-btn" + (isActive ? " tab-btn-active" : ""));
+            btn.type = "button";
+            btn.setAttribute("role", "tab");
+            btn.setAttribute("aria-selected", String(isActive));
+            btn.appendChild(el("span", "", t.name));
+            btn.appendChild(el("span", "tab-count", String(t.columns.length)));
+            btn.addEventListener("click", () => {
+              activeTableName = t.name;
+              renderSchemaTabs();
+              renderTablePanel();
+            });
+            tabs.appendChild(btn);
+          }
+        }
+
+        function buildTable(headers, rows) {
+          const scroll = el("div", "table-scroll");
+          const table = el("table", "schema-table");
+          const thead = document.createElement("thead");
+          const htr = document.createElement("tr");
+          for (const h of headers) {
+            const th = el("th", "", h);
+            th.scope = "col";
+            htr.appendChild(th);
+          }
+          thead.appendChild(htr);
+          table.appendChild(thead);
+
+          const tbody = document.createElement("tbody");
+          for (const cells of rows) {
+            const tr = document.createElement("tr");
+            for (const cell of cells) {
+              const td = document.createElement("td");
+              td.appendChild(cell);
+              tr.appendChild(td);
+            }
+            tbody.appendChild(tr);
+          }
+          table.appendChild(tbody);
+          scroll.appendChild(table);
+          return scroll;
+        }
+
+        function renderTablePanel() {
+          const panel = document.getElementById("table-panel");
+          panel.replaceChildren();
+          const t = TABLES.find((x) => x.name === activeTableName) || TABLES[0];
+          const q = filterText.trim().toLowerCase();
+
+          const cols = q ? t.columns.filter((c) => [c.name, c.type, c.def, c.flags.join(" ")].join(" ").toLowerCase().includes(q)) : t.columns;
+          const cons = q ? t.constraints.filter((c) => [c.name, c.type, c.def].join(" ").toLowerCase().includes(q)) : t.constraints;
+          const idxs = q ? t.indexes.filter((i) => [i.name, i.columns, i.unique].join(" ").toLowerCase().includes(q)) : t.indexes;
+
+          const colBlock = el("div", "detail-block");
+          colBlock.appendChild(el("h3", "sub-card-title", "Columns (" + cols.length + (q ? " / " + t.columns.length : "") + ")"));
+          if (cols.length === 0) {
+            colBlock.appendChild(el("p", "muted-line", "No columns match \"" + filterText + "\"."));
+          } else {
+            colBlock.appendChild(buildTable(["Column", "Type", "Flags", "Server Default"], cols.map((c) => {
+              const flags = el("div", "flag-row");
+              for (const f of c.flags) {
+                flags.appendChild(el("span", "tiny-pill" + (f === "NOT NULL" || f === "NULL" ? " tiny-pill-muted" : ""), f));
+              }
+              return [el("code", "mono-strong", c.name), el("code", "", c.type), flags, el("code", "", c.def)];
+            })));
+          }
+          panel.appendChild(colBlock);
+
+          const conBlock = el("div", "detail-block");
+          conBlock.style.marginTop = "1rem";
+          conBlock.appendChild(el("h3", "sub-card-title", "Constraints (" + cons.length + (q ? " / " + t.constraints.length : "") + ")"));
+          if (cons.length === 0) {
+            conBlock.appendChild(el("p", "muted-line", "No constraints match \"" + filterText + "\"."));
+          } else {
+            conBlock.appendChild(buildTable(["Name", "Type", "Definition"], cons.map((c) => [
+              el("code", "mono-strong", c.name),
+              el("span", "tiny-pill", c.type),
+              el("code", "", c.def)
+            ])));
+          }
+          panel.appendChild(conBlock);
+
+          const idxBlock = el("div", "detail-block");
+          idxBlock.style.marginTop = "1rem";
+          idxBlock.appendChild(el("h3", "sub-card-title", "Indexes (" + idxs.length + (q ? " / " + t.indexes.length : "") + ")"));
+          if (idxs.length === 0) {
+            idxBlock.appendChild(el("p", "muted-line", "No indexes match \"" + filterText + "\"."));
+          } else {
+            idxBlock.appendChild(buildTable(["Name", "Columns", "Unique"], idxs.map((i) => [
+              el("code", "mono-strong", i.name),
+              el("code", "", i.columns),
+              el("span", "", i.unique)
+            ])));
+          }
+          panel.appendChild(idxBlock);
+        }
+
+        function renderAll() {
+          renderSimButtons();
+          renderStatus();
+          renderSchemaTabs();
+          renderTablePanel();
+        }
+
+        document.getElementById("theme-toggle").addEventListener("click", (ev) => {
+          const html = document.documentElement;
+          const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          html.setAttribute("data-theme", next);
+          ev.currentTarget.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
         });
 
-        const badge = document.getElementById("statusBadge");
-        badge.textContent = s.label;
-        badge.className = "status-badge " + s.badgeClass;
+        document.getElementById("schema-filter").addEventListener("input", (ev) => {
+          filterText = ev.target.value;
+          renderTablePanel();
+        });
 
-        document.getElementById("detailMsg").textContent = s.detail;
-        document.getElementById("valBackend").textContent = s.backend;
-        document.getElementById("valDatabase").textContent = s.database;
-        document.getElementById("valVersion").textContent = s.version;
-        document.getElementById("valEnv").textContent = s.env;
-        document.getElementById("valTimestamp").textContent = nowIso;
-        document.getElementById("valReqId").textContent = s.reqId;
+        document.getElementById("autorefresh-btn").addEventListener("click", (ev) => {
+          autoRefresh = !autoRefresh;
+          ev.currentTarget.setAttribute("aria-pressed", String(autoRefresh));
+          ev.currentTarget.textContent = "Auto-refresh (30s): " + (autoRefresh ? "On" : "Off");
+          ev.currentTarget.classList.toggle("action-btn-active", autoRefresh);
+        });
 
-        const notice = document.getElementById("noticeBox");
-        if (s.noticeType) {
-          notice.className = "notice-box visible " + s.noticeType;
-          notice.textContent = s.noticeText;
-        } else {
-          notice.className = "notice-box";
-          notice.textContent = "";
-        }
+        document.getElementById("copy-req-btn").addEventListener("click", (ev) => {
+          const btn = ev.currentTarget;
+          if (currentState.requestId === "—") return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(currentState.requestId).catch(() => {});
+          }
+          btn.textContent = "Copied Request ID";
+          window.setTimeout(() => { btn.textContent = "Copy Request ID"; }, 1600);
+        });
 
-        const payloadWithTs = { ...s.payload, timestamp_utc: nowIso };
-        document.getElementById("jsonPreview").textContent =
-          "// " + s.httpStatus + "\n" + JSON.stringify(payloadWithTs, null, 2);
-      }
+        document.getElementById("recheck-btn").addEventListener("click", () => renderStatus());
+        document.getElementById("refresh-schema-btn").addEventListener("click", () => renderTablePanel());
 
-      document.querySelectorAll("[data-state]").forEach((btn) => {
-        btn.addEventListener("click", () => renderState(btn.dataset.state));
-      });
-
-      document.getElementById("recheckBtn").addEventListener("click", () => {
-        const badge = document.getElementById("statusBadge");
-        const recheckBtn = document.getElementById("recheckBtn");
-        badge.textContent = "Loading";
-        badge.className = "status-badge status-loading";
-        recheckBtn.disabled = true;
-        recheckBtn.textContent = "Checking...";
-        setTimeout(() => {
-          renderState(activeState);
-          recheckBtn.disabled = false;
-          recheckBtn.textContent = "Re-check Status";
-        }, 320);
-      });
-
-      document.getElementById("themeBtn").addEventListener("click", () => {
-        const html = document.documentElement;
-        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        html.setAttribute("data-theme", next);
-        document.getElementById("themeBtn").textContent =
-          next === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme";
-      });
-
-      renderState("connected");
+        renderAll();
+      })();
     </script>
   </body>
 </html>

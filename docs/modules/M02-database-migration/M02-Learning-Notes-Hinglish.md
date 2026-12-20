@@ -104,5 +104,100 @@ THREATNEX me do alag health endpoints hain:
   - Sabhi `25` Python files par `ast.parse` aur `py_compile` (Python `3.11.2`) **PASS** hua.
   - Static Ruff rule audit (`UP017`, `I001`, `B904`, line length `<=100`) me **0 issues** bache.
   - `THREATNEX-M02-v0.2.2.zip` integrity (`zipfile.testzip()`) aur zero-secret hygiene check **PASS** hua.
-- **Blocked (`NOT TESTED`) — Exact Reason:**
-  - Is offline packaging sandbox me internet (`pypi.org` / `registry.npmjs.org`), `uv`, `node`/`npm`, `pytest`, `ruff`, aur PostgreSQL server available nahi hain. Isliye `uv.lock`, `package-lock.json`, live `pytest`/`ruff`/`npm ci`/`tsc`/`eslint`/`vitest`/`vite build`, aur live PostgreSQL migration round-trip tests **fabricate nahi kiye gaye** aur honestly `NOT TESTED` mark kiye gaye hain.
+- **Blocked at Original Packaging Time (`NOT TESTED` — Historical Sandbox Snapshot):**
+  - Purane offline packaging sandbox me internet (`pypi.org` / `registry.npmjs.org`), `uv`, `node`/`npm`, `pytest`, `ruff`, aur PostgreSQL server available nahi the — isliye us samay lockfiles fabricate nahi kiye gaye. *(Update: `uv.lock`, `package-lock.json`, `uv sync --locked --dev`, aur `npm ci` ab live Git checkout me complete ho chuke hain — neeche Section 13 dekhein.)*
+
+---
+
+## 13. M02 Task 1 Update (2026-12-18) — Real Lockfiles (`uv.lock` & `package-lock.json`) Kyun Zaroori Hain?
+
+- **Lockfile kya hoti hai?**
+  - `pyproject.toml` aur `package.json` sirf version *range* batate hain (jaise `fastapi>=0.128.0` ya `vitest: ^3.0.7`).
+  - **`uv.lock`** (Python) aur **`package-lock.json`** (Node/npm) har exact resolved package version aur uska cryptographic hash store karte hain — taaki har machine par bilkul same dependencies install hon (*reproducible builds*).
+- **`uv sync --locked --dev` aur `npm ci` ka matlab:**
+  - Dono commands strictly lockfile ke hisaab se install karte hain. Agar lockfile aur manifest match na karein to ye immediately fail ho jate hain (CI/CD aur security ke liye best practice).
+- **Task 1 me kya execute hua (`feat/m02-lockfile-verification` branch):**
+  - `backend/uv.lock` (`128K`, `737` lines, `34` packages, **`385` SHA-256 PyPI artifact hashes**, file SHA-256 `bb5d7422...4daaa872`) generate hua aur `uv sync --locked --dev` do baar **PASS** hua (`EXIT_CODE=0`, CPython `3.14.4`, `31` packages installed). Re-verify me `Resolved 34 packages in 1ms`, `Checked 31 packages in 0.77ms`.
+  - `frontend/package-lock.json` (`144K`, `4136` lines, `lockfileVersion: 3`, `313` total entries — **`312/312` dependencies me `sha512-` integrity hashes & `registry.npmjs.org` URLs**, file SHA-256 `1c8e22ca...744c176`) generate hua aur `npm ci` do baar **PASS** hua (`EXIT_CODE=0`, `added 262 packages, and audited 263 packages in 3s` on re-verify).
+  - **Genuine & Reproducible kaise confirm hua?** Dono lockfiles official registries (`pypi.org` aur `registry.npmjs.org`) se real cryptographic hashes (`sha256` / `sha512`) ke saath generate hui hain aur strict lockfile-only commands (`uv sync --locked --dev` & `npm ci`) bina mismatch error ke pass hue.
+  - **Warnings / Audit Findings:** `npm audit` me `3` **dev-only** vulnerabilities mili (`@vitest/mocker` moderate, `vitest`/`tinypool` critical). Ye sirf test runner ke packages hain (production browser bundle ka hissa nahi), aur inka fix breaking jump (`vitest@5.1.2`) maangta hai — isliye bina owner approval ke `npm audit fix --force` nahi chalaya gaya. Saath hi `whatwg-encoding@3.1.1` aur `eslint@9.39.5` ke deprecation warnings aaye; `uv` ne zero warnings diye.
+  - **Git Baseline & Commit Reconciliation:** Branch `feat/m02-lockfile-verification` (`origin/main` at `7975d7a` untouched). Commit `955fee5` ne dono lockfiles add kiye (`backend/uv.lock`, `frontend/package-lock.json`), aur commit `a99393a` (full `a99393a0974b...`, *not* `a9993a`) ne docs me SHA-256 hashes & re-verification evidence add kiya.
+  - **Version Label Note:** Is Git checkout me `pyproject.toml` aur `package.json` dono `0.2.2` (`M02 bootstrap`, `80` files) par hain. Root `ROADMAP-STATUS.md` alag archive (`THREATNEX-v0.7.1-M04-COMPLETE.zip`, `145` files) ko reference karta hai jo is checkout me nahi hai — isliye version label arbitrarily change nahi kiya gaya.
+  - **Next Step (Pending Approval):** PostgreSQL migration tests, `pytest`/`ruff`, aur frontend `tsc`/`eslint`/`vitest`/`vite build` abhi next approved step ke liye pending hain. Risk register (`DEP-001`–`DEP-003`) `M02-Testing-Report.md` Section 2.2 me preserved hai.
+
+---
+
+## 14. M02 Task 2 Update (2026-12-18) — Backend & Frontend QA (Ruff, Pytest, TypeScript, ESLint, Vitest, Vite Build)
+
+- **Ruff (`ruff check` vs `ruff format`) kya karta hai?**
+  - `ruff check .` code ki mistakes, unused imports, aur import order (`I001`) pakadta hai.
+  - `ruff format --check .` check karta hai ki spacing, blank lines, aur line wrapping clean aur consistent hain ya nahi.
+  - **Real catch!** Static audit ne jo missed kar diya tha, live Ruff ne **2 real `I001` import-order issues** (`alembic/env.py`, `20261217_0001_initial_foundation_schema.py`) aur **3 formatting diffs** (`env.py`, `config.py`, `errors.py`) turant pakad liye! Pure formatting fix ke baad dono `EXIT=0` (**All checks passed / 25 files already formatted**). Logic bilkul change nahi hua.
+- **Pytest unit tests vs integration tests:**
+  - Total **`43`** tests mile: **`42` unit tests** (bina real PostgreSQL ke fast chalte hain) aur **`1` `postgres_integration` test** (jiske liye real disposable `THREATNEX_TEST_DATABASE_URL` chahiye).
+  - Unit tests: **`42 passed, 0 failed` (`0.84s`, `EXIT=0`)**.
+  - Integration test: **`1 skipped`** kyunki abhi real test PostgreSQL URL configured nahi hai.
+  - Post-Ruff full run: **`42 passed, 1 skipped, 2 deprecation warnings` (`0.73s`, `EXIT=0`)** — zero regressions!
+- **Pytest ke 2 warnings ka matlab (Errors nahi hain):**
+  1. `StarletteDeprecationWarning`: Future me `starlette.testclient` `httpx` ki jagah `httpx2` expect karega.
+  2. Alembic `path_separator` warning: `alembic.ini` me optional `path_separator = os` config nahi hai.
+- **Frontend ke 4 QA checks (Sab first attempt me PASS!):**
+  1. `npx tsc --noEmit` (`EXIT=0`) — TypeScript types compile karke check karta hai bina JS files banaye.
+  2. `npm run lint` (`eslint src tests`, `EXIT=0`) — React/TS bugs aur code-style rules check karta hai.
+  3. `npm test` (`vitest run`, `EXIT=0`) — `SystemStatusPanel.test.tsx` ke **`5/5` tests pass** (`2.33s`).
+  4. `npx vite build` (`EXIT=0`) — Production-ready bundle `dist/` me banata hai (`index.html` `0.61 kB`, CSS `3.71 kB`, JS `231.33 kB` / gzip `72.01 kB`).
+- **Security Check (`npm audit`):** Exact same `3` dev-only findings (`DEP-001`–`DEP-003`: `@vitest/mocker`, `vitest`, `tinypool`). **0 new vulnerabilities.** `npm audit fix --force` nahi chalaya gaya.
+- **M02 abhi `COMPLETE` kyun nahi hai?** Live PostgreSQL par Alembic `upgrade -> downgrade -> upgrade` round-trip aur `postgres_integration` test abhi run nahi hue hain — jab tak wo pass na hon, M02 `IN PROGRESS` hi rahega!
+
+---
+
+## 15. M02 Task 3 Phase 1 Update (2026-12-18) — PostgreSQL Inspection & Offline Alembic DDL
+
+- **Machine par PostgreSQL check kiya to kya mila?**
+  - `psql`, `pg_isready`, `postgres`, aur `postgresql.service` installed **nahi** hain (sirf `libreoffice-sdbc-postgresql` mila, jo database server nahi hai).
+  - Port `5432` band hai, `DATABASE_URL` / `THREATNEX_TEST_DATABASE_URL` set nahi hain, aur `backend/.env` file exist nahi karti.
+  - `sudo -n true` ne password maanga (`SUDO_NOPASSWD=NO`), isliye agent bina owner permission/password ke native PostgreSQL install nahi kar sakta (aur Docker prohibited hai).
+- **Ubuntu `26.04.1 LTS` ke liye important install note:**
+  - `apt` me **`postgresql` (`18+290ubuntu1`)** available hai.
+  - **`postgresql-contrib` ka candidate Ubuntu `26.04` me nahi hai** (`Candidate: (none)`) — isliye install command sirf `sudo apt update && sudo apt install -y postgresql` hogi. (`gen_random_uuid()` PG 13+ me built-in hota hai.)
+- **Offline Alembic dry-run (`alembic upgrade head --sql`) kya karta hai?**
+  - Bina real database connect kiye wo exact SQL print kar deta hai jo migration chalne par run hoga (`ALEMBIC_OFFLINE_EXIT=0`).
+  - **Ek real chhota finding mila (Ab Fixed!):** `NAMING_CONVENTION` (`ck_%(table_name)s_%(constraint_name)s`) ki wajah se migration file me check constraint names do baar prefix ho gaye the (`ck_organizations_ck_organizations_*`, `ck_users_ck_users_*`), jabki `app/db/models.py` already short names (`name_not_blank`, `slug_normalized`, `email_normalized`) use kar raha tha.
+  - **Fix:** `20261217_0001_initial_foundation_schema.py` me sirf 3 constraint names ko short kar diya gaya. Ab Alembic DDL aur SQLAlchemy ORM metadata bilkul match karte hain: `ck_organizations_name_not_blank`, `ck_organizations_slug_normalized`, `ck_users_email_normalized`!
+  - **Re-Verification:** `alembic upgrade head --sql` (`EXIT=0`), `alembic downgrade 20261217_0001:base --sql` (`EXIT=0`), `ruff check .` (`EXIT=0`), `ruff format --check .` (`EXIT=0`), aur `pytest -v` (`42 passed, 1 skipped, 2 warnings`, `EXIT=0`).
+
+---
+
+## 16. M02 Neon `m02-test` Verification Update (2026-12-19) — Scheme Fix & DNS `REFUSED` Blocker
+
+- **Dialect fix kyun zaroori tha?**
+  - Neon `postgresql://...` URL deta hai, par THREATNEX ka `config.py` SQLAlchemy + `psycopg` 3 ke liye **`postgresql+psycopg://`** prefix require karta hai.
+  - `backend/.env.neon-test` (mode `600`, Git-ignored, direct host without `-pooler`, DB `neondb`) me sirf prefix update kiya gaya; password/host/SSL params bilkul safe aur unchanged rahe.
+- **Bash `source` trap (important learning!):**
+  - Agar `.env` file me URL query params (`&channel_binding=require`) bina quotes ke hon, to bash `source` command `&` par break ho jaata hai! Isliye `.env.neon-test` ko Python se safely line-by-line parse kiya gaya.
+- **Live connection kyun fail hua?**
+  - `DatabaseManager` aur `pytest -m postgres_integration` (`PYTEST_PG_EXIT=1`) dono ne safely connect try kiya (zero credential leak!), par DNS error mila: **`server or network returned error: REFUSED`** local router DNS (`192.168.29.1` / IPv6) se.
+  - `neon.tech`, `console.neon.tech`, aur `github.com` resolve ho rahe hain — sirf `*.aws.neon.tech` endpoint hostname ko local DNS refuse kar raha hai (ya endpoint rename/delete verify karna hoga).
+- **Alembic round-trip status:** `NOT RUN` (jab tak connectivity pass na ho, destructive round-trip start nahi kiya jata).
+- **Ruff & unit pytest:** `ruff check` (`EXIT=0`), `ruff format --check` (`EXIT=0`), `pytest -v` (`42 passed, 1 skipped`, `EXIT=0`).
+- **Safety note:** `backend/neon-download.txt` Git-ignored nahi hai — use securely delete karein ya repo se bahar rakhein! *(Update: ab file remove ho chuki hai.)*
+
+---
+
+## 17. M02 Task B Update (2026-12-19) — Safe Verification Script, Backup/Restore & Preview Refresh
+
+- **`scripts/verify-m02.sh` me kya fix hua?**
+  - Pehle script `source backend/.env.test` use karta tha — agar Neon URL me `&channel_binding=require` ho to bash `&` par break ho jata hai aur credentials risk me aa sakte hain.
+  - Ab Python ka safe line-by-line parser (`read_env_value_safe`) + URL validator (`validate_postgres_url_safe`) use hota hai jo password print kiye bina scheme (`postgresql+psycopg://`), unencoded `@`, missing host/DB, aur `-pooler` warning check karta hai.
+  - Silent `sudo service postgresql start` hata diya gaya, `uv lock` ki jagah strict `uv sync --locked --dev` / `uv run --locked` use hota hai, aur temporary log file `mktemp` se safely banti hai.
+  - `verify-m02.sh --validate-env-only` se bina database touch kiye safe offline validation test kiya ja sakta hai (`6/6` cases PASS).
+- **Backup & Restore (`M02-Backup-Restore-Guide.md`) kyun zaroori hai?**
+  - Database crash ya galat migration se bachne ke liye `pg_dump -Fc` (recommended compressed custom format) aur `pg_dump -Fp` (plain SQL) ke exact steps, `sha256sum` integrity check, `pg_restore --list`, aur disposable DB par restore verify karne ka checklist likha gaya hai.
+  - Live PostgreSQL na hone ki wajah se ye commands abhi sirf documented hain — tested tabhi maani jayengi jab real PostgreSQL par run hongi.
+- **M02 Preview (`THREATNEX-M02-Preview.html`) refresh:**
+  - Ab preview actual `a3ed3ef` UI se match karta hai: **System & Database Status**, **Schema & Migration Inspector**, **`organizations` / `users` tabs**, exact fixed `ck_*` constraints, masked pool config, **Dark/Light theme toggle**, aur simulated states — zero external CDNs, zero `innerHTML`, aur zero fake live DB results!
+- **All Task B Checks:** Ruff (`EXIT=0`), `pytest` (`44 passed, 1 skipped, 1 warning`), `tsc` (`EXIT=0`), `eslint` (`EXIT=0`), `vitest` (`9/9`), `vite build` (`EXIT=0`).
+- **M02 Status:** Abhi bhi **`IN PROGRESS`** — live PostgreSQL round-trip, `postgres_integration`, aur backup/restore execution pending hain.
+- **RLS aur Auth tables abhi kyun nahi dikh rahe?**
+  - Is `0.2.2` M02 checkout me sirf foundation tables (`organizations` aur `users`) hain. Password hashing, sessions, audit log, aur RLS policies M03/M04/M08 me aati hain.
+- **Next Step:** Owner native PostgreSQL 18 install karein, disposable test role/DB banayein, aur `THREATNEX_TEST_DATABASE_URL` locally export karein — uske baad Phase 3 (`upgrade head` → `downgrade base` → `upgrade head`) aur Phase 4 (`pytest -m postgres_integration`) run honge.

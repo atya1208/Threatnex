@@ -12,6 +12,7 @@ from app.core.database import DatabaseManager
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.modules.security.headers import SecurityHeadersMiddleware
 
 
 def create_app(
@@ -49,10 +50,11 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.cors_origin_list,
-        allow_credentials=False,
-        allow_methods=["GET", "OPTIONS"],
-        allow_headers=["X-Request-ID", "Content-Type"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["X-Request-ID", "Content-Type", "X-CSRF-Token"],
     )
+    app.add_middleware(SecurityHeadersMiddleware, env=resolved_settings.env)
     app.add_middleware(RequestContextMiddleware)
 
     register_exception_handlers(app)

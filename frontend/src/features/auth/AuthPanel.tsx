@@ -1,0 +1,360 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import {
+  AuthApiError,
+  fetchAuthStatus,
+  submitBootstrap,
+  submitLogin,
+  submitLogout,
+} from "./authApi";
+import type { AuthStatusResponse, AuthUser } from "./types";
+
+type PanelState = "loading" | "ready" | "error";
+
+interface AuthPanelProps {
+  onAuthChange?: (user: AuthUser | null, csrfToken: string | null) => void;
+}
+
+export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
+  const isMountedRef = useRef(true);
+  const [panelState, setPanelState] = useState<PanelState>("loading");
+  const [status, setStatus] = useState<AuthStatusResponse | null>(null);
+  const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Form fields (kept in memory only — never persisted to localStorage)
+  const [orgName, setOrgName] = useState("");
+  const [orgSlug, setOrgSlug] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [onAuthChange]);
+
+  const loadStatus = useCallback(async () => {
+    setPanelState("loading");
+    setErrorMessage(null);
+    try {
+      const data = await fetchAuthStatus();
+      if (!isMountedRef.current) return;
+      setStatus(data);
+      setCsrfToken(data.csrf_token ?? null);
+      onAuthChange?.(data.authenticated ? data.user : null, data.csrf_token ?? null);
+      setPanelState("ready");
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setStatus(null);
+      setPanelState("error");
+      setErrorMessage(
+        err instanceof AuthApiError ? err.message : "Unable to load authentication status."
+      );
+    }
+  }, [onAuthChange]);
+
+  useEffect(() => {
+    void loadStatus();
+  }, [loadStatus]);
+
+  const handleBootstrap = async (event: FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const result = await submitBootstrap({
+        organization_name: orgName,
+        organization_slug: orgSlug,
+        display_name: displayName,
+        email,
+        password,
+      });
+      if (!isMountedRef.current) return;
+      setPassword("");
+      setCsrfToken(result.csrf_token);
+      setStatus({
+        configured: true,
+        bootstrapped: true,
+        authenticated: true,
+        user: result.user,
+        csrf_token: result.csrf_token,
+      });
+      onAuthChange?.(result.user, result.csrf_token);
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setErrorMessage(err instanceof AuthApiError ? err.message : "Bootstrap setup failed.");
+    } finally {
+      if (isMountedRef.current) setSubmitting(false);
+    }
+  };
+
+  const handleLogin = async (event: FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const result = await submitLogin({ email, password });
+      if (!isMountedRef.current) return;
+      setPassword("");
+      setCsrfToken(result.csrf_token);
+      setStatus({
+        configured: true,
+        bootstrapped: true,
+        authenticated: true,
+        user: result.user,
+        csrf_token: result.csrf_token,
+      });
+      onAuthChange?.(result.user, result.csrf_token);
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setErrorMessage(err instanceof AuthApiError ? err.message : "Sign-in failed.");
+    } finally {
+      if (isMountedRef.current) setSubmitting(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    if (!csrfToken) {
+      setErrorMessage("Missing CSRF token. Refresh status and try signing out again.");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      await submitLogout(csrfToken);
+      if (!isMountedRef.current) return;
+      setCsrfToken(null);
+      setStatus({
+        configured: true,
+        bootstrapped: true,
+        authenticated: false,
+        user: null,
+        csrf_token: null,
+      });
+      onAuthChange?.(null, null);
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setErrorMessage(err instanceof AuthApiError ? err.message : "Sign-out failed.");
+    } finally {
+      if (isMountedRef.current) setSubmitting(false);
+    }
+  };
+
+  return (
+    <section className="status-card" aria-labelledby="auth-heading">
+      <div className="status-header">
+        <div>
+          <h2 id="auth-heading" className="panel-title">
+            Analyst Authentication (M03)
+          </h2>
+          <p className="panel-subtitle">
+            Argon2id password hashing, HttpOnly server-side sessions, CSRF protection, and account
+            lockout after 5 failed attempts.
+          </p>
+        </div>
+
+        <span
+          className={`status-badge ${
+            status?.authenticated
+              ? "status-connected"
+              : panelState === "error"
+                ? "status-unreachable"
+                : "status-warn"
+          }`}
+        >
+          {panelState === "loading"
+            ? "Checking..."
+            : panelState === "error"
+              ? "Offline"
+              : !status?.configured
+                ? "DB Not Configured"
+                : status.authenticated
+                  ? "Signed In"
+                  : !status.bootstrapped
+                    ? "Setup Required"
+                    : "Signed Out"}
+        </span>
+      </div>
+
+      {errorMessage && (
+        <div className="error-box" role="alert">
+          <strong>Authentication Notice:</strong> {errorMessage}
+        </div>
+      )}
+
+      {panelState === "loading" && !status && (
+        <p className="muted-line">Checking workspace authentication status...</p>
+      )}
+
+      {panelState === "error" && (
+        <div>
+          <button
+            type="button"
+            className="action-btn action-btn-secondary"
+            onClick={() => void loadStatus()}
+          >
+            Retry Auth Check
+          </button>
+        </div>
+      )}
+
+      {panelState === "ready" && status && !status.configured && (
+        <div className="warn-box" role="alert">
+          <strong>Database Required:</strong> Configure <code>DATABASE_URL</code> and apply
+          migration <code>20261219_0002</code> to enable workspace setup and sign-in.
+        </div>
+      )}
+
+      {panelState === "ready" && status && status.configured && status.authenticated && status.user && (
+        <div className="auth-authenticated">
+          <dl className="meta-grid">
+            <div className="meta-item">
+              <dt>Analyst</dt>
+              <dd>{status.user.display_name ?? "—"}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Email</dt>
+              <dd>{status.user.email}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Organization ID</dt>
+              <dd>{status.user.organization_id ?? "—"}</dd>
+            </div>
+            <div className="meta-item">
+              <dt>Last Login (UTC)</dt>
+              <dd>{status.user.last_login_at ?? "Current session"}</dd>
+            </div>
+          </dl>
+          <div className="action-row">
+            <button
+              type="button"
+              className="action-btn"
+              onClick={() => void handleLogout()}
+              disabled={submitting}
+            >
+              {submitting ? "Signing Out..." : "Sign Out"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {panelState === "ready" &&
+        status &&
+        status.configured &&
+        !status.authenticated &&
+        !status.bootstrapped && (
+          <form className="auth-form" onSubmit={(e) => void handleBootstrap(e)}>
+            <p className="muted-line">
+              One-time setup: create the initial organization and administrator account.
+            </p>
+            <div className="form-grid">
+              <label className="form-field">
+                <span>Organization Name</span>
+                <input
+                  type="text"
+                  className="filter-input"
+                  value={orgName}
+                  onChange={(e) => setOrgName(e.target.value)}
+                  required
+                  minLength={2}
+                />
+              </label>
+              <label className="form-field">
+                <span>Organization Slug</span>
+                <input
+                  type="text"
+                  className="filter-input"
+                  placeholder="cert-unit"
+                  value={orgSlug}
+                  onChange={(e) => setOrgSlug(e.target.value)}
+                  required
+                  pattern="^[a-z0-9][a-z0-9-]*$"
+                />
+              </label>
+              <label className="form-field">
+                <span>Display Name</span>
+                <input
+                  type="text"
+                  className="filter-input"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  required
+                  minLength={2}
+                />
+              </label>
+              <label className="form-field">
+                <span>Email</span>
+                <input
+                  type="email"
+                  className="filter-input"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="form-field form-field-wide">
+                <span>Password (minimum 12 characters)</span>
+                <input
+                  type="password"
+                  className="filter-input"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={12}
+                />
+              </label>
+            </div>
+            <div className="action-row">
+              <button type="submit" className="action-btn" disabled={submitting}>
+                {submitting ? "Initializing..." : "Initialize Workspace"}
+              </button>
+            </div>
+          </form>
+        )}
+
+      {panelState === "ready" &&
+        status &&
+        status.configured &&
+        !status.authenticated &&
+        status.bootstrapped && (
+          <form className="auth-form" onSubmit={(e) => void handleLogin(e)}>
+            <div className="form-grid">
+              <label className="form-field">
+                <span>Email</span>
+                <input
+                  type="email"
+                  className="filter-input"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Password</span>
+                <input
+                  type="password"
+                  className="filter-input"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </label>
+            </div>
+            <div className="action-row">
+              <button type="submit" className="action-btn" disabled={submitting}>
+                {submitting ? "Signing In..." : "Sign In"}
+              </button>
+            </div>
+          </form>
+        )}
+    </section>
+  );
+}

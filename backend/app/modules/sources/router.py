@@ -1,0 +1,359 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db.models import IntelligenceSource, User, UserSession
+from app.db.rls import set_tenant_context
+from app.modules.auth.dependencies import get_auth_db_session
+from app.modules.sources.presets import PUBLIC_SOURCE_PRESETS
+from app.modules.sources.schemas import (
+    CreateSourceRequest,
+    SeedPresetsResponse,
+    SourceCategory,
+    SourceListResponse,
+    SourceResponse,
+    SourceStatus,
+    SourceType,
+    UpdateSourceRequest,
+)
+from app.modules.users.audit import record_audit_event
+from app.modules.users.rbac import Permission, Role, require_permission
+
+router = APIRouter(prefix="/sources", tags=["Intelligence Sources"])
+
+
+def _to_response(src: IntelligenceSource) -> SourceResponse:
+    return SourceResponse(
+        id=str(src.id),
+        organization_id=str(src.organization_id) if src.organization_id else None,
+        scope="shared" if src.organization_id is None else "org",
+        name=src.name,
+        url=src.url,
+        source_type=src.source_type,  # type: ignore[arg-type]
+        category=src.category,  # type: ignore[arg-type]
+        region=src.region,
+        is_enabled=src.is_enabled,
+        poll_interval_minutes=src.poll_interval_minutes,
+        reliability_tier=src.reliability_tier,  # type: ignore[arg-type]
+        reliability_notes=src.reliability_notes,
+        last_fetched_at=src.last_fetched_at.isoformat() if src.last_fetched_at else None,
+        last_status=src.last_status,  # type: ignore[arg-type]
+        last_error=src.last_error,
+        adapter_key=getattr(src, "adapter_key", None),
+        auth_mode=getattr(src, "auth_mode", None) or "none",
+        secret_env_var_name=getattr(src, "secret_env_var_name", None),
+        terms_url=getattr(src, "terms_url", None),
+        attribution_notice=getattr(src, "attribution_notice", None),
+        quota_per_minute=getattr(src, "quota_per_minute", None),
+        quota_per_day=getattr(src, "quota_per_day", None),
+        privacy_classification=getattr(src, "privacy_classification", None) or "public_feed",
+        last_health_status=getattr(src, "last_health_status", None) or "unknown",
+        last_health_checked_at=(
+            src.last_health_checked_at.isoformat()
+            if getattr(src, "last_health_checked_at", None)
+            else None
+        ),
+        created_by_user_id=str(src.created_by_user_id) if src.created_by_user_id else None,
+        created_at=src.created_at.isoformat(),
+        updated_at=src.updated_at.isoformat(),
+    )
+
+
+def _bind_context(db: Session, user: User) -> None:
+    assert user.organization_id is not None
+    set_tenant_context(
+        db,
+        user.organization_id,
+        actor_user_id=user.id,
+        actor_role=user.role,
+    )
+
+
+@router.get("", response_model=SourceListResponse)
+def list_sources(
+    category: SourceCategory | None = Query(default=None),  # noqa: B008
+    source_type: SourceType | None = Query(default=None),  # noqa: B008
+    region: str | None = Query(default=None, max_length=64),  # noqa: B008
+    last_status: SourceStatus | None = Query(default=None),  # noqa: B008
+    is_enabled: bool | None = Query(default=None),  # noqa: B008
+    limit: int = Query(default=50, ge=1, le=100),  # noqa: B008
+    offset: int = Query(default=0, ge=0),  # noqa: B008
+    auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> SourceListResponse:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+
+    conditions = [
+        or_(
+            IntelligenceSource.organization_id.is_(None),
+            IntelligenceSource.organization_id == user.organization_id,
+        )
+    ]
+    if category is not None:
+        conditions.append(IntelligenceSource.category == category)
+    if source_type is not None:
+        conditions.append(IntelligenceSource.source_type == source_type)
+    if region is not None and region.strip():
+        conditions.append(IntelligenceSource.region == region.strip().lower())
+    if last_status is not None:
+        conditions.append(IntelligenceSource.last_status == last_status)
+    if is_enabled is not None:
+        conditions.append(IntelligenceSource.is_enabled.is_(is_enabled))
+
+    total = int(
+        db.execute(select(func.count(IntelligenceSource.id)).where(*conditions)).scalar_one() or 0
+    )
+    rows = list(
+        db.execute(
+            select(IntelligenceSource)
+            .where(*conditions)
+            .order_by(IntelligenceSource.name.asc(), IntelligenceSource.id.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+        .scalars()
+        .all()
+    )
+    return SourceListResponse(
+        items=[_to_response(s) for s in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post("/presets/seed", response_model=SeedPresetsResponse)
+def seed_public_presets(
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.USERS_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> SeedPresetsResponse:
+    """Idempotently register curated free public sources (admin-only, never_fetched)."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+
+    created = 0
+    skipped = 0
+    for preset in PUBLIC_SOURCE_PRESETS:
+        existing = db.execute(
+            select(IntelligenceSource.id).where(
+                IntelligenceSource.organization_id.is_(None),
+                func.lower(IntelligenceSource.url) == preset["url"].lower(),
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            skipped += 1
+            continue
+
+        src = IntelligenceSource(
+            organization_id=None,
+            name=preset["name"],
+            url=preset["url"],
+            source_type=preset["source_type"],
+            category=preset["category"],
+            region=preset["region"],
+            is_enabled=True,
+            poll_interval_minutes=preset["poll_interval_minutes"],
+            reliability_tier=preset["reliability_tier"],
+            reliability_notes=preset["reliability_notes"],
+            last_status="never_fetched",
+            created_by_user_id=user.id,
+        )
+        db.add(src)
+        db.flush()
+        record_audit_event(
+            db,
+            organization_id=user.organization_id,
+            actor_user_id=user.id,
+            action="source.created",
+            target_type="intelligence_source",
+            target_id=str(src.id),
+            details={"name": src.name, "scope": "shared", "preset": True},
+        )
+        created += 1
+
+    db.commit()
+    return SeedPresetsResponse(
+        created=created,
+        skipped_existing=skipped,
+        total_presets=len(PUBLIC_SOURCE_PRESETS),
+    )
+
+
+@router.post("", response_model=SourceResponse, status_code=201)
+def create_source(
+    payload: CreateSourceRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> SourceResponse:
+    _sess, user = auth
+    assert user.organization_id is not None
+    if payload.scope == "shared" and user.role != Role.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Admin role required to create shared sources.")
+    _bind_context(db, user)
+
+    target_org_id = None if payload.scope == "shared" else user.organization_id
+    src = IntelligenceSource(
+        organization_id=target_org_id,
+        name=payload.name,
+        url=payload.url,
+        source_type=payload.source_type,
+        category=payload.category,
+        region=payload.region,
+        is_enabled=payload.is_enabled,
+        poll_interval_minutes=payload.poll_interval_minutes,
+        reliability_tier=payload.reliability_tier,
+        reliability_notes=payload.reliability_notes,
+        last_status="never_fetched",
+        created_by_user_id=user.id,
+    )
+    db.add(src)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="A source with this URL already exists in the selected scope.",
+        ) from None
+
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="source.created",
+        target_type="intelligence_source",
+        target_id=str(src.id),
+        details={
+            "name": src.name,
+            "scope": payload.scope,
+            "category": src.category,
+            "source_type": src.source_type,
+        },
+    )
+    db.commit()
+    db.refresh(src)
+    return _to_response(src)
+
+
+@router.patch("/{source_id}", response_model=SourceResponse)
+def update_source(
+    source_id: UUID,
+    payload: UpdateSourceRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> SourceResponse:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+
+    src = db.execute(
+        select(IntelligenceSource).where(
+            IntelligenceSource.id == source_id,
+            or_(
+                IntelligenceSource.organization_id.is_(None),
+                IntelligenceSource.organization_id == user.organization_id,
+            ),
+        )
+    ).scalar_one_or_none()
+    if src is None:
+        raise HTTPException(status_code=404, detail="Source not found.")
+    if src.organization_id is None and user.role != Role.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Admin role required to modify shared sources.")
+
+    changed: dict[str, object] = {}
+    for field in (
+        "name",
+        "url",
+        "source_type",
+        "category",
+        "region",
+        "is_enabled",
+        "poll_interval_minutes",
+        "reliability_tier",
+        "reliability_notes",
+    ):
+        val = getattr(payload, field)
+        if field in payload.model_fields_set and getattr(src, field) != val:
+            setattr(src, field, val)
+            changed[field] = val
+
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="A source with this URL already exists in the selected scope.",
+        ) from None
+
+    if changed:
+        action = "source.toggled" if set(changed.keys()) == {"is_enabled"} else "source.updated"
+        record_audit_event(
+            db,
+            organization_id=user.organization_id,
+            actor_user_id=user.id,
+            action=action,
+            target_type="intelligence_source",
+            target_id=str(src.id),
+            details=changed,
+        )
+    db.commit()
+    db.refresh(src)
+    return _to_response(src)
+
+
+@router.delete("/{source_id}", status_code=204)
+def delete_source(
+    source_id: UUID,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> Response:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+
+    src = db.execute(
+        select(IntelligenceSource).where(
+            IntelligenceSource.id == source_id,
+            or_(
+                IntelligenceSource.organization_id.is_(None),
+                IntelligenceSource.organization_id == user.organization_id,
+            ),
+        )
+    ).scalar_one_or_none()
+    if src is None:
+        raise HTTPException(status_code=404, detail="Source not found.")
+    if src.organization_id is None and user.role != Role.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Admin role required to delete shared sources.")
+
+    name = src.name
+    scope = "shared" if src.organization_id is None else "org"
+    db.delete(src)
+    db.flush()
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="source.deleted",
+        target_type="intelligence_source",
+        target_id=str(source_id),
+        details={"name": name, "scope": scope},
+    )
+    db.commit()
+    return Response(status_code=204)

@@ -101,7 +101,64 @@ def test_session_scope_closes_on_success_and_rolls_back_on_exception() -> None:
 
 def test_foundation_model_metadata_and_constraints() -> None:
     tables = Base.metadata.tables
-    assert set(tables.keys()) == {"organizations", "users"}
+    assert set(tables.keys()) == {
+        "ai_assistant_runs",
+        "ai_provider_configs",
+        "analyst_notes",
+        "analyst_tasks",
+        "audit_logs",
+        "campaign_links",
+        "campaigns",
+        "certin_advisories",
+        "content_processing_runs",
+        "correlation_runs",
+        "enrichment_provider_configs",
+        "entity_correlation_runs",
+        "entity_correlations",
+        "feed_fetch_runs",
+        "hunt_cases",
+        "hunt_edges",
+        "hunt_evidence",
+        "hunt_nodes",
+        "hunt_timeline_events",
+        "intelligence_bookmarks",
+        "intelligence_correlations",
+        "intelligence_items",
+        "intelligence_sources",
+        "ioc_enrichment_records",
+        "ioc_enrichment_runs",
+        "ioc_import_batches",
+        "ioc_import_items",
+        "ioc_reputation_results",
+        "ioc_risk_assessments",
+        "iocs",
+        "malware_families",
+        "malware_references",
+        "mitre_mappings",
+        "mitre_tactics",
+        "mitre_techniques",
+        "notification_rules",
+        "notifications",
+        "organizations",
+        "report_evidence_links",
+        "report_export_jobs",
+        "report_versions",
+        "retention_policies",
+        "saved_searches",
+        "stix_exchange_runs",
+        "taxii_connections",
+        "threat_actor_evidence",
+        "threat_actors",
+        "threat_reports",
+        "topic_recommendation_decisions",
+        "topic_recommendations",
+        "user_sessions",
+        "user_settings",
+        "users",
+        "vulnerabilities",
+        "vulnerability_links",
+        "workspace_state",
+    }
 
     org_table = tables["organizations"]
     assert set(org_table.columns.keys()) == {
@@ -120,19 +177,31 @@ def test_foundation_model_metadata_and_constraints() -> None:
         "id",
         "organization_id",
         "email",
+        "display_name",
+        "role",
+        "password_hash",
+        "failed_login_attempts",
+        "locked_until",
+        "last_login_at",
         "is_active",
         "created_at",
         "updated_at",
     }
-    # Explicitly verify M02 has no fake password columns
+    # Explicitly verify zero plaintext password columns exist
     assert "password" not in user_table.columns
-    assert "password_hash" not in user_table.columns
+    assert user_table.c.password_hash.nullable is True
     assert user_table.c.organization_id.nullable is True
     assert user_table.c.created_at.type.timezone is True
     assert user_table.c.updated_at.type.timezone is True
 
     fk_targets = {fk.target_fullname for fk in user_table.foreign_keys}
     assert fk_targets == {"organizations.id"}
+
+    # Verify session table stores SHA-256 hashes only (never raw tokens)
+    session_table = tables["user_sessions"]
+    assert "token" not in session_table.columns
+    assert "token_hash" in session_table.columns
+    assert "csrf_token_hash" in session_table.columns
 
     # Verify Python-side normalizers
     org = Organization(name="  CERT Analyst Unit  ", slug="  CERT-UNIT  ")
@@ -155,13 +224,199 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
 
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261217_0001"]
+    assert heads == ["20261219_0032"]
 
     initial = script.get_revision("20261217_0001")
     assert initial is not None
     assert initial.down_revision is None
     assert callable(getattr(initial.module, "upgrade", None))
     assert callable(getattr(initial.module, "downgrade", None))
+
+    auth_rev = script.get_revision("20261219_0002")
+    assert auth_rev is not None
+    assert auth_rev.down_revision == "20261217_0001"
+    assert callable(getattr(auth_rev.module, "upgrade", None))
+    assert callable(getattr(auth_rev.module, "downgrade", None))
+
+    rbac_rev = script.get_revision("20261219_0003")
+    assert rbac_rev is not None
+    assert rbac_rev.down_revision == "20261219_0002"
+    assert callable(getattr(rbac_rev.module, "upgrade", None))
+    assert callable(getattr(rbac_rev.module, "downgrade", None))
+
+    settings_rev = script.get_revision("20261219_0004")
+    assert settings_rev is not None
+    assert settings_rev.down_revision == "20261219_0003"
+    assert callable(getattr(settings_rev.module, "upgrade", None))
+    assert callable(getattr(settings_rev.module, "downgrade", None))
+
+    workspace_rev = script.get_revision("20261219_0005")
+    assert workspace_rev is not None
+    assert workspace_rev.down_revision == "20261219_0004"
+    assert callable(getattr(workspace_rev.module, "upgrade", None))
+    assert callable(getattr(workspace_rev.module, "downgrade", None))
+
+    sources_rev = script.get_revision("20261219_0006")
+    assert sources_rev is not None
+    assert sources_rev.down_revision == "20261219_0005"
+    assert callable(getattr(sources_rev.module, "upgrade", None))
+    assert callable(getattr(sources_rev.module, "downgrade", None))
+
+    feeds_rev = script.get_revision("20261219_0007")
+    assert feeds_rev is not None
+    assert feeds_rev.down_revision == "20261219_0006"
+    assert callable(getattr(feeds_rev.module, "upgrade", None))
+    assert callable(getattr(feeds_rev.module, "downgrade", None))
+
+    certin_rev = script.get_revision("20261219_0008")
+    assert certin_rev is not None
+    assert certin_rev.down_revision == "20261219_0007"
+    assert callable(getattr(certin_rev.module, "upgrade", None))
+    assert callable(getattr(certin_rev.module, "downgrade", None))
+
+    global_rev = script.get_revision("20261219_0009")
+    assert global_rev is not None
+    assert global_rev.down_revision == "20261219_0008"
+    assert callable(getattr(global_rev.module, "upgrade", None))
+    assert callable(getattr(global_rev.module, "downgrade", None))
+
+    search_rev = script.get_revision("20261219_0010")
+    assert search_rev is not None
+    assert search_rev.down_revision == "20261219_0009"
+    assert callable(getattr(search_rev.module, "upgrade", None))
+    assert callable(getattr(search_rev.module, "downgrade", None))
+
+    processing_rev = script.get_revision("20261219_0011")
+    assert processing_rev is not None
+    assert processing_rev.down_revision == "20261219_0010"
+    assert callable(getattr(processing_rev.module, "upgrade", None))
+    assert callable(getattr(processing_rev.module, "downgrade", None))
+
+    corr_rev = script.get_revision("20261219_0012")
+    assert corr_rev is not None
+    assert corr_rev.down_revision == "20261219_0011"
+    assert callable(getattr(corr_rev.module, "upgrade", None))
+    assert callable(getattr(corr_rev.module, "downgrade", None))
+
+    bm_rev = script.get_revision("20261219_0013")
+    assert bm_rev is not None
+    assert bm_rev.down_revision == "20261219_0012"
+    assert callable(getattr(bm_rev.module, "upgrade", None))
+    assert callable(getattr(bm_rev.module, "downgrade", None))
+
+    ioc_rev = script.get_revision("20261219_0014")
+    assert ioc_rev is not None
+    assert ioc_rev.down_revision == "20261219_0013"
+    assert callable(getattr(ioc_rev.module, "upgrade", None))
+    assert callable(getattr(ioc_rev.module, "downgrade", None))
+
+    import_rev = script.get_revision("20261219_0015")
+    assert import_rev is not None
+    assert import_rev.down_revision == "20261219_0014"
+    assert callable(getattr(import_rev.module, "upgrade", None))
+    assert callable(getattr(import_rev.module, "downgrade", None))
+
+    cls_rev = script.get_revision("20261219_0016")
+    assert cls_rev is not None
+    assert cls_rev.down_revision == "20261219_0015"
+    assert callable(getattr(cls_rev.module, "upgrade", None))
+    assert callable(getattr(cls_rev.module, "downgrade", None))
+
+    enr_rev = script.get_revision("20261219_0017")
+    assert enr_rev is not None
+    assert enr_rev.down_revision == "20261219_0016"
+    assert callable(getattr(enr_rev.module, "upgrade", None))
+    assert callable(getattr(enr_rev.module, "downgrade", None))
+
+    risk_rev = script.get_revision("20261219_0018")
+    assert risk_rev is not None
+    assert risk_rev.down_revision == "20261219_0017"
+    assert callable(getattr(risk_rev.module, "upgrade", None))
+    assert callable(getattr(risk_rev.module, "downgrade", None))
+
+    ta_rev = script.get_revision("20261219_0019")
+    assert ta_rev is not None
+    assert ta_rev.down_revision == "20261219_0018"
+    assert callable(getattr(ta_rev.module, "upgrade", None))
+    assert callable(getattr(ta_rev.module, "downgrade", None))
+
+    mw_rev = script.get_revision("20261219_0020")
+    assert mw_rev is not None
+    assert mw_rev.down_revision == "20261219_0019"
+    assert callable(getattr(mw_rev.module, "upgrade", None))
+    assert callable(getattr(mw_rev.module, "downgrade", None))
+
+    cmp_rev = script.get_revision("20261219_0021")
+    assert cmp_rev is not None
+    assert cmp_rev.down_revision == "20261219_0020"
+    assert callable(getattr(cmp_rev.module, "upgrade", None))
+    assert callable(getattr(cmp_rev.module, "downgrade", None))
+
+    vuln_rev = script.get_revision("20261219_0022")
+    assert vuln_rev is not None
+    assert vuln_rev.down_revision == "20261219_0021"
+    assert callable(getattr(vuln_rev.module, "upgrade", None))
+    assert callable(getattr(vuln_rev.module, "downgrade", None))
+
+    motion_rev = script.get_revision("20261219_0023")
+    assert motion_rev is not None
+    assert motion_rev.down_revision == "20261219_0022"
+    assert callable(getattr(motion_rev.module, "upgrade", None))
+    assert callable(getattr(motion_rev.module, "downgrade", None))
+
+    rpt_rev = script.get_revision("20261219_0024")
+    assert rpt_rev is not None
+    assert rpt_rev.down_revision == "20261219_0023"
+    assert callable(getattr(rpt_rev.module, "upgrade", None))
+    assert callable(getattr(rpt_rev.module, "downgrade", None))
+
+    hunt_rev = script.get_revision("20261219_0025")
+    assert hunt_rev is not None
+    assert hunt_rev.down_revision == "20261219_0024"
+    assert callable(getattr(hunt_rev.module, "upgrade", None))
+    assert callable(getattr(hunt_rev.module, "downgrade", None))
+
+    rec_rev = script.get_revision("20261219_0026")
+    assert rec_rev is not None
+    assert rec_rev.down_revision == "20261219_0025"
+    assert callable(getattr(rec_rev.module, "upgrade", None))
+    assert callable(getattr(rec_rev.module, "downgrade", None))
+
+    prov_rev = script.get_revision("20261219_0027")
+    assert prov_rev is not None
+    assert prov_rev.down_revision == "20261219_0026"
+    assert callable(getattr(prov_rev.module, "upgrade", None))
+    assert callable(getattr(prov_rev.module, "downgrade", None))
+
+    mitre_rev = script.get_revision("20261219_0028")
+    assert mitre_rev is not None
+    assert mitre_rev.down_revision == "20261219_0027"
+    assert callable(getattr(mitre_rev.module, "upgrade", None))
+    assert callable(getattr(mitre_rev.module, "downgrade", None))
+
+    corr_rev = script.get_revision("20261219_0029")
+    assert corr_rev is not None
+    assert corr_rev.down_revision == "20261219_0028"
+    assert callable(getattr(corr_rev.module, "upgrade", None))
+    assert callable(getattr(corr_rev.module, "downgrade", None))
+
+    ai_rev = script.get_revision("20261219_0030")
+    assert ai_rev is not None
+    assert ai_rev.down_revision == "20261219_0029"
+    assert callable(getattr(ai_rev.module, "upgrade", None))
+    assert callable(getattr(ai_rev.module, "downgrade", None))
+
+    stix_rev = script.get_revision("20261219_0031")
+    assert stix_rev is not None
+    assert stix_rev.down_revision == "20261219_0030"
+    assert callable(getattr(stix_rev.module, "upgrade", None))
+    assert callable(getattr(stix_rev.module, "downgrade", None))
+
+    notif_rev = script.get_revision("20261219_0032")
+    assert notif_rev is not None
+    assert notif_rev.down_revision == "20261219_0031"
+    assert callable(getattr(notif_rev.module, "upgrade", None))
+    assert callable(getattr(notif_rev.module, "downgrade", None))
 
 
 @pytest.mark.postgres_integration

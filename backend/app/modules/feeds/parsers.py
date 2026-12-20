@@ -1,0 +1,328 @@
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+import re
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
+
+_FORBIDDEN_XML_DECL_RE = re.compile(r"<!\s*(DOCTYPE|ENTITY)\b", re.IGNORECASE)
+_MAX_ITEMS_PER_FETCH = 200
+_MAX_SUMMARY_LEN = 2000
+_MAX_TITLE_LEN = 500
+_MAX_URL_LEN = 2048
+
+
+class FeedParseError(ValueError):
+    """Raised when a feed payload is unsafe (e.g., XXE/DOCTYPE) or unparseable."""
+
+
+@dataclass(frozen=True)
+class ParsedFeedItem:
+    external_id: str | None
+    canonical_url: str
+    title: str
+    summary: str | None
+    raw_categories: list[str]
+    published_at: datetime | None
+    content_hash: str
+
+
+class _PlainTextExtractor(HTMLParser):
+    """Stdlib HTML-to-plain-text extractor that strips tags and skips script/style blocks."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._chunks: list[str] = []
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() in {"script", "style"}:
+            self._skip_depth += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in {"script", "style"} and self._skip_depth > 0:
+            self._skip_depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth == 0:
+            self._chunks.append(data)
+
+    def get_text(self) -> str:
+        joined = " ".join(self._chunks)
+        return re.sub(r"\s+", " ", joined).strip()
+
+
+def strip_html_to_text(raw: str | None, *, max_length: int = _MAX_SUMMARY_LEN) -> str | None:
+    if not raw:
+        return None
+    parser = _PlainTextExtractor()
+    parser.feed(html.unescape(raw))
+    parser.close()
+    cleaned = parser.get_text()
+    if not cleaned:
+        return None
+    return cleaned[:max_length]
+
+
+def _safe_http_url(raw_url: str | None) -> str | None:
+    if not raw_url:
+        return None
+    cleaned = raw_url.strip()
+    if not cleaned or len(cleaned) > _MAX_URL_LEN:
+        return None
+    scheme = urlsplit(cleaned).scheme.lower()
+    if scheme not in {"http", "https"}:
+        return None
+    return cleaned
+
+
+def _parse_datetime(raw: str | None) -> datetime | None:
+    """Return timezone-aware UTC datetime or None if missing/invalid (never fabricate)."""
+    if not raw or not raw.strip():
+        return None
+    text = raw.strip()
+    # Try ISO 8601 first
+    try:
+        iso = text[:-1] + "+00:00" if text.endswith("Z") else text
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
+    except ValueError:
+        pass
+    # Try RFC 2822 (RSS pubDate)
+    try:
+        dt = parsedate_to_datetime(text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
+    except (TypeError, ValueError):
+        return None
+
+
+def _compute_content_hash(title: str, canonical_url: str, summary: str | None) -> str:
+    payload = f"{title}\n{canonical_url}\n{summary or ''}".encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _local_tag(tag: str) -> str:
+    if "}" in tag:
+        return tag.rsplit("}", 1)[1].lower()
+    return tag.lower()
+
+
+def _find_child_text(elem: ET.Element, name: str) -> str | None:
+    for child in elem:
+        if _local_tag(child.tag) == name and child.text:
+            return child.text.strip()
+    return None
+
+
+def _parse_xml_feed(text: str, source_url: str) -> list[ParsedFeedItem]:
+    if _FORBIDDEN_XML_DECL_RE.search(text):
+        raise FeedParseError("Unsafe XML rejected: DOCTYPE and ENTITY declarations are forbidden.")
+
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        raise FeedParseError(f"Invalid XML feed payload: {exc}") from None
+
+    root_name = _local_tag(root.tag)
+    if root_name == "rss" or root_name == "rdf":
+        return _parse_rss(root, source_url)
+    if root_name == "feed":
+        return _parse_atom(root, source_url)
+    raise FeedParseError(f"Unsupported XML root element: '{root_name}'.")
+
+
+def _parse_rss(root: ET.Element, source_url: str) -> list[ParsedFeedItem]:
+    items: list[ParsedFeedItem] = []
+    for elem in root.iter():
+        if _local_tag(elem.tag) != "item":
+            continue
+        if len(items) >= _MAX_ITEMS_PER_FETCH:
+            break
+        raw_title = strip_html_to_text(_find_child_text(elem, "title"), max_length=_MAX_TITLE_LEN)
+        raw_link = _safe_http_url(_find_child_text(elem, "link"))
+        guid = _find_child_text(elem, "guid")
+        canonical = raw_link or _safe_http_url(guid) or _safe_http_url(source_url)
+        if not raw_title or not canonical:
+            continue
+        raw_desc = _find_child_text(elem, "description") or _find_child_text(elem, "encoded")
+        summary = strip_html_to_text(raw_desc)
+        categories = [
+            cat
+            for c in elem
+            if _local_tag(c.tag) == "category"
+            and (cat := strip_html_to_text(c.text, max_length=64))
+        ]
+        pub = _parse_datetime(_find_child_text(elem, "pubdate") or _find_child_text(elem, "date"))
+        items.append(
+            ParsedFeedItem(
+                external_id=guid[:512] if guid else None,
+                canonical_url=canonical,
+                title=raw_title,
+                summary=summary,
+                raw_categories=categories[:20],
+                published_at=pub,
+                content_hash=_compute_content_hash(raw_title, canonical, summary),
+            )
+        )
+    return items
+
+
+def _parse_atom(root: ET.Element, source_url: str) -> list[ParsedFeedItem]:
+    items: list[ParsedFeedItem] = []
+    for elem in root:
+        if _local_tag(elem.tag) != "entry":
+            continue
+        if len(items) >= _MAX_ITEMS_PER_FETCH:
+            break
+        raw_title = strip_html_to_text(_find_child_text(elem, "title"), max_length=_MAX_TITLE_LEN)
+        entry_id = _find_child_text(elem, "id")
+        link_url: str | None = None
+        for child in elem:
+            if _local_tag(child.tag) == "link":
+                href = _safe_http_url(child.attrib.get("href"))
+                rel = child.attrib.get("rel", "alternate").lower()
+                if href and (rel == "alternate" or link_url is None):
+                    link_url = href
+        canonical = link_url or _safe_http_url(entry_id) or _safe_http_url(source_url)
+        if not raw_title or not canonical:
+            continue
+        raw_summary = _find_child_text(elem, "summary") or _find_child_text(elem, "content")
+        summary = strip_html_to_text(raw_summary)
+        categories = [
+            term.strip()[:64]
+            for c in elem
+            if _local_tag(c.tag) == "category" and (term := c.attrib.get("term", "").strip())
+        ]
+        pub = _parse_datetime(
+            _find_child_text(elem, "published") or _find_child_text(elem, "updated")
+        )
+        items.append(
+            ParsedFeedItem(
+                external_id=entry_id[:512] if entry_id else None,
+                canonical_url=canonical,
+                title=raw_title,
+                summary=summary,
+                raw_categories=categories[:20],
+                published_at=pub,
+                content_hash=_compute_content_hash(raw_title, canonical, summary),
+            )
+        )
+    return items
+
+
+def _parse_json_feed(text: str, source_url: str) -> list[ParsedFeedItem]:
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise FeedParseError(f"Invalid JSON feed payload: {exc}") from None
+
+    if not isinstance(data, dict):
+        raise FeedParseError("JSON feed root must be an object.")
+
+    items: list[ParsedFeedItem] = []
+
+    # CISA KEV JSON schema
+    if isinstance(data.get("vulnerabilities"), list):
+        for vuln in data["vulnerabilities"][:_MAX_ITEMS_PER_FETCH]:
+            if not isinstance(vuln, dict):
+                continue
+            cve = str(vuln.get("cveID") or "").strip()
+            vuln_name = str(vuln.get("vulnerabilityName") or "").strip()
+            title = strip_html_to_text(
+                f"{cve}: {vuln_name}" if cve and vuln_name else (cve or vuln_name),
+                max_length=_MAX_TITLE_LEN,
+            )
+            if not title:
+                continue
+            canonical = (
+                _safe_http_url(f"https://nvd.nist.gov/vuln/detail/{cve}")
+                if cve
+                else _safe_http_url(source_url)
+            )
+            if not canonical:
+                continue
+            summary = strip_html_to_text(str(vuln.get("shortDescription") or ""))
+            categories = [
+                str(v).strip()[:64]
+                for v in (vuln.get("vendorProject"), vuln.get("product"))
+                if v and str(v).strip()
+            ]
+            pub = _parse_datetime(str(vuln.get("dateAdded") or ""))
+            items.append(
+                ParsedFeedItem(
+                    external_id=cve[:512] if cve else None,
+                    canonical_url=canonical,
+                    title=title,
+                    summary=summary,
+                    raw_categories=categories,
+                    published_at=pub,
+                    content_hash=_compute_content_hash(title, canonical, summary),
+                )
+            )
+        return items
+
+    # JSON Feed 1.0/1.1 schema
+    if isinstance(data.get("items"), list):
+        for entry in data["items"][:_MAX_ITEMS_PER_FETCH]:
+            if not isinstance(entry, dict):
+                continue
+            raw_title = strip_html_to_text(str(entry.get("title") or ""), max_length=_MAX_TITLE_LEN)
+            canonical = _safe_http_url(str(entry.get("url") or "")) or _safe_http_url(source_url)
+            if not raw_title or not canonical:
+                continue
+            raw_summary = (
+                entry.get("summary") or entry.get("content_text") or entry.get("content_html")
+            )
+            summary = strip_html_to_text(str(raw_summary) if raw_summary else None)
+            tags = entry.get("tags")
+            categories = (
+                [str(t).strip()[:64] for t in tags if str(t).strip()][:20]
+                if isinstance(tags, list)
+                else []
+            )
+            pub = _parse_datetime(
+                str(entry.get("date_published") or entry.get("date_modified") or "")
+            )
+            ext_id = str(entry.get("id") or "").strip() or None
+            items.append(
+                ParsedFeedItem(
+                    external_id=ext_id[:512] if ext_id else None,
+                    canonical_url=canonical,
+                    title=raw_title,
+                    summary=summary,
+                    raw_categories=categories,
+                    published_at=pub,
+                    content_hash=_compute_content_hash(raw_title, canonical, summary),
+                )
+            )
+        return items
+
+    raise FeedParseError("Unsupported JSON feed structure (expected 'vulnerabilities' or 'items').")
+
+
+def parse_feed_payload(
+    raw_bytes: bytes,
+    *,
+    source_url: str,
+    source_type: str,
+    content_type: str | None = None,
+) -> list[ParsedFeedItem]:
+    """Safely parse RSS 2.0, Atom 1.0, CISA KEV JSON, or JSON Feed payloads."""
+    text = raw_bytes.decode("utf-8", errors="replace").lstrip("\ufeff").strip()
+    if not text:
+        raise FeedParseError("Feed response body is empty.")
+
+    ct = (content_type or "").lower()
+    if source_type == "json_api" or "json" in ct or text.startswith("{"):
+        return _parse_json_feed(text, source_url)
+    return _parse_xml_feed(text, source_url)

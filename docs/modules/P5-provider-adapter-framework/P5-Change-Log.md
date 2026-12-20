@@ -1,0 +1,8 @@
+# P5 — Provider-Adapter Framework Change Log
+
+- **Migration:** Added `backend/alembic/versions/20261219_0027_provider_adapter_registry.py` (`intelligence_sources` +10 cols, `vulnerabilities` +4 EPSS cols, relaxed `ioc_enrichment_records` constraints, new `enrichment_provider_configs` `FORCE RLS` table).
+- **ORM & Exports:** Updated `IntelligenceSource`, `IOCEnrichmentRecord`, `Vulnerability`, and added `EnrichmentProviderConfig` in `backend/app/db/models.py` and `backend/app/db/__init__.py`.
+- **Backend Enrichment:** Added `adapter_base.py`, `registry.py`, and `vuln_adapters.py`; wrapped M22 zero-key adapters in `providers.py`; added privacy confirmation gate, quota tracking, health telemetry, catalog endpoints, and `POST /enrichment/vulnerabilities/{id}/enrich` in `service.py`, `schemas.py`, and `router.py`.
+- **Cross-Module Hooks:** Exposed optional metadata on `sources/{schemas,router}.py`, EPSS fields on `vulnerabilities/{schemas,router}.py`, and `enabled_providers`/`degraded_providers` on `dashboard/router.py`.
+- **Frontend:** Updated `EnrichmentView.tsx` (health strip, registry panel w/ zero password inputs, privacy confirmation modal), `VulnerabilitiesView.tsx` (`EPSS Score` + `Enrich EPSS / KEV`), `SourcesView.tsx` (badges), `DashboardView.tsx` (KPIs), and `App.tsx` footer.
+- **Tests & Docs:** Added `backend/tests/test_provider_adapters.py`; updated `test_database.py`, `test_system_schema.py`, `test_dashboard_and_settings.py`, `DashboardView.test.tsx`, `EnrichmentView.test.tsx`, `VulnerabilitiesView.test.tsx`, `docs/modules/P5-provider-adapter-framework/`, and `docs/ROADMAP-STATUS.md`.

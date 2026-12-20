@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from alembic import context
 from app.core.config import Settings
+
 # Importing Base from app.db also registers Organization and User on Base.metadata.
 from app.db import Base
 

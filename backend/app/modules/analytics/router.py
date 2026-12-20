@@ -1,0 +1,240 @@
+from __future__ import annotations
+
+import csv
+import io
+from collections import Counter
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.db.models import (
+    IOC,
+    AIAssistantRun,
+    CertInAdvisory,
+    HuntCase,
+    IntelligenceItem,
+    IntelligenceSource,
+    MitreMapping,
+    ThreatReport,
+    User,
+    UserSession,
+)
+from app.db.rls import set_tenant_context
+from app.modules.auth.dependencies import get_auth_db_session
+from app.modules.iocs.validator import neutralize_csv_cell
+from app.modules.users.rbac import Permission, require_permission
+
+router = APIRouter(prefix="/analytics", tags=["Advanced Analytics"])
+
+_ALLOWED_WINDOWS = (7, 30, 90)
+
+
+def _bind_context(db: Session, user: User) -> None:
+    assert user.organization_id is not None
+    set_tenant_context(db, user.organization_id, actor_user_id=user.id, actor_role=user.role)
+
+
+def build_analytics_overview(
+    db: Session,
+    *,
+    org_id: UUID,
+    window_days: int = 30,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    ref_now = now or datetime.now(UTC)
+    cutoff = ref_now - timedelta(days=window_days)
+
+    intel_rows = list(
+        db.execute(
+            select(IntelligenceItem).where(
+                or_(
+                    IntelligenceItem.organization_id.is_(None),
+                    IntelligenceItem.organization_id == org_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    ioc_rows = list(db.execute(select(IOC).where(IOC.organization_id == org_id)).scalars().all())
+    adv_rows = list(
+        db.execute(
+            select(CertInAdvisory).where(
+                or_(
+                    CertInAdvisory.organization_id.is_(None),
+                    CertInAdvisory.organization_id == org_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    source_rows = list(
+        db.execute(
+            select(IntelligenceSource).where(
+                or_(
+                    IntelligenceSource.organization_id.is_(None),
+                    IntelligenceSource.organization_id == org_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    mitre_rows = list(
+        db.execute(
+            select(MitreMapping).where(
+                or_(
+                    MitreMapping.organization_id.is_(None),
+                    MitreMapping.organization_id == org_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    report_rows = list(
+        db.execute(select(ThreatReport).where(ThreatReport.organization_id == org_id))
+        .scalars()
+        .all()
+    )
+    hunt_rows = list(
+        db.execute(select(HuntCase).where(HuntCase.organization_id == org_id)).scalars().all()
+    )
+    ai_rows = list(
+        db.execute(select(AIAssistantRun).where(AIAssistantRun.organization_id == org_id))
+        .scalars()
+        .all()
+    )
+
+    # Real daily buckets over window_days (zero fake numbers)
+    daily_intel: Counter[str] = Counter()
+    daily_iocs: Counter[str] = Counter()
+    daily_adv: Counter[str] = Counter()
+
+    def _in_window(dt: datetime | None) -> str | None:
+        if dt is None:
+            return None
+        aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+        if aware < cutoff:
+            return None
+        return aware.astimezone(UTC).strftime("%Y-%m-%d")
+
+    for r in intel_rows:
+        day = _in_window(getattr(r, "collected_at", None) or getattr(r, "created_at", None))
+        if day:
+            daily_intel[day] += 1
+    for r in ioc_rows:
+        day = _in_window(getattr(r, "created_at", None))
+        if day:
+            daily_iocs[day] += 1
+    for r in adv_rows:
+        day = _in_window(getattr(r, "collected_at", None) or getattr(r, "created_at", None))
+        if day:
+            daily_adv[day] += 1
+
+    all_days = sorted(set(daily_intel) | set(daily_iocs) | set(daily_adv))
+    daily_intake_trend = [
+        {
+            "date": d,
+            "intel_items": daily_intel[d],
+            "iocs": daily_iocs[d],
+            "advisories": daily_adv[d],
+        }
+        for d in all_days
+    ]
+
+    ioc_by_type_and_severity: dict[str, dict[str, int]] = {}
+    for r in ioc_rows:
+        t_bucket = ioc_by_type_and_severity.setdefault(r.ioc_type, {})
+        t_bucket[r.severity] = t_bucket.get(r.severity, 0) + 1
+
+    rel_counter: Counter[str] = Counter()
+    for r in source_rows:
+        tier = str(getattr(r, "reliability_tier", "F_cannot_be_judged") or "F_cannot_be_judged")
+        rel_counter[tier[0].upper()] += 1
+
+    mitre_counter = Counter(r.technique_id for r in mitre_rows)
+    top_mitre_techniques = [
+        {"technique_id": tid, "count": cnt} for tid, cnt in mitre_counter.most_common(10)
+    ]
+
+    return {
+        "window_days": window_days,
+        "generated_at_utc": ref_now.isoformat().replace("+00:00", "Z"),
+        "daily_intake_trend": daily_intake_trend,
+        "ioc_by_type_and_severity": ioc_by_type_and_severity,
+        "source_reliability_distribution": {
+            tier: rel_counter.get(tier, 0) for tier in ("A", "B", "C", "D", "E", "F")
+        },
+        "top_mitre_techniques": top_mitre_techniques,
+        "report_workflow_breakdown": dict(Counter(r.workflow_status for r in report_rows)),
+        "hunt_case_status_breakdown": dict(Counter(r.status for r in hunt_rows)),
+        "ai_review_breakdown": dict(Counter(r.review_status for r in ai_rows)),
+    }
+
+
+@router.get("/overview")
+def get_analytics_overview(
+    window_days: int = Query(default=30),
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> dict[str, Any]:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    safe_window = window_days if window_days in _ALLOWED_WINDOWS else 30
+    return build_analytics_overview(db, org_id=user.organization_id, window_days=safe_window)
+
+
+@router.get("/export.csv")
+def export_analytics_csv(
+    window_days: int = Query(default=30),
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> Response:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    safe_window = window_days if window_days in _ALLOWED_WINDOWS else 30
+    data = build_analytics_overview(db, org_id=user.organization_id, window_days=safe_window)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["section", "key", "metric", "value"])
+    for pt in data["daily_intake_trend"]:
+        writer.writerow(
+            ["daily_intake", neutralize_csv_cell(pt["date"]), "intel_items", pt["intel_items"]]
+        )
+        writer.writerow(["daily_intake", neutralize_csv_cell(pt["date"]), "iocs", pt["iocs"]])
+        writer.writerow(
+            ["daily_intake", neutralize_csv_cell(pt["date"]), "advisories", pt["advisories"]]
+        )
+    for tier, count in data["source_reliability_distribution"].items():
+        writer.writerow(["source_reliability", neutralize_csv_cell(tier), "count", count])
+    for item in data["top_mitre_techniques"]:
+        writer.writerow(
+            ["top_mitre", neutralize_csv_cell(item["technique_id"]), "count", item["count"]]
+        )
+    for k, v in data["report_workflow_breakdown"].items():
+        writer.writerow(["report_workflow", neutralize_csv_cell(k), "count", v])
+    for k, v in data["hunt_case_status_breakdown"].items():
+        writer.writerow(["hunt_status", neutralize_csv_cell(k), "count", v])
+    for k, v in data["ai_review_breakdown"].items():
+        writer.writerow(["ai_review", neutralize_csv_cell(k), "count", v])
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="threatnex-analytics-{safe_window}d.csv"'
+        },
+    )
