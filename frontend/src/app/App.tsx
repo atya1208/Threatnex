@@ -1148,7 +1148,8 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M43 · P1–P5 Complete · P6.5 Analytics &amp; Notifications · M44–M45 next.
+            THREATNEX v1.0 · M01–M45 &amp; P1–P6 Complete · Investigate. Correlate. Hunt.
+            Understand.
           </footer>
         </div>
       </div>

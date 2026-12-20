@@ -1,0 +1,17 @@
+{
+  "name": "THREATNEX",
+  "short_name": "THREATNEX",
+  "description": "AI-Powered Cyber Threat Intelligence Analyst Workbench",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    {
+      "src": "/icons/threatnex-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

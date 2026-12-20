@@ -144,7 +144,7 @@ def test_security_headers_attached_and_hsts_only_in_prod() -> None:
     assert dev_resp.status_code == 200
     assert dev_resp.headers["X-Content-Type-Options"] == "nosniff"
     assert dev_resp.headers["X-Frame-Options"] == "DENY"
-    assert dev_resp.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert dev_resp.headers["Referrer-Policy"] == "no-referrer"
     assert "camera=()" in dev_resp.headers["Permissions-Policy"]
     assert dev_resp.headers["Cross-Origin-Opener-Policy"] == "same-origin"
     assert dev_resp.headers["Cross-Origin-Resource-Policy"] == "same-origin"

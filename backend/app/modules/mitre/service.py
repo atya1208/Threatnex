@@ -204,6 +204,28 @@ def create_mitre_mapping(
     else:
         owner_org_id = None
 
+    # M44 application-level duplicate guard (without altering migration 0028)
+    fk_attr = getattr(MitreMapping, fk_col)
+    dup_q = (
+        select(MitreMapping)
+        .where(
+            MitreMapping.organization_id.is_(None)
+            if owner_org_id is None
+            else MitreMapping.organization_id == owner_org_id
+        )
+        .where(MitreMapping.technique_id == payload.technique_id)
+        .where(MitreMapping.entity_type == payload.entity_type)
+    )
+    if fk_col in fk_kwargs:
+        dup_q = dup_q.where(fk_attr == fk_kwargs[fk_col])
+    else:
+        dup_q = dup_q.where(fk_attr.is_(None))
+    if db.execute(dup_q).scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Duplicate MITRE ATT&CK mapping already exists for this target.",
+        )
+
     mapping = MitreMapping(
         organization_id=owner_org_id,
         created_by_user_id=actor_user_id,

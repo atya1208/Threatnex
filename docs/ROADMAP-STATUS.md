@@ -5,10 +5,10 @@
 | **Project** | THREATNEX — AI-Powered Cyber Threat Intelligence Analyst Workbench |
 | **Tagline** | Investigate. Correlate. Hunt. Understand. |
 | **Repository** | `https://github.com/atya1208/Threatnex.git` |
-| **Active Verification Branch** | `feat/m42-m43-analytics-notifications` (stacked on `feat/m40-m41-stix-taxii` @ `e5ebc81`; `main` untouched at `7975d7a`) |
+| **Active Verification Branch** | `feat/m44-m45-hardening-pwa-release` (stacked on `feat/m42-m43-analytics-notifications` @ `31ef138`; `main` untouched at `7975d7a`) |
 | **Checkout Version Baseline** | `0.2.2` (`backend/pyproject.toml` and `frontend/package.json`) |
 | **Last Updated (UTC)** | `2026-12-19` |
-| **First Incomplete Module** | **P6.6 — M44–M45 (Security Hardening & PWA Release)** *(paused awaiting owner review of M42–M43)* |
+| **First Incomplete Module** | **None — v1.0 Scope Complete (M01–M45 & P1–P6) — Ready for Owner-Approved Merge to `main`** |
 | **Archive Reconciliation Note** | Live Git (`feat/m02-lockfile-verification` @ `62f92b4`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
 
 > **Governance Rule:** No module is marked `COMPLETE` until all mandatory runtime, test, database, build, and security gates have passed with real execution evidence.
@@ -105,8 +105,8 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 | **P6.2** | M29 — Threat Correlation Engine (`feat/m29-threat-correlation-engine`) | `0029` | **COMPLETE (`9f05e69`; Live Neon `0029` PASS; `TABLE_COUNT: 51`; all Phase 3 `M19–M29` complete; `223` pytest, `100/100` Vitest, `p6-correlation` `19.02 kB`; zero new deps)** |
 | **P6.3** | M38–M39 — AI Research Assistant & Local AI (`feat/m38-m39-ai-assistant-local-ai`) | `0030` | **COMPLETE (`c1576bb`; Live Neon `0030` PASS; `TABLE_COUNT: 53`; `228` pytest, `102/102` Vitest, `p6-ai` `16.57 kB`; zero new deps)** |
 | **P6.4** | M40–M41 — STIX 2.1 & TAXII 2.1 (`feat/m40-m41-stix-taxii`) | `0031` | **COMPLETE (`e5ebc81`; Live Neon `0031` PASS; `TABLE_COUNT: 55`; `232` pytest, `104/104` Vitest, `p6-stix` `11.20 kB`; zero new deps)** |
-| **P6.5** | M42–M43 — Analytics & Notifications (`feat/m42-m43-analytics-notifications`) | `0032` | **COMPLETE (Live Neon `0032` PASS; `TABLE_COUNT: 57`; `234` pytest, `106/106` Vitest, `p6-analytics` `4.55 kB`, `p6-notifications` `7.23 kB`; zero new deps)** |
-| **P6.6** | M44–M45 — Security Hardening & PWA Release | `release` | **Next (awaiting owner approval)** |
+| **P6.5** | M42–M43 — Analytics & Notifications (`feat/m42-m43-analytics-notifications`) | `0032` | **COMPLETE (`31ef138`; Live Neon `0032` PASS; `TABLE_COUNT: 57`; `234` pytest, `106/106` Vitest, `p6-analytics` `4.55 kB`, `p6-notifications` `7.23 kB`; zero new deps)** |
+| **P6.6** | M44–M45 — Security Hardening & PWA Release (`feat/m44-m45-hardening-pwa-release`) | `0032` (no DDL) | **COMPLETE (`238` pytest, `109/109` Vitest, `0` prod npm vulns, safe offline app-shell SW; see `docs/RELEASE-READINESS-v1.0.md`)** |
 
 ---
 

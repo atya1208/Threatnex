@@ -249,7 +249,7 @@ def test_no_leak_scoping_ssrf_and_rbac_on_mappings(monkeypatch: pytest.MonkeyPat
         source_name="IR",
     )
     db = MagicMock()
-    db.execute.return_value = _Res(value=ioc)
+    db.execute.side_effect = [_Res(value=ioc), _Res(value=None)]
 
     # Even if admin sets is_shared=True, org-private IOC FORCES organization_id=org_id
     m = create_mitre_mapping(
