@@ -113,6 +113,11 @@ const NotificationsView = lazy(() =>
     default: m.NotificationsView,
   }))
 );
+const DetectionsView = lazy(() =>
+  import("../features/detections/DetectionsView").then((m) => ({
+    default: m.DetectionsView,
+  }))
+);
 const ProcessingView = lazy(() =>
   import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
 );
@@ -190,6 +195,7 @@ type RouteId =
   | "stix-taxii"
   | "analytics"
   | "notifications"
+  | "detections"
   | "hunting-room"
   | "reports"
   | "schema"
@@ -438,6 +444,14 @@ const NAV_ITEMS: NavItem[] = [
     protected: true,
     subtitle: "Graph, pivots & replay (M30–M35)",
     icon: IconCrosshair,
+  },
+  {
+    id: "detections",
+    group: "Hunting",
+    label: "Detection Rules",
+    protected: true,
+    subtitle: "YARA, Sigma, Snort & KQL (M46)",
+    icon: IconShield,
   },
   // Reporting
   {
@@ -1113,6 +1127,12 @@ export function App() {
                   <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
                 ) : (
                   renderProtectedNotice("Threat Hunting Room")
+                ))}
+              {route === "detections" &&
+                (currentUser ? (
+                  <DetectionsView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("Detection Engineering Workbench")
                 ))}
               {route === "reports" &&
                 (currentUser ? (

@@ -5,10 +5,10 @@
 | **Project** | THREATNEX — AI-Powered Cyber Threat Intelligence Analyst Workbench |
 | **Tagline** | Investigate. Correlate. Hunt. Understand. |
 | **Repository** | `https://github.com/atya1208/Threatnex.git` |
-| **Active Verification Branch** | `feat/m44-m45-hardening-pwa-release` (stacked on `feat/m42-m43-analytics-notifications` @ `31ef138`; `main` untouched at `7975d7a`) |
+| **Active Verification Branch** | `feat/m46-detection-rules-workbench` (stacked on `feat/ops-01-rls-backup-audit` @ `6f50087`; `main` merged at `v1.0.0` @ `4f228cf`, tag `ff431ee`) |
 | **Checkout Version Baseline** | `0.2.2` (`backend/pyproject.toml` and `frontend/package.json`) |
-| **Last Updated (UTC)** | `2026-12-19` |
-| **First Incomplete Module** | **None — v1.0 Scope Complete (M01–M45 & P1–P6) — Ready for Owner-Approved Merge to `main`** |
+| **Last Updated (UTC)** | `2026-12-20` |
+| **First Incomplete Module** | **M47 — CLI Scheduler & ₹0 Deployment Runbook** (v1.0 M01–M45, OPS-01, and M46 complete) |
 | **Archive Reconciliation Note** | Live Git (`feat/m02-lockfile-verification` @ `62f92b4`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
 
 > **Governance Rule:** No module is marked `COMPLETE` until all mandatory runtime, test, database, build, and security gates have passed with real execution evidence.
@@ -107,7 +107,9 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 | **P6.4** | M40–M41 — STIX 2.1 & TAXII 2.1 (`feat/m40-m41-stix-taxii`) | `0031` | **COMPLETE (`e5ebc81`; Live Neon `0031` PASS; `TABLE_COUNT: 55`; `232` pytest, `104/104` Vitest, `p6-stix` `11.20 kB`; zero new deps)** |
 | **P6.5** | M42–M43 — Analytics & Notifications (`feat/m42-m43-analytics-notifications`) | `0032` | **COMPLETE (`31ef138`; Live Neon `0032` PASS; `TABLE_COUNT: 57`; `234` pytest, `106/106` Vitest, `p6-analytics` `4.55 kB`, `p6-notifications` `7.23 kB`; zero new deps)** |
 | **P6.6** | M44–M45 — Security Hardening & PWA Release (`feat/m44-m45-hardening-pwa-release`) | `0032` (no DDL) | **COMPLETE (`v1.0.0` merged on `main` @ `4f228cf`, tag `ff431ee`; `238` pytest, `109/109` Vitest, `0` prod npm vulns)** |
-| **OPS-01** | Operational Readiness & Blocker Probes (`feat/ops-01-rls-backup-audit`) | `0032` (no DDL) | **IN REVIEW (`scripts/verify_rls_and_backup.sh`, `scripts/dev_smoke.sh`, `test_ops_scripts.py`; `BLK-01`–`BLK-05` documented)** |
+| **OPS-01** | Operational Readiness & Blocker Probes (`feat/ops-01-rls-backup-audit`) | `0032` (no DDL) | **COMPLETE (`6f50087`; `scripts/verify_rls_and_backup.sh`, `scripts/dev_smoke.sh`, `test_ops_scripts.py`; `240` pytest, `109/109` Vitest, `0` prod npm vulns)** |
+| **M46** | Detection Engineering Workbench (`feat/m46-detection-rules-workbench`) | `0033` | **COMPLETE (Live Neon `0033` PASS; `TABLE_COUNT: 58`; `242` pytest, `111/111` Vitest, `p6-detections` `9.74 kB`, `0` prod npm vulns; zero new deps)** |
+| **M47** | CLI Scheduler & ₹0 Deployment Runbook | TBD | **NEXT (Not Started)** |
 
 ---
 

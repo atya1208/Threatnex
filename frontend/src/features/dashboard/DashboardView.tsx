@@ -58,6 +58,7 @@ interface DashboardSummary {
     local_ai_status: string;
     stix_exchange_runs_total: number;
     unread_notifications: number;
+    total_detection_rules: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -498,6 +499,10 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               <div className="meta-item">
                 <dt>Unread Alerts</dt>
                 <dd>{data.kpis.unread_notifications}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Detection Rules</dt>
+                <dd>{data.kpis.total_detection_rules}</dd>
               </div>
             </div>
           </div>

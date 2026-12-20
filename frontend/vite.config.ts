@@ -45,6 +45,9 @@ export default defineConfig({
           if (id.includes("/features/notifications/")) {
             return "p6-notifications";
           }
+          if (id.includes("/features/detections/")) {
+            return "p6-detections";
+          }
           if (
             id.includes("/features/iocs/") ||
             id.includes("/features/ioc-imports/") ||

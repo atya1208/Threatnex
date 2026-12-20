@@ -13,6 +13,7 @@ from app.modules.campaigns.router import router as campaigns_router
 from app.modules.certin.router import router as certin_router
 from app.modules.correlation.router import router as correlation_router
 from app.modules.dashboard.router import router as dashboard_router
+from app.modules.detections.router import router as detections_router
 from app.modules.enrichment.router import router as enrichment_router
 from app.modules.feeds.router import router as feeds_router
 from app.modules.global_feed.router import router as global_feed_router
@@ -50,6 +51,7 @@ api_v1_router.include_router(correlation_router)
 api_v1_router.include_router(users_router)
 api_v1_router.include_router(audit_router)
 api_v1_router.include_router(dashboard_router)
+api_v1_router.include_router(detections_router)
 api_v1_router.include_router(enrichment_router)
 api_v1_router.include_router(feeds_router)
 api_v1_router.include_router(global_feed_router)
