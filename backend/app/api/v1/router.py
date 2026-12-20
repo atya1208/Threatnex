@@ -28,6 +28,7 @@ from app.modules.risk_assessment.router import router as risk_assessment_router
 from app.modules.search.router import router as search_router
 from app.modules.settings.router import router as settings_router
 from app.modules.sources.router import router as sources_router
+from app.modules.stix_taxii.router import router as stix_taxii_router
 from app.modules.threat_actors.router import router as threat_actors_router
 from app.modules.threat_correlation.router import router as threat_correlation_router
 from app.modules.users.router import router as users_router
@@ -62,6 +63,7 @@ api_v1_router.include_router(risk_assessment_router)
 api_v1_router.include_router(search_router)
 api_v1_router.include_router(settings_router)
 api_v1_router.include_router(sources_router)
+api_v1_router.include_router(stix_taxii_router)
 api_v1_router.include_router(threat_actors_router)
 api_v1_router.include_router(threat_correlation_router)
 api_v1_router.include_router(vulnerabilities_router)

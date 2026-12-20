@@ -98,6 +98,11 @@ const AiAssistantView = lazy(() =>
     default: m.AiAssistantView,
   }))
 );
+const StixTaxiiView = lazy(() =>
+  import("../features/stix-taxii/StixTaxiiView").then((m) => ({
+    default: m.StixTaxiiView,
+  }))
+);
 const ProcessingView = lazy(() =>
   import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
 );
@@ -172,6 +177,7 @@ type RouteId =
   | "mitre"
   | "threat-correlation"
   | "ai-assistant"
+  | "stix-taxii"
   | "hunting-room"
   | "reports"
   | "schema"
@@ -387,6 +393,14 @@ const NAV_ITEMS: NavItem[] = [
     protected: true,
     subtitle: "Offline & local LLM drafts (M38–M39)",
     icon: IconCrosshair,
+  },
+  {
+    id: "stix-taxii",
+    group: "Collection",
+    label: "STIX & TAXII",
+    protected: true,
+    subtitle: "STIX 2.1 bundles & TAXII 2.1 (M40–M41)",
+    icon: IconGlobe,
   },
   // Hunting
   {
@@ -1048,6 +1062,12 @@ export function App() {
                 ) : (
                   renderProtectedNotice("AI Research Assistant")
                 ))}
+              {route === "stix-taxii" &&
+                (currentUser ? (
+                  <StixTaxiiView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("STIX 2.1 & TAXII 2.1 Exchange")
+                ))}
               {route === "hunting-room" &&
                 (currentUser ? (
                   <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
@@ -1088,8 +1108,7 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M39 · P1–P5 Complete · P6.3 Optional AI &amp; Local LLM · P6.4 M40–M41
-            STIX/TAXII next.
+            THREATNEX M01–M41 · P1–P5 Complete · P6.4 STIX 2.1 &amp; TAXII 2.1 · M42–M43 next.
           </footer>
         </div>
       </div>

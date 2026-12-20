@@ -96,6 +96,7 @@ describe("M06 DashboardView", () => {
           confirmed_entity_correlations: 67,
           ai_drafts_pending_review: 69,
           local_ai_status: "healthy",
+          stix_exchange_runs_total: 71,
         },
         recent_audit_events: [
           {
@@ -251,6 +252,7 @@ describe("M06 DashboardView", () => {
           confirmed_entity_correlations: 0,
           ai_drafts_pending_review: 0,
           local_ai_status: "disabled",
+          stix_exchange_runs_total: 0,
         },
         recent_audit_events: [],
         audit_restricted: true,

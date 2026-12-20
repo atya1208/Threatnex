@@ -4541,3 +4541,115 @@ class AIAssistantRun(TimestampMixin, Base):
         Integer, nullable=False, default=0, server_default=text("0")
     )
     error_message: Mapped[str | None] = mapped_column(String(240), nullable=True)
+
+
+class TaxiiConnection(TimestampMixin, Base):
+    """Org-private TAXII 2.1 collection polling configuration (M41)."""
+
+    __tablename__ = "taxii_connections"
+    __table_args__ = (
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        CheckConstraint("btrim(api_root_url) <> ''", name="url_not_blank"),
+        CheckConstraint("btrim(collection_id) <> ''", name="collection_not_blank"),
+        CheckConstraint("auth_mode IN ('none', 'basic_env', 'bearer_env')", name="auth_mode_valid"),
+        CheckConstraint(
+            "secret_env_var_name IS NULL OR secret_env_var_name ~ '^[A-Z][A-Z0-9_]{2,63}$'",
+            name="env_var_format",
+        ),
+        CheckConstraint(
+            "poll_interval_minutes >= 15 AND poll_interval_minutes <= 10080",
+            name="poll_interval_range",
+        ),
+        CheckConstraint(
+            "last_status IN ('never', 'ok', 'error', 'disabled')",
+            name="last_status_valid",
+        ),
+        Index("uq_taxii_conn_org_name", "organization_id", "name", unique=True),
+        Index("ix_taxii_conn_org_enabled", "organization_id", "is_enabled"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    api_root_url: Mapped[str] = mapped_column(Text, nullable=False)
+    collection_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    auth_mode: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="none", server_default=text("'none'")
+    )
+    secret_env_var_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    poll_interval_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=60, server_default=text("60")
+    )
+    last_added_after: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="never", server_default=text("'never'")
+    )
+    last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error_summary: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class StixExchangeRun(Base):
+    """Org-private STIX 2.1 import/export and TAXII poll audit row (M40-M41)."""
+
+    __tablename__ = "stix_exchange_runs"
+    __table_args__ = (
+        CheckConstraint("direction IN ('import', 'export', 'taxii_poll')", name="direction_valid"),
+        CheckConstraint("status IN ('ok', 'partial', 'error')", name="status_valid"),
+        CheckConstraint("objects_total >= 0", name="objects_total_nn"),
+        CheckConstraint("objects_imported >= 0", name="objects_imported_nn"),
+        CheckConstraint("objects_skipped >= 0", name="objects_skipped_nn"),
+        CheckConstraint("objects_exported >= 0", name="objects_exported_nn"),
+        Index("ix_stix_runs_org_created", "organization_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    direction: Mapped[str] = mapped_column(String(24), nullable=False)
+    connection_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("taxii_connections.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    objects_total: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    objects_imported: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    objects_skipped: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    objects_exported: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    bundle_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    error_summary: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    triggered_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

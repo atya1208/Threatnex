@@ -56,6 +56,7 @@ interface DashboardSummary {
     confirmed_entity_correlations: number;
     ai_drafts_pending_review: number;
     local_ai_status: string;
+    stix_exchange_runs_total: number;
   };
   recent_audit_events: Array<{
     id: string;
@@ -488,6 +489,10 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
                 <dd>
                   <span className="tiny-pill tiny-pill-muted">{data.kpis.local_ai_status}</span>
                 </dd>
+              </div>
+              <div className="meta-item">
+                <dt>STIX/TAXII Runs</dt>
+                <dd>{data.kpis.stix_exchange_runs_total}</dd>
               </div>
             </div>
           </div>

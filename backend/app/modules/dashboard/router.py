@@ -32,6 +32,7 @@ from app.db.models import (
     IOCRiskAssessment,
     MalwareFamily,
     MitreMapping,
+    StixExchangeRun,
     ThreatActor,
     ThreatReport,
     TopicRecommendation,
@@ -110,6 +111,7 @@ def get_dashboard_summary(
                 "confirmed_entity_correlations": 0,
                 "ai_drafts_pending_review": 0,
                 "local_ai_status": "unknown",
+                "stix_exchange_runs_total": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -534,6 +536,12 @@ def get_dashboard_summary(
         .where(AIProviderConfig.provider_key == "ollama_local")
     ).scalar_one_or_none()
     local_ai_status = str(local_ai_status_val) if local_ai_status_val else "disabled"
+    stix_exchange_runs_total = int(
+        db.execute(
+            select(func.count(StixExchangeRun.id)).where(StixExchangeRun.organization_id == org_id)
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -624,6 +632,7 @@ def get_dashboard_summary(
             "confirmed_entity_correlations": confirmed_entity_correlations,
             "ai_drafts_pending_review": ai_drafts_pending_review,
             "local_ai_status": local_ai_status,
+            "stix_exchange_runs_total": stix_exchange_runs_total,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,
