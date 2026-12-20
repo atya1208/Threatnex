@@ -106,7 +106,8 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 | **P6.3** | M38–M39 — AI Research Assistant & Local AI (`feat/m38-m39-ai-assistant-local-ai`) | `0030` | **COMPLETE (`c1576bb`; Live Neon `0030` PASS; `TABLE_COUNT: 53`; `228` pytest, `102/102` Vitest, `p6-ai` `16.57 kB`; zero new deps)** |
 | **P6.4** | M40–M41 — STIX 2.1 & TAXII 2.1 (`feat/m40-m41-stix-taxii`) | `0031` | **COMPLETE (`e5ebc81`; Live Neon `0031` PASS; `TABLE_COUNT: 55`; `232` pytest, `104/104` Vitest, `p6-stix` `11.20 kB`; zero new deps)** |
 | **P6.5** | M42–M43 — Analytics & Notifications (`feat/m42-m43-analytics-notifications`) | `0032` | **COMPLETE (`31ef138`; Live Neon `0032` PASS; `TABLE_COUNT: 57`; `234` pytest, `106/106` Vitest, `p6-analytics` `4.55 kB`, `p6-notifications` `7.23 kB`; zero new deps)** |
-| **P6.6** | M44–M45 — Security Hardening & PWA Release (`feat/m44-m45-hardening-pwa-release`) | `0032` (no DDL) | **COMPLETE (`238` pytest, `109/109` Vitest, `0` prod npm vulns, safe offline app-shell SW; see `docs/RELEASE-READINESS-v1.0.md`)** |
+| **P6.6** | M44–M45 — Security Hardening & PWA Release (`feat/m44-m45-hardening-pwa-release`) | `0032` (no DDL) | **COMPLETE (`v1.0.0` merged on `main` @ `4f228cf`, tag `ff431ee`; `238` pytest, `109/109` Vitest, `0` prod npm vulns)** |
+| **OPS-01** | Operational Readiness & Blocker Probes (`feat/ops-01-rls-backup-audit`) | `0032` (no DDL) | **IN REVIEW (`scripts/verify_rls_and_backup.sh`, `scripts/dev_smoke.sh`, `test_ops_scripts.py`; `BLK-01`–`BLK-05` documented)** |
 
 ---
 
