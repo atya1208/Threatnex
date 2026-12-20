@@ -13,6 +13,8 @@ from app.core.database import DatabaseManager
 from app.core.logging import redact_sensitive
 from app.db.models import (
     IOC,
+    AIAssistantRun,
+    AIProviderConfig,
     AnalystNote,
     AnalystTask,
     AuditLog,
@@ -106,6 +108,8 @@ def get_dashboard_summary(
                 "mapped_mitre_techniques": 0,
                 "total_entity_correlations": 0,
                 "confirmed_entity_correlations": 0,
+                "ai_drafts_pending_review": 0,
+                "local_ai_status": "unknown",
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -515,6 +519,21 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    ai_drafts_pending_review = int(
+        db.execute(
+            select(func.count(AIAssistantRun.id))
+            .where(AIAssistantRun.organization_id == org_id)
+            .where(AIAssistantRun.review_status == "draft_unreviewed")
+            .where(AIAssistantRun.status.in_(("completed", "fallback_offline")))
+        ).scalar_one()
+        or 0
+    )
+    local_ai_status_val = db.execute(
+        select(AIProviderConfig.last_health_status)
+        .where(AIProviderConfig.organization_id == org_id)
+        .where(AIProviderConfig.provider_key == "ollama_local")
+    ).scalar_one_or_none()
+    local_ai_status = str(local_ai_status_val) if local_ai_status_val else "disabled"
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -603,6 +622,8 @@ def get_dashboard_summary(
             "mapped_mitre_techniques": mapped_mitre_techniques,
             "total_entity_correlations": total_entity_correlations,
             "confirmed_entity_correlations": confirmed_entity_correlations,
+            "ai_drafts_pending_review": ai_drafts_pending_review,
+            "local_ai_status": local_ai_status,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,

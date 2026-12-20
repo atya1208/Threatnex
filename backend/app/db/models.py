@@ -4349,3 +4349,195 @@ class EntityCorrelationRun(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AIProviderConfig(TimestampMixin, Base):
+    """Org-private AI provider & local LLM configuration (M39)."""
+
+    __tablename__ = "ai_provider_configs"
+    __table_args__ = (
+        CheckConstraint(
+            "provider_key IN ('offline_deterministic', 'ollama_local', "
+            "'openai_compatible_local', 'external_openai_compatible')",
+            name="provider_key_valid",
+        ),
+        CheckConstraint("btrim(display_name) <> ''", name="display_name_not_blank"),
+        CheckConstraint(
+            "execution_mode IN ('offline_local', 'local_loopback', 'external_api')",
+            name="exec_mode_valid",
+        ),
+        CheckConstraint("auth_mode IN ('none', 'bearer_env')", name="auth_mode_valid"),
+        CheckConstraint(
+            "secret_env_var_name IS NULL OR secret_env_var_name ~ '^[A-Z][A-Z0-9_]{2,63}$'",
+            name="env_var_format",
+        ),
+        CheckConstraint("timeout_seconds >= 1 AND timeout_seconds <= 120", name="timeout_range"),
+        CheckConstraint(
+            "max_input_chars >= 500 AND max_input_chars <= 32000", name="max_input_range"
+        ),
+        CheckConstraint(
+            "max_output_tokens >= 64 AND max_output_tokens <= 4096", name="max_output_range"
+        ),
+        CheckConstraint(
+            "last_health_status IN ('healthy', 'unavailable', 'disabled', "
+            "'misconfigured', 'unknown')",
+            name="health_status_valid",
+        ),
+        Index("uq_ai_provider_org_key", "organization_id", "provider_key", unique=True),
+        Index("ix_ai_provider_org_enabled", "organization_id", "is_enabled"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    provider_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    execution_mode: Mapped[str] = mapped_column(String(24), nullable=False)
+    base_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    default_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    auth_mode: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="none", server_default=text("'none'")
+    )
+    secret_env_var_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    is_default: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    timeout_seconds: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=25, server_default=text("25")
+    )
+    max_input_chars: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=8000, server_default=text("8000")
+    )
+    max_output_tokens: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=512, server_default=text("512")
+    )
+    allow_confidential_tlp: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    privacy_notice: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_health_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unknown", server_default=text("'unknown'")
+    )
+    last_health_checked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_error_summary: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    updated_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class AIAssistantRun(TimestampMixin, Base):
+    """Org-private AI Research Assistant draft & provenance audit trail (M38)."""
+
+    __tablename__ = "ai_assistant_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "task_type IN ('explain_context', 'summarize_intel', 'extract_iocs', "
+            "'draft_attack_mapping', 'draft_report_section')",
+            name="task_type_valid",
+        ),
+        CheckConstraint(
+            "execution_mode IN ('offline_local', 'local_loopback', 'external_api')",
+            name="exec_mode_valid",
+        ),
+        CheckConstraint(
+            "source_entity_type IN ('none', 'intel_item', 'certin_advisory', 'ioc', "
+            "'threat_actor', 'malware', 'campaign', 'vulnerability', 'hunt_case', 'report')",
+            name="source_entity_valid",
+        ),
+        CheckConstraint(
+            "input_classification IN ('tlp_clear', 'tlp_green', 'tlp_amber', "
+            "'tlp_amber_strict', 'tlp_red', 'unclassified')",
+            name="tlp_valid",
+        ),
+        CheckConstraint("input_sha256 ~ '^[0-9a-f]{64}$'", name="input_sha256_hex"),
+        CheckConstraint("input_char_count >= 0", name="input_chars_nn"),
+        CheckConstraint(
+            "status IN ('completed', 'fallback_offline', 'unavailable', 'disabled', "
+            "'privacy_blocked', 'error')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "epistemic_label IN ('hypothesis', 'analyst_assessment')",
+            name="epistemic_valid",
+        ),
+        CheckConstraint(
+            "review_status IN ('draft_unreviewed', 'accepted_as_assessment', 'rejected')",
+            name="review_status_valid",
+        ),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_nn"),
+        Index("ix_ai_runs_org_created", "organization_id", "created_at"),
+        Index("ix_ai_runs_org_review", "organization_id", "review_status"),
+        Index("ix_ai_runs_source_entity", "source_entity_type", "source_entity_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    task_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    provider_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    execution_mode: Mapped[str] = mapped_column(String(24), nullable=False)
+    model_used: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_entity_type: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="none", server_default=text("'none'")
+    )
+    source_entity_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    source_citations: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    input_classification: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="tlp_amber", server_default=text("'tlp_amber'")
+    )
+    input_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    input_preview: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    input_char_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    external_data_confirmed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    output_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    structured_output: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="hypothesis", server_default=text("'hypothesis'")
+    )
+    is_ai_generated: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    review_status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="draft_unreviewed",
+        server_default=text("'draft_unreviewed'"),
+    )
+    reviewed_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    error_message: Mapped[str | None] = mapped_column(String(240), nullable=True)

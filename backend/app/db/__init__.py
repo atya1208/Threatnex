@@ -1,6 +1,8 @@
 from app.db.base import NAMING_CONVENTION, Base, TimestampMixin
 from app.db.models import (
     IOC,
+    AIAssistantRun,
+    AIProviderConfig,
     AnalystNote,
     AnalystTask,
     AuditLog,
@@ -62,6 +64,8 @@ from app.db.rls import (
 from app.db.session import get_db_session, session_scope
 
 __all__ = [
+    "AIAssistantRun",
+    "AIProviderConfig",
     "AnalystNote",
     "AnalystTask",
     "AuditLog",

@@ -93,6 +93,11 @@ const ThreatCorrelationView = lazy(() =>
     default: m.ThreatCorrelationView,
   }))
 );
+const AiAssistantView = lazy(() =>
+  import("../features/ai-assistant/AiAssistantView").then((m) => ({
+    default: m.AiAssistantView,
+  }))
+);
 const ProcessingView = lazy(() =>
   import("../features/processing/ProcessingView").then((m) => ({ default: m.ProcessingView }))
 );
@@ -166,6 +171,7 @@ type RouteId =
   | "vulnerabilities"
   | "mitre"
   | "threat-correlation"
+  | "ai-assistant"
   | "hunting-room"
   | "reports"
   | "schema"
@@ -373,6 +379,14 @@ const NAV_ITEMS: NavItem[] = [
     protected: true,
     subtitle: "Cross-entity links & graph (M29)",
     icon: IconLayers,
+  },
+  {
+    id: "ai-assistant",
+    group: "Analysis",
+    label: "AI Research Assistant",
+    protected: true,
+    subtitle: "Offline & local LLM drafts (M38–M39)",
+    icon: IconCrosshair,
   },
   // Hunting
   {
@@ -1028,6 +1042,12 @@ export function App() {
                 ) : (
                   renderProtectedNotice("Threat Correlation Engine")
                 ))}
+              {route === "ai-assistant" &&
+                (currentUser ? (
+                  <AiAssistantView currentUser={currentUser} csrfToken={csrfToken} />
+                ) : (
+                  renderProtectedNotice("AI Research Assistant")
+                ))}
               {route === "hunting-room" &&
                 (currentUser ? (
                   <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
@@ -1068,7 +1088,8 @@ export function App() {
           </main>
 
           <footer className="footer-note shell-footer">
-            THREATNEX M01–M29 · Phase 3 Complete · P1–P5 Complete · P6.3 M38–M39 Optional AI next.
+            THREATNEX M01–M39 · P1–P5 Complete · P6.3 Optional AI &amp; Local LLM · P6.4 M40–M41
+            STIX/TAXII next.
           </footer>
         </div>
       </div>

@@ -90,6 +90,9 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         def scalar_one(self) -> object:
             return self._scalar
 
+        def scalar_one_or_none(self) -> object:
+            return self._scalar
+
         def scalars(self) -> _ExecResult:
             return self
 
@@ -163,6 +166,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         _ExecResult(scalar=9),
         _ExecResult(scalar=15),
         _ExecResult(scalar=6),
+        _ExecResult(scalar=3),
+        _ExecResult(scalar="healthy"),
         _ExecResult(scalar=11),
         _ExecResult(rows=[audit_entry]),
     ]
@@ -223,14 +228,16 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
         "mapped_mitre_techniques": 9,
         "total_entity_correlations": 15,
         "confirmed_entity_correlations": 6,
+        "ai_drafts_pending_review": 3,
+        "local_ai_status": "healthy",
     }
     assert body["audit_restricted"] is False
     assert len(body["recent_audit_events"]) == 1
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0029"
-    assert body["system"]["total_migrations"] == 29
+    assert body["system"]["schema_head"] == "20261219_0030"
+    assert body["system"]["total_migrations"] == 30
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(
@@ -244,6 +251,9 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
             self._scalar = scalar
 
         def scalar_one(self) -> object:
+            return self._scalar
+
+        def scalar_one_or_none(self) -> object:
             return self._scalar
 
     class _SourcesExec:
@@ -303,6 +313,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
         _ExecResult(5),
         _ExecResult(12),
         _ExecResult(4),
+        _ExecResult(2),
+        _ExecResult(None),
     ]
     client.app.dependency_overrides[get_auth_db_session] = lambda: fake_db  # type: ignore[attr-defined]
 
@@ -358,6 +370,8 @@ def test_dashboard_summary_non_admin_hides_audit_feed(
     assert body["kpis"]["mapped_mitre_techniques"] == 5
     assert body["kpis"]["total_entity_correlations"] == 12
     assert body["kpis"]["confirmed_entity_correlations"] == 4
+    assert body["kpis"]["ai_drafts_pending_review"] == 2
+    assert body["kpis"]["local_ai_status"] == "disabled"
 
 
 def test_dashboard_summary_without_org_returns_empty_restricted() -> None:

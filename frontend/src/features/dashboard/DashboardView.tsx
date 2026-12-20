@@ -54,6 +54,8 @@ interface DashboardSummary {
     mapped_mitre_techniques: number;
     total_entity_correlations: number;
     confirmed_entity_correlations: number;
+    ai_drafts_pending_review: number;
+    local_ai_status: string;
   };
   recent_audit_events: Array<{
     id: string;
@@ -476,6 +478,16 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               <div className="meta-item">
                 <dt>Confirmed Correlations</dt>
                 <dd>{data.kpis.confirmed_entity_correlations}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>AI Drafts Pending</dt>
+                <dd>{data.kpis.ai_drafts_pending_review}</dd>
+              </div>
+              <div className="meta-item">
+                <dt>Local AI Status</dt>
+                <dd>
+                  <span className="tiny-pill tiny-pill-muted">{data.kpis.local_ai_status}</span>
+                </dd>
               </div>
             </div>
           </div>

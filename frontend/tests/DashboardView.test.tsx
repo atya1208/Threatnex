@@ -94,6 +94,8 @@ describe("M06 DashboardView", () => {
           mapped_mitre_techniques: 63,
           total_entity_correlations: 65,
           confirmed_entity_correlations: 67,
+          ai_drafts_pending_review: 69,
+          local_ai_status: "healthy",
         },
         recent_audit_events: [
           {
@@ -188,6 +190,9 @@ describe("M06 DashboardView", () => {
     expect(screen.getByText("61")).toBeInTheDocument();
     expect(screen.getByText("ATT&CK Mapped")).toBeInTheDocument();
     expect(screen.getByText("63")).toBeInTheDocument();
+    expect(screen.getByText("AI Drafts Pending")).toBeInTheDocument();
+    expect(screen.getByText("69")).toBeInTheDocument();
+    expect(screen.getByText("Local AI Status")).toBeInTheDocument();
     expect(screen.getByText("Top Recommended Topics")).toBeInTheDocument();
   });
 
@@ -244,6 +249,8 @@ describe("M06 DashboardView", () => {
           mapped_mitre_techniques: 0,
           total_entity_correlations: 0,
           confirmed_entity_correlations: 0,
+          ai_drafts_pending_review: 0,
+          local_ai_status: "disabled",
         },
         recent_audit_events: [],
         audit_restricted: true,

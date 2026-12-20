@@ -102,6 +102,8 @@ def test_session_scope_closes_on_success_and_rolls_back_on_exception() -> None:
 def test_foundation_model_metadata_and_constraints() -> None:
     tables = Base.metadata.tables
     assert set(tables.keys()) == {
+        "ai_assistant_runs",
+        "ai_provider_configs",
         "analyst_notes",
         "analyst_tasks",
         "audit_logs",
@@ -218,7 +220,7 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
 
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261219_0029"]
+    assert heads == ["20261219_0030"]
 
     initial = script.get_revision("20261217_0001")
     assert initial is not None
@@ -393,6 +395,12 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
     assert corr_rev.down_revision == "20261219_0028"
     assert callable(getattr(corr_rev.module, "upgrade", None))
     assert callable(getattr(corr_rev.module, "downgrade", None))
+
+    ai_rev = script.get_revision("20261219_0030")
+    assert ai_rev is not None
+    assert ai_rev.down_revision == "20261219_0029"
+    assert callable(getattr(ai_rev.module, "upgrade", None))
+    assert callable(getattr(ai_rev.module, "downgrade", None))
 
 
 @pytest.mark.postgres_integration
