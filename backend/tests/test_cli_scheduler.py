@@ -55,6 +55,7 @@ def test_dry_run_binds_tenant_context_without_mutations(monkeypatch: pytest.Monk
     )
 
     monkeypatch.setattr(scheduler, "_select_target_orgs", lambda _db, _org: [org_a])
+    monkeypatch.setattr(scheduler, "_due_shared_sources", lambda *_a, **_kw: [])
     monkeypatch.setattr(scheduler, "_due_sources", lambda *_a, **_kw: [due_src])
     monkeypatch.setattr(scheduler, "_due_taxii_connections", lambda *_a, **_kw: [due_taxii])
     monkeypatch.setattr(scheduler, "_enabled_notification_rules", lambda *_a, **_kw: [uuid4()])
@@ -96,8 +97,8 @@ def test_dry_run_binds_tenant_context_without_mutations(monkeypatch: pytest.Monk
     assert summary["results"][0]["feeds"]["due"] == 1
     assert summary["results"][0]["taxii"]["due"] == 1
     assert summary["results"][0]["notifications"]["enabled_rules"] == 1
-    assert bound_orgs == [(str(org_a.id), "admin")]
-    assert cleared == 1
+    assert bound_orgs == [(str(org_a.id), "admin"), (str(org_a.id), "admin")]
+    assert cleared == 2
     ingest_spy.assert_not_called()
     poll_spy.assert_not_called()
     notify_spy.assert_not_called()
@@ -112,6 +113,7 @@ def test_live_mode_isolates_org_errors_and_continues(monkeypatch: pytest.MonkeyP
     src_ok = SimpleNamespace(id=uuid4(), name="good")
 
     monkeypatch.setattr(scheduler, "_select_target_orgs", lambda _db, _org: [org_fail, org_ok])
+    monkeypatch.setattr(scheduler, "_due_shared_sources", lambda *_a, **_kw: [])
     monkeypatch.setattr(scheduler, "_resolve_org_actor_user_id", lambda _db, _oid: actor_ok)
 
     def fake_due_sources(_db: object, oid: object, **_kw: object) -> list[SimpleNamespace]:
@@ -167,3 +169,107 @@ def test_systemd_units_and_deploy_guide_have_no_hardcoded_secrets() -> None:
     assert "NOBYPASSRLS" in guide
     assert "verify_rls_and_backup.sh" in guide
     assert "threatnex-scheduler.timer" in guide
+    assert "THREATNEX_ENV" in guide
+    assert "THREATNEX_CORS_ORIGINS" in guide
+    assert "SESSION_COOKIE_SECURE" not in guide or "no separate `SESSION_COOKIE_SECURE`" in guide
+
+
+def test_shared_sources_polled_once_across_multiple_orgs(monkeypatch: pytest.MonkeyPatch) -> None:
+    org_1 = SimpleNamespace(id=uuid4())
+    org_2 = SimpleNamespace(id=uuid4())
+    actor = uuid4()
+    shared_src = SimpleNamespace(id=uuid4(), name="shared-cisa", organization_id=None)
+    org1_src = SimpleNamespace(id=uuid4(), name="org1-private", organization_id=org_1.id)
+    org2_src = SimpleNamespace(id=uuid4(), name="org2-private", organization_id=org_2.id)
+
+    monkeypatch.setattr(scheduler, "_select_target_orgs", lambda _db, _org: [org_1, org_2])
+    monkeypatch.setattr(scheduler, "_due_shared_sources", lambda *_a, **_kw: [shared_src])
+    monkeypatch.setattr(
+        scheduler,
+        "_due_sources",
+        lambda _db, oid, **_kw: [org1_src] if oid == org_1.id else [org2_src],
+    )
+    monkeypatch.setattr(scheduler, "_resolve_org_actor_user_id", lambda _db, _oid: actor)
+
+    calls: list[tuple[str, str]] = []
+
+    def fake_ingest(
+        _db: object, src: SimpleNamespace, *, actor_org_id: object, **_kw: object
+    ) -> SimpleNamespace:
+        calls.append((src.name, str(actor_org_id)))
+        return SimpleNamespace(status="ok", items_created=2)
+
+    monkeypatch.setattr(scheduler, "ingest_source", fake_ingest)
+
+    summary = scheduler.run_scheduler(
+        MagicMock(),
+        task="feeds",
+        dry_run=False,
+        max_items=25,
+        tenant_context_setter=lambda *_a, **_kw: None,
+        tenant_context_clearer=lambda _db: None,
+    )
+
+    assert summary["shared_feeds"]["due"] == 1
+    assert summary["shared_feeds"]["processed"] == 1
+    assert summary["shared_feeds"]["created"] == 2
+    assert summary["orgs_ok"] == 2
+    # Shared feed ingested EXACTLY ONCE, plus each org's private feed once.
+    assert [c[0] for c in calls] == ["shared-cisa", "org1-private", "org2-private"]
+    assert calls[0][1] == str(org_1.id)
+    assert calls[1][1] == str(org_1.id)
+    assert calls[2][1] == str(org_2.id)
+
+
+def test_shared_source_failure_does_not_block_org_feeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    org_1 = SimpleNamespace(id=uuid4())
+    actor = uuid4()
+    shared_bad = SimpleNamespace(id=uuid4(), name="shared-bad", organization_id=None)
+    org1_good = SimpleNamespace(id=uuid4(), name="org1-good", organization_id=org_1.id)
+
+    monkeypatch.setattr(scheduler, "_select_target_orgs", lambda _db, _org: [org_1])
+    monkeypatch.setattr(scheduler, "_due_shared_sources", lambda *_a, **_kw: [shared_bad])
+    monkeypatch.setattr(scheduler, "_due_sources", lambda *_a, **_kw: [org1_good])
+    monkeypatch.setattr(scheduler, "_resolve_org_actor_user_id", lambda _db, _oid: actor)
+
+    def fake_ingest(_db: object, src: SimpleNamespace, **_kw: object) -> SimpleNamespace:
+        if src.name == "shared-bad":
+            raise RuntimeError("timeout https://u:pw@shared.example/feed")
+        return SimpleNamespace(status="ok", items_created=4)
+
+    monkeypatch.setattr(scheduler, "ingest_source", fake_ingest)
+
+    summary = scheduler.run_scheduler(
+        MagicMock(),
+        task="feeds",
+        dry_run=False,
+        max_items=25,
+        tenant_context_setter=lambda *_a, **_kw: None,
+        tenant_context_clearer=lambda _db: None,
+    )
+
+    assert summary["shared_feeds"]["failed"] == 1
+    assert "pw@" not in summary["shared_feeds"]["errors"][0]
+    assert summary["orgs_ok"] == 1
+    assert summary["results"][0]["feeds"]["created"] == 4
+
+
+def test_targeted_org_run_skips_shared_feeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    org_1 = SimpleNamespace(id=uuid4())
+    shared_spy = MagicMock()
+    monkeypatch.setattr(scheduler, "_select_target_orgs", lambda _db, _org: [org_1])
+    monkeypatch.setattr(scheduler, "_due_shared_sources", shared_spy)
+    monkeypatch.setattr(scheduler, "_due_sources", lambda *_a, **_kw: [])
+
+    summary = scheduler.run_scheduler(
+        MagicMock(),
+        task="feeds",
+        org_id=org_1.id,
+        dry_run=True,
+        max_items=10,
+        tenant_context_setter=lambda *_a, **_kw: None,
+        tenant_context_clearer=lambda _db: None,
+    )
+
+    shared_spy.assert_not_called()
+    assert summary["shared_feeds"]["due"] == 0

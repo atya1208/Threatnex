@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 import httpx
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -102,19 +102,31 @@ def _select_target_orgs(db: Session, org_id: UUID | None) -> list[Organization]:
     return list(db.execute(stmt).scalars().all())
 
 
-def _due_sources(
-    db: Session, org_id: UUID, *, now: datetime, max_items: int
-) -> list[IntelligenceSource]:
+def _due_shared_sources(db: Session, *, now: datetime, max_items: int) -> list[IntelligenceSource]:
+    """Select enabled shared global feeds (organization_id IS NULL) once per run."""
     rows = list(
         db.execute(
             select(IntelligenceSource)
             .where(IntelligenceSource.is_enabled.is_(True))
-            .where(
-                or_(
-                    IntelligenceSource.organization_id == org_id,
-                    IntelligenceSource.organization_id.is_(None),
-                )
-            )
+            .where(IntelligenceSource.organization_id.is_(None))
+            .order_by(IntelligenceSource.last_fetched_at.asc().nullsfirst())
+        )
+        .scalars()
+        .all()
+    )
+    due = [s for s in rows if _is_due(s.last_fetched_at, s.poll_interval_minutes, now)]
+    return due[:max_items]
+
+
+def _due_sources(
+    db: Session, org_id: UUID, *, now: datetime, max_items: int
+) -> list[IntelligenceSource]:
+    """Select enabled org-private feeds strictly scoped to org_id."""
+    rows = list(
+        db.execute(
+            select(IntelligenceSource)
+            .where(IntelligenceSource.is_enabled.is_(True))
+            .where(IntelligenceSource.organization_id == org_id)
             .order_by(IntelligenceSource.last_fetched_at.asc().nullsfirst())
         )
         .scalars()
@@ -188,8 +200,59 @@ def run_scheduler(
         "orgs_total": len(orgs),
         "orgs_ok": 0,
         "orgs_failed": 0,
+        "shared_feeds": {"due": 0, "processed": 0, "created": 0, "failed": 0, "errors": []},
         "results": [],
     }
+
+    # Process shared global feeds (organization_id IS NULL) at most ONCE per full run
+    # rather than repeating them inside every organization's loop (GAP-02).
+    if run_feeds and org_id is None and orgs:
+        shared_org = orgs[0]
+        try:
+            tenant_context_setter(db, shared_org.id, actor_role="admin")
+            shared_due = _due_shared_sources(db, now=run_at, max_items=max_items)
+            summary["shared_feeds"]["due"] = len(shared_due)
+            if not dry_run and shared_due:
+                shared_actor = _resolve_org_actor_user_id(db, shared_org.id)
+                if shared_actor is None:
+                    summary["shared_feeds"]["errors"].append("no_active_org_user_for_shared_feeds")
+                    summary["shared_feeds"]["failed"] += len(shared_due)
+                else:
+                    for src in shared_due:
+                        try:
+                            tenant_context_setter(
+                                db,
+                                shared_org.id,
+                                actor_user_id=shared_actor,
+                                actor_role="admin",
+                            )
+                            run = ingest_source(
+                                db,
+                                src,
+                                actor_user_id=shared_actor,
+                                actor_org_id=shared_org.id,
+                                transport=transport,
+                                resolver=resolver,
+                            )
+                            summary["shared_feeds"]["processed"] += 1
+                            summary["shared_feeds"]["created"] += run.items_created
+                            if run.status != "ok":
+                                summary["shared_feeds"]["failed"] += 1
+                        except Exception as exc:
+                            db.rollback()
+                            summary["shared_feeds"]["failed"] += 1
+                            summary["shared_feeds"]["errors"].append(
+                                f"shared_feed[{src.id}]: {sanitize_error(exc)}"
+                            )
+        except Exception as exc:
+            db.rollback()
+            summary["shared_feeds"]["errors"].append(sanitize_error(exc))
+            logger.warning("scheduler shared_feeds failed error=%s", sanitize_error(exc))
+        finally:
+            try:
+                tenant_context_clearer(db)
+            except Exception:
+                db.rollback()
 
     for org in orgs:
         org_result: dict[str, Any] = {

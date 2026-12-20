@@ -65,11 +65,12 @@ Never commit `.env` files or secrets to Git. Set these in your host's secret man
 
 | Variable | Example / Notes |
 | :--- | :--- |
-| `THREATNEX_ENV` | `production` (enables strict HSTS + secure cookies) |
-| `DATABASE_URL` | `postgresql+psycopg://threatnex_app:<PASS>@<HOST>/neondb?sslmode=require` |
-| `CORS_ORIGINS` | `https://your-frontend.pages.dev` (exact origin, no `*`) |
-| `SESSION_COOKIE_SECURE` | `true` (HTTPS required in production) |
+| `THREATNEX_ENV` | `prod` — accepted values: `dev`, `test`, `prod` (`backend/app/core/config.py:112`). Setting `prod` **automatically** enables `Strict-Transport-Security` (HSTS) and `Secure` flags on session/CSRF cookies (`auth/router.py`, `security/headers.py`). Do **not** use `production` (rejected at startup). |
+| `DATABASE_URL` *(or `THREATNEX_DATABASE_URL`)* | `postgresql+psycopg://threatnex_app:<PASS>@<HOST>/neondb?sslmode=require` (both names accepted via `AliasChoices`) |
+| `THREATNEX_CORS_ORIGINS` | `https://your-frontend.pages.dev` (exact origin, comma-separated, no `*`; `THREATNEX_` prefix is required) |
 | *(Optional)* Provider keys | Referenced **only** by uppercase env var name in DB (`ABUSECH_AUTH_KEY`, etc.) |
+
+> **Session cookie note:** There is no separate `SESSION_COOKIE_SECURE` setting in `Settings`. Cookie `Secure` flags (`HttpOnly`, `SameSite=Lax`, `Secure`) are derived strictly from `THREATNEX_ENV=prod`. Always terminate HTTPS in front of FastAPI when running with `THREATNEX_ENV=prod`.
 
 ### Option A — Render / Fly.io Free Tier
 - Build command: `uv sync --locked --no-dev`

@@ -1,6 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { shouldRenderSnow, SnowCanvas } from "../src/components/ui/SnowCanvas";
+import {
+  computeParticleCount,
+  shouldRenderSnow,
+  SnowCanvas,
+} from "../src/components/ui/SnowCanvas";
 
 function mockMatchMedia(prefersReduced: boolean) {
   Object.defineProperty(globalThis, "matchMedia", {
@@ -45,6 +49,12 @@ describe("P1 SnowCanvas", () => {
     expect(screen.queryByTestId("snow-canvas")).not.toBeInTheDocument();
   });
 
+  it("scales particle density responsively within safe performance bounds", () => {
+    expect(computeParticleCount(390, 844)).toBe(48);
+    expect(computeParticleCount(1280, 720)).toBeGreaterThanOrEqual(70);
+    expect(computeParticleCount(3840, 2160)).toBe(112);
+  });
+
   it("mounts canvas and cancels requestAnimationFrame cleanly on unmount when allowed", () => {
     mockMatchMedia(true);
     const fakeCtx = {
@@ -52,7 +62,16 @@ describe("P1 SnowCanvas", () => {
       beginPath: vi.fn(),
       arc: vi.fn(),
       fill: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
       fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
     };
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
       fakeCtx as unknown as CanvasRenderingContext2D
