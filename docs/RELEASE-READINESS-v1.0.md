@@ -26,8 +26,12 @@
 - `ENABLE` + `FORCE ROW LEVEL SECURITY` verified live on all tenant-scoped and hybrid tables.
 
 ## Residual Blockers Before Multi-Tenant Production
-1. **`BLK-01` (`BLOCKED`):** Provision a dedicated `NOBYPASSRLS` PostgreSQL login role (Neon `neondb_owner` has `rolbypassrls=True`) and run a 2-org live RLS isolation probe.
-2. **`BLK-02` (`NOT RUN`):** Install `pg_dump`/`pg_restore` client binaries in ops environment and run a live backup/restore verification.
-3. **`BLK-03` (`OPEN` — dev-only):** `DEP-001`–`DEP-003` (`@vitest/mocker`, `vitest`, `tinypool`); `0` production vulnerabilities.
+1. **`BLK-01` (`BLOCKED` — probe scripted):** Provision a dedicated `NOBYPASSRLS` PostgreSQL login role (Neon `neondb_owner` has `rolbypassrls=True`) and execute `scripts/verify_rls_and_backup.sh --rls-probe` against a disposable test DB.
+2. **`BLK-02` (`NOT RUN` — probe scripted):** `psql`/`pg_dump`/`pg_restore` not installed locally (`sudo apt-get update && sudo apt-get install -y postgresql-client`). Once installed, run `scripts/verify_rls_and_backup.sh --backup-probe`.
+3. **`BLK-03` (`OPEN` — dev-only):** `DEP-001`–`DEP-003` (`@vitest/mocker`, `vitest`, `tinypool`); `npm audit --omit=dev` confirms **`0` production vulnerabilities**.
 4. **`BLK-04` (`OPEN` — non-blocking):** `1` `StarletteDeprecationWarning` in pytest (`httpx` vs `httpx2`).
 5. **`BLK-05` (`NOT RUN`):** P1 visual screenshots pending manual browser capture.
+
+## Operational Scripts (`OPS-01`)
+- `scripts/verify_rls_and_backup.sh` (`--rls-probe`, `--backup-probe`, `bash -n` PASS, zero hardcoded credentials, exits cleanly w/ code `10` when PG client binaries are missing).
+- `scripts/dev_smoke.sh` (end-to-end backend `ruff`/`pytest`, frontend `typecheck`/`lint`/`test`/`build`, and `npm audit --omit=dev`).
