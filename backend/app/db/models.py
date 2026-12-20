@@ -4755,3 +4755,91 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class DetectionRule(TimestampMixin, Base):
+    """Org-private detection rule library (YARA/Sigma/Snort/Suricata/KQL) (M46)."""
+
+    __tablename__ = "detection_rules"
+    __table_args__ = (
+        CheckConstraint("btrim(rule_code) <> ''", name="rule_code_not_blank"),
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint("btrim(rule_content) <> ''", name="content_not_blank"),
+        CheckConstraint("char_length(rule_content) <= 32000", name="content_max_len"),
+        CheckConstraint(
+            "rule_format IN ('yara', 'sigma', 'snort', 'kql_hunt', 'suricata')",
+            name="format_valid",
+        ),
+        CheckConstraint(
+            "severity IN ('info', 'low', 'medium', 'high', 'critical')",
+            name="severity_valid",
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'reviewed', 'active', 'deprecated')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "epistemic_label IN ('analyst_draft', 'tested_detection')",
+            name="epistemic_valid",
+        ),
+        CheckConstraint(
+            "tlp IN ('tlp_clear', 'tlp_green', 'tlp_amber', 'tlp_amber_strict', 'tlp_red')",
+            name="tlp_valid",
+        ),
+        CheckConstraint(
+            "linked_entity_type IN ('none', 'malware', 'campaign', 'hunt_case', "
+            "'report', 'threat_actor', 'vulnerability')",
+            name="linked_entity_valid",
+        ),
+        Index("uq_detection_rules_org_code", "organization_id", "rule_code", unique=True),
+        Index("ix_detection_rules_org_fmt_status", "organization_id", "rule_format", "status"),
+        Index(
+            "ix_detection_rules_org_linked",
+            "organization_id",
+            "linked_entity_type",
+            "linked_entity_id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    rule_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    rule_format: Mapped[str] = mapped_column(String(24), nullable=False)
+    rule_content: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="medium", server_default=text("'medium'")
+    )
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="draft", server_default=text("'draft'")
+    )
+    epistemic_label: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="analyst_draft",
+        server_default=text("'analyst_draft'"),
+    )
+    tlp: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="tlp_amber", server_default=text("'tlp_amber'")
+    )
+    mitre_technique_ids: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    linked_entity_type: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="none", server_default=text("'none'")
+    )
+    linked_entity_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    author_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )

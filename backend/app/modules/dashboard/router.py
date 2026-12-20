@@ -20,6 +20,7 @@ from app.db.models import (
     AuditLog,
     Campaign,
     CertInAdvisory,
+    DetectionRule,
     EnrichmentProviderConfig,
     EntityCorrelation,
     HuntCase,
@@ -114,6 +115,7 @@ def get_dashboard_summary(
                 "local_ai_status": "unknown",
                 "stix_exchange_runs_total": 0,
                 "unread_notifications": 0,
+                "total_detection_rules": 0,
             },
             "recent_audit_events": [],
             "audit_restricted": True,
@@ -552,6 +554,12 @@ def get_dashboard_summary(
         ).scalar_one()
         or 0
     )
+    total_detection_rules = int(
+        db.execute(
+            select(func.count(DetectionRule.id)).where(DetectionRule.organization_id == org_id)
+        ).scalar_one()
+        or 0
+    )
 
     can_read_audit = has_permission(actor.role, Permission.AUDIT_READ)
     audit_events_7d = 0
@@ -644,6 +652,7 @@ def get_dashboard_summary(
             "local_ai_status": local_ai_status,
             "stix_exchange_runs_total": stix_exchange_runs_total,
             "unread_notifications": unread_notifications,
+            "total_detection_rules": total_detection_rules,
         },
         "recent_audit_events": recent_events,
         "audit_restricted": not can_read_audit,
