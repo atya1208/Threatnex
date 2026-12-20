@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly trigger for THREATNEX Zero-Infra CLI Scheduler
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=120
+Persistent=true
+Unit=threatnex-scheduler.service
+
+[Install]
+WantedBy=timers.target
