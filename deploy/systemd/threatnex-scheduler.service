@@ -1,0 +1,26 @@
+[Unit]
+Description=THREATNEX Zero-Infra CLI Scheduler (Feeds, TAXII & Notifications)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=threatnex
+Group=threatnex
+WorkingDirectory=/opt/threatnex/backend
+EnvironmentFile=/etc/threatnex/backend.env
+ExecStart=/usr/local/bin/uv run --locked python -m app.cli.scheduler --task all --max-items 25
+
+# Hardening & least-privilege runtime constraints
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/threatnex
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryMax=512M
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
