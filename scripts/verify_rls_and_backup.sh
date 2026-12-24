@@ -95,10 +95,16 @@ VALUES
   ('00000000-0000-4000-8000-0000000000b2', 'RLS Probe Org B', 'rls-probe-org-b')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO analyst_tasks (id, organization_id, title, status, priority)
+INSERT INTO users (id, organization_id, email, role)
 VALUES
-  ('00000000-0000-4000-9000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', 'Org A Private Task', 'todo', 'high'),
-  ('00000000-0000-4000-9000-0000000000b2', '00000000-0000-4000-8000-0000000000b2', 'Org B Private Task', 'todo', 'high')
+  ('00000000-0000-4000-7000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', 'rls-a@probe.local', 'analyst'),
+  ('00000000-0000-4000-7000-0000000000b2', '00000000-0000-4000-8000-0000000000b2', 'rls-b@probe.local', 'analyst')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO analyst_tasks (id, organization_id, owner_user_id, title, status, priority)
+VALUES
+  ('00000000-0000-4000-9000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-7000-0000000000a1', 'Org A Private Task', 'todo', 'high'),
+  ('00000000-0000-4000-9000-0000000000b2', '00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-7000-0000000000b2', 'Org B Private Task', 'todo', 'high')
 ON CONFLICT DO NOTHING;
 
 SET LOCAL ROLE ${RLS_ROLE};

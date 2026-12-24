@@ -115,3 +115,9 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 
 ## Dependency Risk Register Reference
 See [M02-Testing-Report.md](modules/M02-database-migration/M02-Testing-Report.md) (`Section 2.2`) for open dev-only npm advisories `DEP-001` (`@vitest/mocker`), `DEP-002` (`vitest`), and `DEP-003` (`tinypool`). `npm audit fix --force` was **not** run; `0` newly discovered vulnerabilities during Task 2.
+
+---
+
+## OPS-01 Closure Evidence (2026-12-25)
+- **BLK-02 (Backup/Restore Probe — M02):** CLOSED. Verified on PostgreSQL 18.7 via `./scripts/verify_rls_and_backup.sh --backup-probe` -> `BACKUP_PROBE_PASS: pg_restore --list verified 755 archive entries.`
+- **BLK-01 (NOBYPASSRLS 2-Org RLS Isolation — M04/M08):** CLOSED. Fixed `owner_user_id` dummy user seed in `scripts/verify_rls_and_backup.sh` and verified on PostgreSQL 18.7 (`threatnex_rls_test`, Alembic `0033`) with `NOBYPASSRLS` role `threatnex_app_rls_test` -> `RLS_PROBE_PASS` (clean rollback).
