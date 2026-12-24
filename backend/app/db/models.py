@@ -5014,3 +5014,62 @@ class OrgAsset(TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
+
+
+class ShiftHandover(TimestampMixin, Base):
+    """M51 — Shift handover & executive sitrep log with immutable sign-off."""
+
+    __tablename__ = "shift_handovers"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "handover_code",
+            name="uq_shift_handovers_org_code",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=func.gen_random_uuid(),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    handover_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    report_period: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="shift", server_default="shift"
+    )
+    shift_label: Mapped[str] = mapped_column(String(120), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    top_themes: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    top_cves: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    top_malware: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    top_actors: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    open_actions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    recommended_focus: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    metrics_snapshot: Mapped[dict[str, int]] = mapped_column(
+        JSONB, nullable=False, default=dict
+    )
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="draft", server_default="draft"
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    signed_off_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    signed_off_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
