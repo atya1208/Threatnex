@@ -4891,3 +4891,84 @@ class IntelRequirement(TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
+
+
+class InvestigationPlaybook(TimestampMixin, Base):
+    """M49 — Investigation playbooks and zero-budget artifact workflows."""
+
+    __tablename__ = "investigation_playbooks"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "playbook_code",
+            name="uq_investigation_playbooks_org_code",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=func.gen_random_uuid(),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    playbook_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    artifact_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    category: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="artifact_workflow", server_default="artifact_workflow"
+    )
+    goal: Mapped[str] = mapped_column(Text, nullable=False)
+    steps: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    is_preset: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+
+class PlaybookRun(TimestampMixin, Base):
+    """M49 — Execution instance of an investigation playbook against a target artifact."""
+
+    __tablename__ = "playbook_runs"
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=func.gen_random_uuid(),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    playbook_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("investigation_playbooks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    target_value: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="in_progress", server_default="in_progress"
+    )
+    completed_steps: Mapped[list[int]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -24,6 +24,7 @@ from app.modules.iocs.router import router as iocs_router
 from app.modules.malware.router import router as malware_router
 from app.modules.mitre.router import router as mitre_router
 from app.modules.notifications.router import router as notifications_router
+from app.modules.playbooks.router import router as playbooks_router
 from app.modules.processing.router import router as processing_router
 from app.modules.recommendations.router import router as recommendations_router
 from app.modules.reports.router import router as reports_router
@@ -63,6 +64,7 @@ api_v1_router.include_router(iocs_router)
 api_v1_router.include_router(malware_router)
 api_v1_router.include_router(mitre_router)
 api_v1_router.include_router(notifications_router)
+api_v1_router.include_router(playbooks_router)
 api_v1_router.include_router(processing_router)
 api_v1_router.include_router(recommendations_router)
 api_v1_router.include_router(reports_router)
