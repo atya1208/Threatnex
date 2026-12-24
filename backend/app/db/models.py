@@ -4972,3 +4972,45 @@ class PlaybookRun(TimestampMixin, Base):
         nullable=True,
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OrgAsset(TimestampMixin, Base):
+    """M50 — Organization crown-jewel & attack-surface asset watchlist."""
+
+    __tablename__ = "org_assets"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "asset_type",
+            "normalized_value",
+            name="uq_org_assets_org_type_norm",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=func.gen_random_uuid(),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    asset_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    asset_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)
+    normalized_value: Mapped[str] = mapped_column(String(255), nullable=False)
+    criticality: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="high", server_default="high"
+    )
+    owner_team: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
