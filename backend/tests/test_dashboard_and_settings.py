@@ -242,8 +242,8 @@ def test_dashboard_summary_admin_sees_kpis_and_redacted_audit(
     assert body["recent_audit_events"][0]["details"]["password"] == "[REDACTED]"
     assert "MustBeHidden" not in resp.text
     assert body["system"]["database_status"] == "connected"
-    assert body["system"]["schema_head"] == "20261219_0033"
-    assert body["system"]["total_migrations"] == 33
+    assert body["system"]["schema_head"] == "20261225_0038"
+    assert body["system"]["total_migrations"] == 38
 
 
 def test_dashboard_summary_non_admin_hides_audit_feed(

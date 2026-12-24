@@ -158,6 +158,14 @@ def test_foundation_model_metadata_and_constraints() -> None:
         "users",
         "vulnerabilities",
         "vulnerability_links",
+        "hunt_case_decisions",
+        "hunt_internal_searches",
+        "hunt_queue_items",
+        "intel_requirements",
+        "investigation_playbooks",
+        "org_assets",
+        "playbook_runs",
+        "shift_handovers",
         "workspace_state",
     }
 
@@ -225,7 +233,7 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
 
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261219_0033"]
+    assert heads == ["20261225_0038"]
 
     initial = script.get_revision("20261217_0001")
     assert initial is not None
@@ -424,6 +432,19 @@ def test_alembic_configuration_and_initial_migration_chain() -> None:
     assert det_rev.down_revision == "20261219_0032"
     assert callable(getattr(det_rev.module, "upgrade", None))
     assert callable(getattr(det_rev.module, "downgrade", None))
+
+    for rev_id, prev_id in (
+        ("20261225_0034", "20261219_0033"),
+        ("20261225_0035", "20261225_0034"),
+        ("20261225_0036", "20261225_0035"),
+        ("20261225_0037", "20261225_0036"),
+        ("20261225_0038", "20261225_0037"),
+    ):
+        rev = script.get_revision(rev_id)
+        assert rev is not None
+        assert rev.down_revision == prev_id
+        assert callable(getattr(rev.module, "upgrade", None))
+        assert callable(getattr(rev.module, "downgrade", None))
 
 
 @pytest.mark.postgres_integration

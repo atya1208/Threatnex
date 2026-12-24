@@ -33,11 +33,11 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
     assert db_cfg["connect_timeout_seconds"] == 5
 
     migrations = body["migrations"]
-    assert migrations["head_revision"] == "20261219_0033"
-    assert migrations["total_revisions"] == 33
+    assert migrations["head_revision"] == "20261225_0038"
+    assert migrations["total_revisions"] == 38
     assert migrations["live_state"] == "not_verified_live"
-    assert migrations["revisions"][0]["revision"] == "20261219_0033"
-    assert migrations["revisions"][0]["down_revision"] == "20261219_0032"
+    assert migrations["revisions"][0]["revision"] == "20261225_0038"
+    assert migrations["revisions"][0]["down_revision"] == "20261225_0037"
     assert migrations["revisions"][0]["is_head"] is True
 
     table_names = [t["name"] for t in body["tables"]]
@@ -57,15 +57,20 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
         "entity_correlation_runs",
         "entity_correlations",
         "feed_fetch_runs",
+        "hunt_case_decisions",
         "hunt_cases",
         "hunt_edges",
         "hunt_evidence",
+        "hunt_internal_searches",
         "hunt_nodes",
+        "hunt_queue_items",
         "hunt_timeline_events",
+        "intel_requirements",
         "intelligence_bookmarks",
         "intelligence_correlations",
         "intelligence_items",
         "intelligence_sources",
+        "investigation_playbooks",
         "ioc_enrichment_records",
         "ioc_enrichment_runs",
         "ioc_import_batches",
@@ -80,12 +85,15 @@ def test_system_schema_returns_declared_metadata_without_database() -> None:
         "mitre_techniques",
         "notification_rules",
         "notifications",
+        "org_assets",
         "organizations",
+        "playbook_runs",
         "report_evidence_links",
         "report_export_jobs",
         "report_versions",
         "retention_policies",
         "saved_searches",
+        "shift_handovers",
         "stix_exchange_runs",
         "taxii_connections",
         "threat_actor_evidence",
