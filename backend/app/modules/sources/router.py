@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.db.models import IntelligenceSource, User, UserSession
 from app.db.rls import set_tenant_context
-from app.modules.auth.dependencies import get_auth_db_session
-from app.modules.sources.presets import PUBLIC_SOURCE_PRESETS
+from app.modules.auth.dependencies import get_auth_db_session, get_current_session
+from app.modules.sources.presets import OSINT_PIVOT_CATALOG, PUBLIC_SOURCE_PRESETS
 from app.modules.sources.schemas import (
     CreateSourceRequest,
     SeedPresetsResponse,
@@ -127,6 +127,37 @@ def list_sources(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get("/osint-pivots")
+def list_osint_pivots(
+    artifact_type: str | None = Query(default=None, max_length=32),
+    auth: tuple[UserSession, User] = Depends(get_current_session),  # noqa: B008
+) -> dict[str, object]:
+    """Return zero-budget OSINT pivot launcher templates (read-only, TLP-aware)."""
+    _sess, _user = auth
+    normalized = artifact_type.strip().lower() if artifact_type else None
+    items = [
+        {
+            "name": tool["name"],
+            "category": tool["category"],
+            "url_template": tool["url_template"],
+            "artifact_types": list(tool["artifact_types"]),
+            "confidence_tier": tool["confidence_tier"],
+            "free_tier_notes": tool["free_tier_notes"],
+        }
+        for tool in OSINT_PIVOT_CATALOG
+        if not normalized or normalized in tool["artifact_types"]
+    ]
+    return {
+        "tlp_warning": (
+            "External OSINT portals are third-party services. "
+            "Do not submit TLP:RED or sensitive internal artifacts."
+        ),
+        "artifact_type": normalized,
+        "total": len(items),
+        "items": items,
+    }
 
 
 @router.post("/presets/seed", response_model=SeedPresetsResponse)
