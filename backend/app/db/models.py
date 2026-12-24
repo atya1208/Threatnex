@@ -4843,3 +4843,51 @@ class DetectionRule(TimestampMixin, Base):
     reviewed_by_user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class IntelRequirement(TimestampMixin, Base):
+    """M48 — Priority Intelligence Requirements (PIR) & Requests for Information (RFI)."""
+
+    __tablename__ = "intel_requirements"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "requirement_code",
+            name="uq_intel_requirements_org_code",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=func.gen_random_uuid(),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    requirement_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    requirement_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pir", server_default="pir"
+    )
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    priority: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="high", server_default="high"
+    )
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="open", server_default="open"
+    )
+    requester_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    sector_focus: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    answer_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
