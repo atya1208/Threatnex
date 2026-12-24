@@ -2,7 +2,7 @@
 """Reusable PostgreSQL NOBYPASSRLS 2-org tenant isolation probe for migrations 0034-0038.
 
 Usage:
-    DATABASE_URL="postgresql://user:pass@127.0.0.1:5432/db" \
+    DATABASE_URL="postgresql://$PGUSER:$PGPASSWORD@127.0.0.1:5432/db" \
         uv run --locked python scripts/verify_rls_m48_p35.py
 """
 

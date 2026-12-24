@@ -1,0 +1,61 @@
+name: Backend CI & RLS Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-test-and-rls:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: threatnex_ci
+          POSTGRES_PASSWORD: threatnex_ci_password
+          POSTGRES_DB: threatnex_ci_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U threatnex_ci -d threatnex_ci_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync backend dependencies
+        run: uv sync --locked
+
+      - name: Lint with Ruff
+        run: uv run --locked ruff check app tests scripts
+
+      - name: Run Alembic migrations (upgrade -> downgrade -> upgrade)
+        env:
+          DATABASE_URL: postgresql+psycopg://threatnex_ci:threatnex_ci_password@127.0.0.1:5432/threatnex_ci_db
+          THREATNEX_DATABASE_URL: postgresql+psycopg://threatnex_ci:threatnex_ci_password@127.0.0.1:5432/threatnex_ci_db
+        run: |
+          uv run --locked alembic upgrade head
+          uv run --locked alembic downgrade -1
+          uv run --locked alembic upgrade head
+
+      - name: Run backend pytest suite
+        run: uv run --locked pytest
+
+      - name: Verify NOBYPASSRLS 2-org tenant isolation (tables 0034-0038)
+        env:
+          DATABASE_URL: postgresql://threatnex_ci:threatnex_ci_password@127.0.0.1:5432/threatnex_ci_db
+        run: uv run --locked python scripts/verify_rls_m48_p35.py
