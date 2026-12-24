@@ -4924,9 +4924,7 @@ class InvestigationPlaybook(TimestampMixin, Base):
         String(32), nullable=False, default="artifact_workflow", server_default="artifact_workflow"
     )
     goal: Mapped[str] = mapped_column(Text, nullable=False)
-    steps: Mapped[list[dict[str, object]]] = mapped_column(
-        JSONB, nullable=False, default=list
-    )
+    steps: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False, default=list)
     is_preset: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_by_user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
@@ -4962,9 +4960,7 @@ class PlaybookRun(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="in_progress", server_default="in_progress"
     )
-    completed_steps: Mapped[list[int]] = mapped_column(
-        JSONB, nullable=False, default=list
-    )
+    completed_steps: Mapped[list[int]] = mapped_column(JSONB, nullable=False, default=list)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_by_user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
@@ -5051,12 +5047,8 @@ class ShiftHandover(TimestampMixin, Base):
     top_malware: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     top_actors: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     open_actions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
-    recommended_focus: Mapped[list[str]] = mapped_column(
-        JSONB, nullable=False, default=list
-    )
-    metrics_snapshot: Mapped[dict[str, int]] = mapped_column(
-        JSONB, nullable=False, default=dict
-    )
+    recommended_focus: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    metrics_snapshot: Mapped[dict[str, int]] = mapped_column(JSONB, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="draft", server_default="draft"
     )
@@ -5070,6 +5062,119 @@ class ShiftHandover(TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
-    signed_off_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+    signed_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class HuntQueueItem(TimestampMixin, Base):
+    """P3.5 — Threat Hunting Room v2 triage queue item."""
+
+    __tablename__ = "hunt_queue_items"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "queue_code", name="uq_hunt_queue_items_org_code"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    queue_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    artifact_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    artifact_value: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_ref: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    priority: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="high", server_default="high"
+    )
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="queued", server_default="queued"
+    )
+    hypothesis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    promoted_case_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="SET NULL"), nullable=True
+    )
+    assigned_to_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class HuntInternalSearch(TimestampMixin, Base):
+    """P3.5 — Logged SIEM/EDR/Proxy/Firewall/DNS/Email search against a hunt case."""
+
+    __tablename__ = "hunt_internal_searches"
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    hunt_case_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("hunt_cases.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    platform: Mapped[str] = mapped_column(String(32), nullable=False)
+    query_text: Mapped[str] = mapped_column(Text, nullable=False)
+    time_window: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    hit_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    finding_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    executed_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    executed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class HuntCaseDecision(TimestampMixin, Base):
+    """P3.5 — Structured verdict & escalation decision for a hunt case."""
+
+    __tablename__ = "hunt_case_decisions"
+    __table_args__ = (UniqueConstraint("hunt_case_id", name="uq_hunt_case_decisions_case_id"),)
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    hunt_case_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("hunt_cases.id", ondelete="CASCADE"), nullable=False
+    )
+    verdict: Mapped[str] = mapped_column(String(24), nullable=False)
+    confidence: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="medium", server_default="medium"
+    )
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    recommended_actions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    escalated_to_ir: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    decided_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
