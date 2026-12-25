@@ -110,6 +110,12 @@ def _run_to_response(row: AIAssistantRun) -> AIAssistantRunResponse:
             and isinstance(row.structured_output.get("redaction_summary"), dict)
             else None
         ),
+        evidence_grounded=(
+            row.structured_output.get("evidence_grounded")  # type: ignore[arg-type]
+            if isinstance(row.structured_output, dict)
+            and isinstance(row.structured_output.get("evidence_grounded"), dict)
+            else None
+        ),
         error_message=row.error_message,
         created_at=row.created_at,
         updated_at=row.updated_at,
@@ -211,6 +217,7 @@ def post_ai_run(
         org_id=user.organization_id,
         actor_user_id=user.id,
         payload=payload,
+        actor_user=user,
     )
     return _run_to_response(run)
 

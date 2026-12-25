@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
+import { EvidenceGroundedPanel } from "./EvidenceGroundedPanel";
+import type { EvidenceGroundedData } from "./EvidenceGroundedPanel";
 import { RuntimeHealthRegistryPanel } from "./RuntimeHealthRegistryPanel";
 
 interface AIProviderItem {
@@ -88,6 +90,7 @@ interface AIRunItem {
   token_usage_json?: Record<string, unknown> | null;
   fallback_reason?: string | null;
   redaction_summary?: RedactionSummary | null;
+  evidence_grounded?: EvidenceGroundedData | null;
   error_message: string | null;
   created_at: string;
 }
@@ -946,6 +949,13 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
                             </span>
                           ))}
                         </div>
+                      )}
+
+                      {run.evidence_grounded && (
+                        <EvidenceGroundedPanel
+                          data={run.evidence_grounded}
+                          citations={run.source_citations}
+                        />
                       )}
 
                       {run.source_citations.length > 0 && (

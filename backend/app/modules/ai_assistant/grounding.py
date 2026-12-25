@@ -191,3 +191,49 @@ def load_grounded_context(
         }
 
     return text, [cite], derived_tlp, uid
+
+
+def build_evidence_bundle(
+    db: Session,
+    *,
+    org_id: UUID,
+    user: Any | None,
+    source_entity_type: str,
+    source_entity_id: str | None,
+) -> tuple[str, list[dict[str, object]], str | None, UUID | None]:
+    """Build org-scoped, Section 17 visibility-enforced evidence bundle for AI grounding."""
+    text, citations, derived_tlp, uid = load_grounded_context(
+        db,
+        org_id=org_id,
+        source_entity_type=source_entity_type,
+        source_entity_id=source_entity_id,
+    )
+    if uid is not None and user is not None and source_entity_type in ("hunt_case", "report"):
+        from app.modules.users.granular_rbac import can_access_record
+
+        entity_kind = "hunt_case" if source_entity_type == "hunt_case" else "threat_report"
+        model_cls = HuntCase if source_entity_type == "hunt_case" else ThreatReport
+        row = db.execute(
+            select(model_cls)
+            .where(model_cls.id == uid)
+            .where(model_cls.organization_id == org_id)
+        ).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(
+                status_code=404, detail=f"{source_entity_type} grounding record not found."
+            )
+        owner_id = getattr(row, "owner_user_id", None) or getattr(row, "created_by_user_id", None)
+        visibility = getattr(row, "visibility", "org_wide") or "org_wide"
+        if not can_access_record(
+            db,
+            user,
+            organization_id=org_id,
+            entity_type=entity_kind,
+            entity_id=uid,
+            owner_user_id=owner_id,
+            visibility=visibility,
+        ):
+            raise HTTPException(
+                status_code=404, detail=f"{source_entity_type} grounding record not found."
+            )
+    return text, citations, derived_tlp, uid

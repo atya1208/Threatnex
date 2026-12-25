@@ -14,7 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AIAssistantRun, AIPrivacyPolicy, AIProviderConfig, ThreatReport
-from app.modules.ai_assistant.grounding import load_grounded_context, load_mitre_labels
+from app.modules.ai_assistant.evidence import build_evidence_grounded_output
+from app.modules.ai_assistant.grounding import build_evidence_bundle, load_mitre_labels
 from app.modules.ai_assistant.providers import (
     ADAPTER_REGISTRY,
     AIProviderError,
@@ -32,7 +33,7 @@ from app.modules.ai_assistant.schemas import (
 from app.modules.enrichment.adapter_base import is_secret_configured
 from app.modules.users.audit import record_audit_event
 
-PROMPT_VERSION = "v1.2.2"
+PROMPT_VERSION = "v1.2.3"
 _EXPORTABLE_TLP_VALUES = frozenset(
     {"tlp_clear", "tlp_green", "tlp_amber", "tlp_amber_strict", "tlp_red"}
 )
@@ -411,14 +412,16 @@ def run_ai_assistant_task(
     org_id: UUID,
     actor_user_id: UUID,
     payload: AIRunRequest,
+    actor_user: Any | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> AIAssistantRun:
     providers = ensure_starter_providers(db, org_id)
     provider = _select_provider(providers, payload.provider_key)
 
-    grounded_text, citations, derived_tlp, entity_uuid = load_grounded_context(
+    grounded_text, citations, derived_tlp, entity_uuid = build_evidence_bundle(
         db,
         org_id=org_id,
+        user=actor_user,
         source_entity_type=payload.source_entity_type,
         source_entity_id=payload.source_entity_id,
     )
@@ -671,6 +674,39 @@ def run_ai_assistant_task(
         provider.last_error_summary = err_text
         provider.last_health_checked_at = datetime.now(UTC)
 
+    if run_status in ("completed", "fallback_offline"):
+        evidence_grounded = build_evidence_grounded_output(
+            output_text=output_text,
+            citations=citations,
+            extracted_iocs_defanged=(
+                structured_output.get("extracted_iocs_defanged")  # type: ignore[arg-type]
+                if isinstance(structured_output.get("extracted_iocs_defanged"), dict)
+                else {}
+            ),
+            cve_ids=(
+                structured_output.get("cve_ids")  # type: ignore[arg-type]
+                if isinstance(structured_output.get("cve_ids"), list)
+                else []
+            ),
+            draft_attack_candidates=(
+                structured_output.get("draft_attack_candidates")  # type: ignore[arg-type]
+                if isinstance(structured_output.get("draft_attack_candidates"), list)
+                else []
+            ),
+            source_entity_type=payload.source_entity_type,
+            raw_input_text=bounded_text,
+        )
+        structured_output = {
+            **structured_output,
+            "redaction_summary": redaction_summary,
+            "evidence_grounded": evidence_grounded,
+        }
+        unsupported_count = len(
+            evidence_grounded.get("unsupported_claims", [])  # type: ignore[arg-type]
+        )
+    else:
+        unsupported_count = 0
+
     run = AIAssistantRun(
         id=uuid4(),
         organization_id=org_id,
@@ -722,6 +758,8 @@ def run_ai_assistant_task(
             "fallback_reason": run.fallback_reason,
             "redaction_count": redaction.total_redactions,
             "redaction_categories": dict(redaction.counts_by_category),
+            "grounded_source_count": len(citations),
+            "unsupported_claim_count": unsupported_count,
         },
     )
     db.commit()
