@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -25,6 +26,8 @@ from app.modules.iocs.service import (
     compute_ioc_facets,
     create_or_merge_ioc,
     render_iocs_csv,
+    render_iocs_json,
+    render_iocs_txt,
     update_ioc,
 )
 from app.modules.users.audit import record_audit_event
@@ -127,7 +130,9 @@ def _filter_rows(
 
 
 @router.get("/export")
-def export_iocs_csv(
+def export_iocs(
+    export_format: Literal["csv", "json", "txt"] = Query(default="csv", alias="format"),  # noqa: B008
+    defang: bool = Query(default=True),  # noqa: B008
     ioc_type: IOCType | None = Query(default=None),  # noqa: B008
     ioc_status: IOCStatus | None = Query(default=None, alias="status"),  # noqa: B008
     severity: IOCSeverity | None = Query(default=None),  # noqa: B008
@@ -163,11 +168,33 @@ def export_iocs_csv(
         min_confidence=min_confidence,
         sort=sort,
     )
-    csv_body = render_iocs_csv(filtered)
+    suffix = "defanged" if defang else "refanged"
+    if export_format == "json":
+        return Response(
+            content=render_iocs_json(filtered, defang=defang),
+            media_type="application/json; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="threatnex-iocs-{suffix}.json"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    if export_format == "txt":
+        return Response(
+            content=render_iocs_txt(filtered, defang=defang),
+            media_type="text/plain; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="threatnex-iocs-{suffix}.txt"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    csv_body = render_iocs_csv(filtered, defang=defang)
     return Response(
         content=csv_body,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="threatnex-iocs-defanged.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="threatnex-iocs-{suffix}.csv"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

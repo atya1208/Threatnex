@@ -49,6 +49,21 @@ class ParsedImportRow:
     parse_error: str | None = None
 
 
+_CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.IGNORECASE)
+
+
+def extract_cves(content: str) -> list[str]:
+    """Extract unique normalized uppercase CVE identifiers from raw text/CSV input."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for match in _CVE_RE.findall(content or ""):
+        cve = match.upper()
+        if cve not in seen:
+            seen.add(cve)
+            out.append(cve)
+    return out
+
+
 def infer_ioc_type(raw_value: str) -> str:
     """Safely infer IOC type after refang (url/email/ipv4/ipv6/hash/domain)."""
     if not isinstance(raw_value, str):

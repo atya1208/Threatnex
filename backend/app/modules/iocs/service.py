@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from collections import Counter
 from datetime import UTC, datetime
 from uuid import UUID
@@ -195,15 +196,15 @@ def compute_ioc_facets(rows: list[IOC]) -> dict[str, dict[str, int]]:
     }
 
 
-def render_iocs_csv(rows: list[IOC]) -> str:
-    """Export defanged IOCs to CSV with formula-injection neutralization."""
+def render_iocs_csv(rows: list[IOC], *, defang: bool = True) -> str:
+    """Export IOCs to CSV (defanged by default) with formula-injection neutralization."""
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(
         [
             "id",
             "ioc_type",
-            "defanged_value",
+            "defanged_value" if defang else "value",
             "status",
             "severity",
             "confidence",
@@ -218,11 +219,12 @@ def render_iocs_csv(rows: list[IOC]) -> str:
         ]
     )
     for row in rows:
+        export_val = row.defanged_value if defang else row.normalized_value
         writer.writerow(
             [
                 neutralize_csv_cell(str(row.id)),
                 neutralize_csv_cell(row.ioc_type),
-                neutralize_csv_cell(row.defanged_value),
+                neutralize_csv_cell(export_val),
                 neutralize_csv_cell(row.status),
                 neutralize_csv_cell(row.severity),
                 neutralize_csv_cell(row.confidence),
@@ -237,3 +239,33 @@ def render_iocs_csv(rows: list[IOC]) -> str:
             ]
         )
     return buf.getvalue()
+
+
+def render_iocs_json(rows: list[IOC], *, defang: bool = True) -> str:
+    """Export IOCs to structured JSON (defanged by default)."""
+    payload = [
+        {
+            "id": str(row.id),
+            "ioc_type": row.ioc_type,
+            "value": row.defanged_value if defang else row.normalized_value,
+            "defanged": defang,
+            "status": row.status,
+            "severity": row.severity,
+            "confidence": int(row.confidence),
+            "classification": row.classification,
+            "epistemic_label": row.epistemic_label,
+            "source_name": row.source_name,
+            "sighting_count": int(row.sighting_count),
+            "tags": list(row.tags or []),
+            "first_seen_at": row.first_seen_at.isoformat() if row.first_seen_at else None,
+            "last_seen_at": row.last_seen_at.isoformat() if row.last_seen_at else None,
+            "description": row.description,
+        }
+        for row in rows
+    ]
+    return json.dumps(payload, indent=2)
+
+
+def render_iocs_txt(rows: list[IOC], *, defang: bool = True) -> str:
+    """Export one IOC per line as plain text (defanged by default)."""
+    return "\n".join(row.defanged_value if defang else row.normalized_value for row in rows)

@@ -20,7 +20,7 @@ from app.modules.security.ssrf import (
 )
 
 USER_AGENT = "THREATNEX/0.3"
-TIMEOUT_SECONDS = 8.0
+TIMEOUT_SECONDS = 5.0
 MAX_RESPONSE_BYTES = 1024 * 1024  # 1 MiB hard cap
 MAX_REDIRECTS = 2
 DEFAULT_TTL_HOURS = 24

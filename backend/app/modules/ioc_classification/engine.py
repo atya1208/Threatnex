@@ -70,6 +70,68 @@ class ClassificationResult:
     classifier_version: str = CLASSIFIER_VERSION
 
 
+_HIGH_ABUSE_TLDS: frozenset[str] = frozenset(
+    {"zip", "mov", "top", "xyz", "tk", "ml", "ga", "cf", "gq", "click", "loan"}
+)
+_INTERNAL_DOMAIN_SUFFIXES: tuple[str, ...] = (".local", ".internal", ".localhost", ".lan")
+_RULE_WEIGHTS: dict[str, int] = {
+    "idn_punycode": 25,
+    "high_entropy_label": 25,
+    "dynamic_dns_suffix": 15,
+    "high_abuse_tld": 15,
+    "excessive_subdomains": 15,
+    "plaintext_http_url": 10,
+    "non_standard_port": 15,
+    "url_with_ip_host": 20,
+    "weak_hash_md5": 10,
+    "weak_hash_sha1": 5,
+    "empty_file_hash": 5,
+    "placeholder_hash": 5,
+    "free_webmail_provider": 10,
+    "internal_domain_suffix": 0,
+    "private_rfc1918": 0,
+    "loopback_ip": 0,
+    "link_local_ip": 0,
+    "reserved_ip": 0,
+    "cgnat_ip": 0,
+    "documentation_ip": 0,
+    "multicast_ip": 0,
+}
+
+
+def _score_and_verdict(
+    subtype: str | None,
+    scope: str,
+    warnings: list[dict[str, str]],
+) -> tuple[int, str, list[dict[str, object]]]:
+    rule_hits: list[dict[str, object]] = []
+    score = 0
+    for w in warnings:
+        code = w.get("code", "rule")
+        weight = _RULE_WEIGHTS.get(code, 5)
+        score += weight
+        rule_hits.append({"rule_id": code, "reason": w.get("message", ""), "weight": weight})
+    if subtype == "url_with_ip_host":
+        score += 20
+        rule_hits.append(
+            {
+                "rule_id": "url_with_ip_host",
+                "reason": "URL uses a raw IP address literal instead of a domain name.",
+                "weight": 20,
+            }
+        )
+    capped = min(100, max(0, score))
+    if scope in {"private", "loopback", "link_local", "reserved"}:
+        verdict = "benign_internal"
+    elif capped >= 45:
+        verdict = "high_risk"
+    elif capped >= 20:
+        verdict = "suspicious"
+    else:
+        verdict = "informational"
+    return capped, verdict, rule_hits
+
+
 def _warn(code: str, message: str) -> dict[str, str]:
     return {"code": code, "message": message}
 
@@ -154,6 +216,14 @@ def _classify_domain(
     )
     high_entropy = len(left_label) >= 12 and entropy >= 3.8
 
+    is_internal = normalized.endswith(_INTERNAL_DOMAIN_SUFFIXES)
+    network_scope = "private" if is_internal else "unknown"
+    is_routable: bool | None = False if is_internal else None
+
+    if is_internal:
+        warnings.append(
+            _warn("internal_domain_suffix", "Domain uses internal/non-routable suffix.")
+        )
     if has_punycode:
         warnings.append(_warn("idn_punycode", "Contains punycode label (xn--); verify homoglyphs."))
     if is_dyndns:
@@ -167,8 +237,18 @@ def _classify_domain(
                 f"Left-most label entropy is {entropy} (length {len(left_label)}).",
             )
         )
+    if tld in _HIGH_ABUSE_TLDS:
+        warnings.append(
+            _warn("high_abuse_tld", f"TLD '.{tld}' appears on the high-abuse TLD list.")
+        )
+    if len(labels) >= 5:
+        warnings.append(
+            _warn("excessive_subdomains", f"Domain has {len(labels)} labels (excessive depth).")
+        )
 
-    if has_punycode:
+    if is_internal:
+        subtype = "internal_domain"
+    elif has_punycode:
         subtype = "idn_punycode"
     elif is_dyndns:
         subtype = "dynamic_dns"
@@ -184,7 +264,7 @@ def _classify_domain(
         "left_label_entropy": entropy,
         "classifier_version": CLASSIFIER_VERSION,
     }
-    return subtype, "unknown", None, warnings, metadata
+    return subtype, network_scope, is_routable, warnings, metadata
 
 
 def _classify_url(
@@ -319,6 +399,10 @@ def classify_ioc(raw_value: str, *, explicit_type: str | None = None) -> Classif
     else:
         subtype, scope, routable, warnings, metadata = _classify_email(norm.normalized_value)
 
+    risk_score, verdict, rule_hits = _score_and_verdict(subtype, scope, warnings)
+    metadata["risk_score"] = risk_score
+    metadata["classification_verdict"] = verdict
+    metadata["rule_hits"] = rule_hits
     status = "warning" if warnings else "valid"
     return ClassificationResult(
         raw_value=norm.raw_value,

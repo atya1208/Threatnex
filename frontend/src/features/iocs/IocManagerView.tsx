@@ -341,25 +341,36 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
     }
   };
 
-  const handleExportCsv = async () => {
+  const [exportFormat, setExportFormat] = useState<"csv" | "json" | "txt">("csv");
+  const [exportDefang, setExportDefang] = useState(true);
+
+  const handleExport = async () => {
     setErrorMessage(null);
     const { apiBaseUrl } = getFrontendEnv();
+    const baseQuery = buildFilterQuery();
+    const sep = baseQuery ? "&" : "?";
+    const suffix = exportDefang ? "defanged" : "refanged";
     try {
-      const resp = await globalThis.fetch(`${apiBaseUrl}/iocs/export${buildFilterQuery()}`, {
-        method: "GET",
-        credentials: "include",
-      });
-      if (!resp.ok) throw new Error(`CSV export failed (HTTP ${resp.status}).`);
+      const resp = await globalThis.fetch(
+        `${apiBaseUrl}/iocs/export${baseQuery}${sep}format=${exportFormat}&defang=${exportDefang}`,
+        {
+          method: "GET",
+          credentials: "include",
+        }
+      );
+      if (!resp.ok) throw new Error(`${exportFormat.toUpperCase()} export failed (HTTP ${resp.status}).`);
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "threatnex-iocs-defanged.csv";
+      a.download = `threatnex-iocs-${suffix}.${exportFormat}`;
       a.click();
       URL.revokeObjectURL(url);
-      setNotice("Exported defanged CSV cleanly.");
+      setNotice(`Exported ${suffix} ${exportFormat.toUpperCase()} cleanly.`);
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : "CSV export failed.");
+      setErrorMessage(
+        err instanceof Error ? err.message : `${exportFormat.toUpperCase()} export failed.`
+      );
     }
   };
 
@@ -398,12 +409,33 @@ export function IocManagerView({ currentUser, csrfToken }: IocManagerViewProps) 
             >
               Validate &amp; Classify
             </button>
+            <select
+              aria-label="Export format"
+              className="filter-input"
+              value={exportFormat}
+              onChange={(e) => setExportFormat(e.target.value as "csv" | "json" | "txt")}
+            >
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+              <option value="txt">TXT</option>
+            </select>
+            <label
+              className="panel-subtitle"
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", margin: 0 }}
+            >
+              <input
+                type="checkbox"
+                checked={exportDefang}
+                onChange={(e) => setExportDefang(e.target.checked)}
+              />
+              Defang
+            </label>
             <button
               type="button"
               className="action-btn action-btn-secondary"
-              onClick={() => void handleExportCsv()}
+              onClick={() => void handleExport()}
             >
-              Export Defanged CSV
+              Export {exportDefang ? "Defanged" : "Refanged"} {exportFormat.toUpperCase()}
             </button>
             <button
               type="button"
