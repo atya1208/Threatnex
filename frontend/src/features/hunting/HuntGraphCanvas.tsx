@@ -28,6 +28,27 @@ interface HuntGraphCanvasProps {
   onSelectNode: (nodeId: string) => void;
 }
 
+const NODE_STYLE: Record<string, { color: string; short: string }> = {
+  ioc: { color: "#f97316", short: "IOC" },
+  ip: { color: "#38bdf8", short: "IP" },
+  ipv4: { color: "#38bdf8", short: "IP" },
+  ipv6: { color: "#38bdf8", short: "IP" },
+  domain: { color: "#a78bfa", short: "DOM" },
+  url: { color: "#c084fc", short: "URL" },
+  hash: { color: "#94a3b8", short: "HASH" },
+  malware: { color: "#ef4444", short: "MAL" },
+  threat_actor: { color: "#f43f5e", short: "APT" },
+  actor: { color: "#f43f5e", short: "APT" },
+  vulnerability: { color: "#eab308", short: "CVE" },
+  cve: { color: "#eab308", short: "CVE" },
+  campaign: { color: "#14b8a6", short: "CMP" },
+};
+
+function getNodeMeta(nodeType: string): { color: string; short: string } {
+  const key = nodeType.toLowerCase();
+  return NODE_STYLE[key] ?? { color: "#14b8a6", short: key.slice(0, 3).toUpperCase() };
+}
+
 export function HuntGraphCanvas({
   nodes,
   edges,
@@ -50,6 +71,15 @@ export function HuntGraphCanvas({
     () => (edgeFilter ? edges.filter((e) => e.relation_type === edgeFilter) : edges),
     [edges, edgeFilter]
   );
+
+  const degreeByNode = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of visibleEdges) {
+      map.set(e.source_node_id, (map.get(e.source_node_id) ?? 0) + 1);
+      map.set(e.target_node_id, (map.get(e.target_node_id) ?? 0) + 1);
+    }
+    return map;
+  }, [visibleEdges]);
 
   // Deterministic radial layout centered at (360, 200)
   const positions = useMemo(() => {
@@ -156,7 +186,17 @@ export function HuntGraphCanvas({
         </div>
       )}
 
-      <div className="table-scroll" style={{ padding: "0.25rem", background: "var(--bg-canvas)" }}>
+      <div
+        className="table-scroll"
+        style={{
+          padding: "0.25rem",
+          backgroundColor: "var(--bg-canvas)",
+          backgroundImage: "radial-gradient(rgba(148,163,184,0.18) 1px, transparent 1px)",
+          backgroundSize: "18px 18px",
+          borderRadius: "var(--radius-md)",
+          border: "1px solid var(--border-subtle)",
+        }}
+      >
         <svg
           viewBox="0 0 720 400"
           width="100%"
@@ -212,6 +252,8 @@ export function HuntGraphCanvas({
             {nodes.map((node) => {
               const pos = positions.get(node.id) ?? { x: 360, y: 200 };
               const selected = node.id === selectedNodeId;
+              const meta = getNodeMeta(node.node_type);
+              const degree = degreeByNode.get(node.id) ?? 0;
               return (
                 <g
                   key={node.id}
@@ -219,30 +261,49 @@ export function HuntGraphCanvas({
                   style={{ cursor: "pointer" }}
                   onClick={() => onSelectNode(node.id)}
                 >
-                  <rect
-                    x={pos.x - 58}
-                    y={pos.y - 22}
-                    width={116}
-                    height={44}
-                    rx={6}
-                    fill={selected ? "var(--accent-soft)" : "var(--bg-surface)"}
-                    stroke={selected ? "var(--accent)" : "var(--border-strong)"}
-                    strokeWidth={selected ? 2.2 : 1.2}
+                  {/* Circular entity-type icon badge */}
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y - 6}
+                    r={selected ? 22 : 19}
+                    fill="rgba(15, 23, 42, 0.92)"
+                    stroke={selected ? "var(--accent)" : meta.color}
+                    strokeWidth={selected ? 2.6 : 1.8}
                   />
                   <text
                     x={pos.x}
-                    y={pos.y - 5}
+                    y={pos.y - 2}
                     fontSize={9}
                     fontWeight={700}
                     textAnchor="middle"
-                    fill="var(--accent)"
+                    fill={meta.color}
                   >
-                    {node.node_type.toUpperCase()}
+                    {meta.short}
                   </text>
+                  {/* Degree count badge */}
+                  {degree > 0 && (
+                    <g>
+                      <circle cx={pos.x + 16} cy={pos.y - 20} r={8} fill="#0f172a" stroke={meta.color} strokeWidth={1.1} />
+                      <text x={pos.x + 16} y={pos.y - 17} fontSize={8} fontWeight={700} textAnchor="middle" fill="#e2e8f0">
+                        {degree}
+                      </text>
+                    </g>
+                  )}
+                  {/* Crisp dark pill label */}
+                  <rect
+                    x={pos.x - 58}
+                    y={pos.y + 16}
+                    width={116}
+                    height={19}
+                    rx={9}
+                    fill="rgba(7, 11, 18, 0.88)"
+                    stroke={selected ? "var(--accent)" : "rgba(148,163,184,0.22)"}
+                    strokeWidth={0.9}
+                  />
                   <text
                     x={pos.x}
-                    y={pos.y + 11}
-                    fontSize={10}
+                    y={pos.y + 29}
+                    fontSize={9.5}
                     textAnchor="middle"
                     fill="var(--text-primary)"
                   >

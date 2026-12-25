@@ -93,6 +93,9 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
   const [runs, setRuns] = useState<FeedFetchRun[]>([]);
   const [sources, setSources] = useState<SourceSummary[]>([]);
   const [sourceFilter, setSourceFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [runStatusFilter, setRunStatusFilter] = useState("");
+  const [selectedItem, setSelectedItem] = useState<IntelligenceItem | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -249,6 +252,17 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
   };
 
   const sourceNameById = new Map(sources.map((s) => [s.id, s.name]));
+  const selectedSourceObj = sources.find((s) => s.id === sourceFilter) ?? null;
+  const visibleItems = items.filter((item) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.title.toLowerCase().includes(q) ||
+      (item.summary ?? "").toLowerCase().includes(q) ||
+      item.source_name_snapshot.toLowerCase().includes(q)
+    );
+  });
+  const visibleRuns = runs.filter((r) => !runStatusFilter || r.status === runStatusFilter);
 
   return (
     <section className="status-card" aria-labelledby="feeds-heading">
@@ -310,15 +324,38 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
 
       {currentUser && (
         <>
-          <div className="filter-row">
-            <label className="form-field">
+          <div
+            className="filter-row"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "0.6rem",
+              alignItems: "flex-end",
+              padding: "0.75rem",
+              borderRadius: "var(--radius-md)",
+              background: "var(--bg-surface-alt)",
+              border: "1px solid var(--border-subtle)",
+              backdropFilter: "var(--glass-blur)",
+            }}
+          >
+            <label className="form-field" style={{ flex: "1 1 200px" }}>
+              <span>Search Intelligence</span>
+              <input
+                type="search"
+                className="filter-input"
+                placeholder="Filter by title, summary, or source..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </label>
+            <label className="form-field" style={{ flex: "0 1 220px" }}>
               <span>Filter by Source</span>
               <select
                 className="filter-input"
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
               >
-                <option value="">All visible sources</option>
+                <option value="">All Sources</option>
                 {sources.map((src) => (
                   <option key={src.id} value={src.id}>
                     {src.name}
@@ -326,75 +363,142 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 ))}
               </select>
             </label>
-          </div>
-
-          <div className="sub-card">
-            <h3 className="sub-card-title">Ingested Intelligence Items</h3>
-            {loading && items.length === 0 ? (
-              <p className="muted-line">Loading intelligence items...</p>
-            ) : items.length === 0 ? (
-              <p className="muted-line">No intelligence items collected yet.</p>
-            ) : (
-              <ul className="revision-list">
-                {items.map((item) => {
-                  const href = safeExternalUrl(item.canonical_url);
-                  return (
-                    <li key={item.id} className="revision-item">
-                      <div className="revision-top">
-                        {href ? (
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mono-strong"
-                          >
-                            {item.title}
-                          </a>
-                        ) : (
-                          <span className="mono-strong">{item.title}</span>
-                        )}
-                        <span className="epistemic-badge epistemic-claim">
-                          {item.epistemic_label}
-                        </span>
-                      </div>
-                      {item.summary && <p className="revision-desc">{item.summary}</p>}
-                      <div className="revision-meta">
-                        Source: {item.source_name_snapshot} · Published:{" "}
-                        {item.published_at ?? "Not provided"} · Collected: {item.collected_at}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+            <label className="form-field" style={{ flex: "0 1 160px" }}>
+              <span>Run Status</span>
+              <select
+                className="filter-input"
+                value={runStatusFilter}
+                onChange={(e) => setRunStatusFilter(e.target.value)}
+              >
+                <option value="">All statuses</option>
+                <option value="ok">OK</option>
+                <option value="rate_limited">Rate Limited</option>
+                <option value="error">Error</option>
+                <option value="ssrf_blocked">SSRF Blocked</option>
+              </select>
+            </label>
+            {canManageOrg && selectedSourceObj && (
+              <button
+                type="button"
+                className="action-btn action-btn-secondary"
+                disabled={fetching || !canTriggerFetch(selectedSourceObj)}
+                onClick={() => void handleFetchSingle(selectedSourceObj)}
+              >
+                Fetch Selected Source
+              </button>
             )}
           </div>
 
-          {canManageOrg && sources.length > 0 && (
-            <div className="sub-card">
-              <h3 className="sub-card-title">Trigger Single Source Fetch</h3>
-              <div className="action-row">
-                {sources.map((src) => (
-                  <button
-                    key={src.id}
-                    type="button"
-                    className="action-btn action-btn-secondary"
-                    disabled={fetching || !canTriggerFetch(src)}
-                    onClick={() => void handleFetchSingle(src)}
-                  >
-                    Fetch {src.name}
-                  </button>
-                ))}
-              </div>
+          <div className="sub-card" style={{ backdropFilter: "var(--glass-blur)" }}>
+            <div className="sub-card-header">
+              <h3 className="sub-card-title">
+                Ingested Intelligence Items ({visibleItems.length})
+              </h3>
             </div>
+            {loading && visibleItems.length === 0 ? (
+              <p className="muted-line">Loading intelligence items...</p>
+            ) : visibleItems.length === 0 ? (
+              <p className="muted-line">No intelligence items collected yet.</p>
+            ) : (
+              <div className="table-scroll" style={{ maxHeight: "460px" }}>
+                <table className="schema-table" style={{ fontSize: "12.5px" }}>
+                  <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
+                    <tr>
+                      <th>Published / Collected</th>
+                      <th>Source</th>
+                      <th>Title &amp; Summary</th>
+                      <th>Label</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleItems.map((item) => {
+                      const href = safeExternalUrl(item.canonical_url);
+                      const active = selectedItem?.id === item.id;
+                      return (
+                        <tr
+                          key={item.id}
+                          onClick={() => setSelectedItem(item)}
+                          style={{
+                            cursor: "pointer",
+                            background: active ? "var(--accent-soft)" : undefined,
+                          }}
+                        >
+                          <td style={{ whiteSpace: "nowrap", fontFamily: "var(--font-mono)" }}>
+                            <div>Published: {item.published_at ?? "Not provided"}</div>
+                            <div className="muted-line" style={{ fontSize: "11px" }}>
+                              {item.collected_at}
+                            </div>
+                          </td>
+                          <td style={{ whiteSpace: "nowrap" }}>{item.source_name_snapshot}</td>
+                          <td>
+                            {href ? (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mono-strong"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {item.title}
+                              </a>
+                            ) : (
+                              <span className="mono-strong">{item.title}</span>
+                            )}
+                            {item.summary && (
+                              <div className="revision-desc" style={{ marginTop: "2px" }}>
+                                {item.summary.slice(0, 180)}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <span className="epistemic-badge epistemic-claim">
+                              {item.epistemic_label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {selectedItem && (
+            <aside
+              className="sub-card"
+              aria-label="Selected intelligence item detail"
+              style={{
+                borderColor: "var(--accent-border)",
+                backdropFilter: "var(--glass-blur)",
+              }}
+            >
+              <div className="sub-card-header">
+                <h3 className="sub-card-title">{selectedItem.title}</h3>
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary action-btn-compact"
+                  onClick={() => setSelectedItem(null)}
+                >
+                  Close
+                </button>
+              </div>
+              {selectedItem.summary && <p className="revision-desc">{selectedItem.summary}</p>}
+              <div className="revision-meta" style={{ fontFamily: "var(--font-mono)" }}>
+                Source: {selectedItem.source_name_snapshot} · Hash:{" "}
+                {selectedItem.content_hash.slice(0, 16)}… · Published:{" "}
+                {selectedItem.published_at ?? "Not provided"}
+              </div>
+            </aside>
           )}
 
-          <div className="sub-card">
+          <div className="sub-card" style={{ backdropFilter: "var(--glass-blur)" }}>
             <h3 className="sub-card-title">Fetch Runs &amp; Source Health</h3>
-            {runs.length === 0 ? (
+            {visibleRuns.length === 0 ? (
               <p className="muted-line">No fetch runs recorded yet.</p>
             ) : (
               <div className="table-scroll">
-                <table className="schema-table">
+                <table className="schema-table" style={{ fontSize: "12.5px" }}>
                   <thead>
                     <tr>
                       <th>Source</th>
@@ -406,17 +510,17 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {runs.map((run) => (
+                    {visibleRuns.map((run) => (
                       <tr key={run.id}>
                         <td>{sourceNameById.get(run.source_id) ?? run.source_id}</td>
                         <td>
                           <span className={statusBadgeClass(run.status)}>{run.status}</span>
                         </td>
-                        <td>{run.http_status ?? "—"}</td>
-                        <td>
+                        <td style={{ fontFamily: "var(--font-mono)" }}>{run.http_status ?? "—"}</td>
+                        <td style={{ fontFamily: "var(--font-mono)" }}>
                           {run.items_fetched} / {run.items_created} / {run.items_skipped}
                         </td>
-                        <td>{run.duration_ms} ms</td>
+                        <td style={{ fontFamily: "var(--font-mono)" }}>{run.duration_ms} ms</td>
                         <td>{run.error_message ?? "—"}</td>
                       </tr>
                     ))}

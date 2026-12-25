@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,10 @@ from app.db.models import (
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session
 from app.modules.enrichment.adapter_base import is_secret_configured
+from app.modules.enrichment.osint_search import (
+    list_osint_engine_statuses,
+    run_unified_osint_search,
+)
 from app.modules.enrichment.providers import PROVIDER_CATALOG
 from app.modules.enrichment.registry import (
     build_health_summary,
@@ -444,3 +449,66 @@ def enrich_vulnerability(
             for r in results
         ],
     )
+
+
+class OsintSearchBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    indicator: str = Field(min_length=1, max_length=2048)
+    providers: list[str] | None = Field(default=None, max_length=10)
+    tlp: str = Field(default="tlp_amber", max_length=32)
+    force_refresh: bool = False
+
+
+@router.get("/osint-engines")
+def get_osint_engines(
+    _auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
+) -> dict[str, object]:
+    """List multi-engine OSINT adapter availability (never exposes API keys)."""
+    return {"engines": list_osint_engine_statuses()}
+
+
+@router.post("/osint-search")
+def post_osint_search(
+    payload: OsintSearchBody,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> dict[str, object]:
+    """Run concurrent, OPSEC-gated, TTL-cached multi-engine OSINT search."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    try:
+        out = run_unified_osint_search(
+            org_id=user.organization_id,
+            indicator=payload.indicator,
+            providers=payload.providers,
+            tlp=payload.tlp,
+            force_refresh=payload.force_refresh,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from None
+
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="enrichment.osint_searched",
+        target_type="osint_search",
+        target_id=str(out["ioc_type"]),
+        details={
+            "ioc_type": out["ioc_type"],
+            "defanged_value": out["defanged_value"],
+            "tlp": out["tlp"],
+            "opsec_blocked": out["opsec_blocked"],
+            "force_refresh": payload.force_refresh,
+            "engine_count": len(out["results"]),  # type: ignore[arg-type]
+        },
+    )
+    db.commit()
+    return out

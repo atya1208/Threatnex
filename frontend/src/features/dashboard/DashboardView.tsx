@@ -232,6 +232,58 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
       {data && (
         <>
           <DashboardHeroCharts kpis={data.kpis} onNavigate={onNavigate} />
+          <div
+            aria-label="SOC Pipeline Telemetry"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+              gap: "0.75rem",
+              marginBottom: "1rem",
+            }}
+          >
+            {[
+              { label: "Active Sources", value: data.kpis.enabled_sources, color: "#38bdf8" },
+              { label: "Ingested Intel", value: data.kpis.total_intel_items, color: "#14b8a6" },
+              { label: "High/Crit IOCs", value: data.kpis.high_critical_iocs, color: "#f97316" },
+              { label: "Live Hunts", value: data.kpis.active_hunt_cases, color: "#a78bfa" },
+            ].map((tile) => (
+              <div
+                key={tile.label}
+                style={{
+                  background: "var(--bg-surface)",
+                  backdropFilter: "var(--glass-blur)",
+                  border: "1px solid var(--border-subtle)",
+                  borderTop: `2px solid ${tile.color}`,
+                  borderRadius: "var(--radius-md)",
+                  padding: "0.7rem 0.9rem",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "11px",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                    color: "var(--text-muted)",
+                  }}
+                >
+                  {tile.label}
+                </div>
+                <div
+                  style={{
+                    fontSize: "1.45rem",
+                    fontWeight: 700,
+                    fontFamily: "var(--font-mono)",
+                    fontVariantNumeric: "tabular-nums",
+                    color: "var(--text-primary)",
+                    marginTop: "2px",
+                  }}
+                >
+                  {tile.value}
+                </div>
+              </div>
+            ))}
+          </div>
+
           <div className="kpi-band">
             <div className="kpi-band-header">
               <h3 className="kpi-band-title">Collection &amp; Freshness</h3>

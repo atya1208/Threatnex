@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
+import { UnifiedOsintSearchPanel } from "./UnifiedOsintSearchPanel";
 
 type ProviderId = "dns_doh" | "reverse_dns" | "rdap" | "asn_geo_cymru" | "tls_ct_crtsh";
 type EnrichmentStatus =
@@ -457,6 +458,7 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
 
       {currentUser && (
         <>
+          <UnifiedOsintSearchPanel currentUser={currentUser} csrfToken={csrfToken} />
           {healthSummary && (
             <div className="meta-grid" aria-label="Provider health telemetry">
               <div className="meta-item"><dt>Enabled</dt><dd>{healthSummary.enabled_count}</dd></div>

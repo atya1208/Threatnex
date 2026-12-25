@@ -3,13 +3,14 @@
 :root {
   color-scheme: dark light;
 
-  /* Ops Center Dark (Default) */
-  --bg-canvas: #0b0f17;
-  --bg-surface: #111827;
-  --bg-surface-alt: #0f1623;
-  --bg-elevated: #182235;
-  --border-subtle: #24324a;
-  --border-strong: #334663;
+  /* Obsidian Glassmorphic SOC Dark (Default) */
+  --bg-canvas: #070b12;
+  --bg-surface: rgba(15, 23, 42, 0.58);
+  --bg-surface-alt: rgba(11, 18, 32, 0.52);
+  --bg-elevated: rgba(30, 41, 59, 0.72);
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.26);
+  --glass-blur: blur(14px);
 
   --text-primary: #e2e8f0;
   --text-muted: #94a3b8;
@@ -72,17 +73,17 @@
 
   /* Typography */
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Radii & Focus */
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
-  --focus-ring: 0 0 0 2px #0b0f17, 0 0 0 4px var(--accent);
-  --backdrop-overlay: rgba(2, 6, 23, 0.72);
-  --scrollbar-thumb: #2b3c58;
+  --focus-ring: 0 0 0 2px #070b12, 0 0 0 4px var(--accent);
+  --backdrop-overlay: rgba(2, 6, 23, 0.76);
+  --scrollbar-thumb: rgba(71, 85, 105, 0.65);
   --table-stripe: rgba(255, 255, 255, 0.02);
-  --table-hover: #182235;
+  --table-hover: rgba(30, 41, 59, 0.72);
 }
 
 :root[data-theme="dark"] {
