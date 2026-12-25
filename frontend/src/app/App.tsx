@@ -34,6 +34,7 @@ import {
 } from "../components/ui/SnowCanvas";
 import { LoadingSkeleton } from "../components/ui/StateViews";
 import { AuthPanel } from "../features/auth/AuthPanel";
+import { CyberIris3D } from "../features/auth/CyberIris3D";
 import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
 import type { AuthUser } from "../features/auth/types";
 import type { UserPreferences } from "../features/settings/SettingsView";
@@ -67,6 +68,22 @@ const FeedsView = lazy(() =>
 );
 const GlobalFeedView = lazy(() =>
   import("../features/global-feed/GlobalFeedView").then((m) => ({ default: m.GlobalFeedView }))
+);
+const RequirementsView = lazy(() =>
+  import("../features/requirements/RequirementsView").then((m) => ({ default: m.RequirementsView }))
+);
+const PlaybooksView = lazy(() =>
+  import("../features/playbooks/PlaybooksView").then((m) => ({ default: m.PlaybooksView }))
+);
+const AssetsView = lazy(() =>
+  import("../features/assets/AssetsView").then((m) => ({ default: m.AssetsView }))
+);
+const HandoversView = lazy(() =>
+  import("../features/handovers/HandoversView").then((m) => ({ default: m.HandoversView }))
+);
+
+const HuntingV2Panel = lazy(() =>
+  import("../features/hunting/HuntingV2Panel").then((m) => ({ default: m.HuntingV2Panel }))
 );
 const HuntingRoomView = lazy(() =>
   import("../features/hunting/HuntingRoomView").then((m) => ({ default: m.HuntingRoomView }))
@@ -197,6 +214,10 @@ type RouteId =
   | "notifications"
   | "detections"
   | "hunting-room"
+  | "requirements"
+  | "playbooks"
+  | "assets"
+  | "handovers"
   | "reports"
   | "schema"
   | "auth"
@@ -445,6 +466,10 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "Graph, pivots & replay (M30–M35)",
     icon: IconCrosshair,
   },
+  { id: "requirements", label: "PIR / RFI", subtitle: "Requirements tracker (M48)", group: "Analysis", icon: IconCrosshair , protected: true },
+  { id: "playbooks", label: "Playbooks", subtitle: "Guided triage runs (M49)", group: "Analysis", icon: IconLayers , protected: true },
+  { id: "assets", label: "Asset Watchlist", subtitle: "Crown-jewel matching (M50)", group: "Analysis", icon: IconShield , protected: true },
+  { id: "handovers", label: "Shift Handover", subtitle: "Sitrep sign-off log (M51)", group: "Command", icon: IconWorkspace , protected: true },
   {
     id: "detections",
     group: "Hunting",
@@ -916,11 +941,11 @@ export function App() {
                   backgroundEffect === "snow" ? "action-btn-active" : ""
                 }`}
                 onClick={handleToggleSnow}
-                aria-pressed={backgroundEffect === "snow"}
+                aria-pressed={backgroundEffect !== "none"}
                 aria-label={
                   backgroundEffect === "snow" ? "Disable ambient snow" : "Enable ambient snow"
                 }
-                title={backgroundEffect === "snow" ? "Snow: On (click to mute)" : "Snow: Off"}
+                title={backgroundEffect === "snow" ? "Snow: On (click for Spiral)" : backgroundEffect === "spiral" ? "Spiral: On (click to mute)" : "FX: Off (click for Snow)"}
               >
                 <IconSnow size={14} />
                 <span>{backgroundEffect === "snow" ? "Snow On" : "Snow Off"}</span>
@@ -1124,10 +1149,27 @@ export function App() {
                 ))}
               {route === "hunting-room" &&
                 (currentUser ? (
-                  <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
+                  <>
+                    <HuntingRoomView currentUser={currentUser} csrfToken={csrfToken} />
+
+                    <HuntingV2Panel csrfToken={csrfToken} />
+                  </>
                 ) : (
                   renderProtectedNotice("Threat Hunting Room")
                 ))}
+              {route === "requirements" && (
+                <RequirementsView currentUser={currentUser} csrfToken={csrfToken} />
+              )}
+              {route === "playbooks" && (
+                <PlaybooksView currentUser={currentUser} csrfToken={csrfToken} />
+              )}
+              {route === "assets" && (
+                <AssetsView currentUser={currentUser} csrfToken={csrfToken} />
+              )}
+              {route === "handovers" && (
+                <HandoversView currentUser={currentUser} csrfToken={csrfToken} />
+              )}
+
               {route === "detections" &&
                 (currentUser ? (
                   <DetectionsView currentUser={currentUser} csrfToken={csrfToken} />
@@ -1141,7 +1183,7 @@ export function App() {
                   renderProtectedNotice("Report Studio")
                 ))}
               {route === "schema" && <SchemaInspectorPanel />}
-              {route === "auth" && <AuthPanel onAuthChange={handleAuthChange} />}
+              {route === "auth" && <div className="auth-hero-stage"><CyberIris3D /><AuthPanel onAuthChange={handleAuthChange} /></div>}
               {route === "users" &&
                 (currentUser ? (
                   <UsersManagementView currentUser={currentUser} csrfToken={csrfToken} />

@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useState } from "react";
+import { Plus, Search, ShieldAlert, Trash2 } from "lucide-react";
+import { ArtifactBadge, IOCChip, SeverityBadge } from "../../components/ui/CtiBadges";
+import type { AuthUser } from "../auth/types";
+import { assetsApi, type AssetItem } from "./assetsApi";
+
+interface ViewProps {
+  currentUser: AuthUser | null;
+  csrfToken: string | null;
+}
+
+export function AssetsView({ csrfToken }: ViewProps) {
+  const [assets, setAssets] = useState<AssetItem[]>([]);
+  const [code, setCode] = useState("");
+  const [value, setValue] = useState("");
+  const [matchInput, setMatchInput] = useState("");
+  const [matchHits, setMatchHits] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setError(null);
+      const list = await assetsApi.list();
+      setAssets(Array.isArray(list) ? list : []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load assets.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!code.trim() || !value.trim()) return;
+    try {
+      await assetsApi.create(
+        { asset_code: code.trim(), asset_type: "domain", value: value.trim(), criticality: "high" },
+        csrfToken
+      );
+      setCode("");
+      setValue("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Create failed.");
+    }
+  }
+
+  async function handleMatch() {
+    const values = matchInput.split(",").map((s) => s.trim()).filter(Boolean);
+    if (!values.length) return;
+    const res = await assetsApi.match(values, csrfToken);
+    setMatchHits((res.matches ?? []).map((m) => `${m.asset_code}: ${m.matched_value}`));
+  }
+
+  return (
+    <section className="space-y-5">
+      <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
+          <ShieldAlert className="h-5 w-5" />
+        </div>
+        <div>
+          <h2 className="m-0 text-base font-semibold text-slate-100">Asset & Crown-Jewel Watchlist (M50)</h2>
+          <p className="m-0 text-xs text-slate-400">Monitor sensitive domains/IPs and test incoming observables for direct exposure.</p>
+        </div>
+      </div>
+
+      {error && <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</div>}
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <form onSubmit={handleAdd} className="flex flex-wrap gap-2 rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="AST-01" className="w-28 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono-ioc text-xs text-slate-100" />
+          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="portal.example.gov.in" className="min-w-44 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono-ioc text-xs text-slate-100" />
+          <button type="submit" className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500">
+            <Plus className="h-3.5 w-3.5" /> Watch
+          </button>
+        </form>
+
+        <div className="flex flex-wrap gap-2 rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+          <input value={matchInput} onChange={(e) => setMatchInput(e.target.value)} placeholder="Comma-separated IOCs to test match" className="min-w-48 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono-ioc text-xs text-slate-100" />
+          <button type="button" onClick={() => void handleMatch()} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-medium text-amber-200 hover:bg-amber-500/25">
+            <Search className="h-3.5 w-3.5" /> Test Match
+          </button>
+        </div>
+      </div>
+
+      {matchHits.length > 0 && (
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+          <strong>Watchlist Hits:</strong> {matchHits.join(" · ")}
+        </div>
+      )}
+
+      <div className="grid gap-2.5">
+        {assets.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/30 p-6 text-center text-xs text-slate-400">
+            No crown-jewel assets registered yet.
+          </div>
+        ) : (
+          assets.map((a) => (
+            <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-mono-ioc text-xs font-semibold text-amber-300">{a.asset_code}</span>
+                <IOCChip value={a.value} />
+                <ArtifactBadge type={a.asset_type} />
+                <SeverityBadge level={a.criticality ?? "high"} />
+              </div>
+              <button
+                type="button"
+                onClick={() => void assetsApi.remove(a.id, csrfToken).then(load)}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-300 hover:border-red-500/50 hover:text-red-300"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Remove
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}

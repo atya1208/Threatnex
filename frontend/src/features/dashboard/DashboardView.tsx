@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
+import { DashboardHeroCharts } from "./DashboardHeroCharts";
 import type { AuthUser } from "../auth/types";
 
 interface DashboardSummary {
@@ -230,6 +231,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
 
       {data && (
         <>
+          <DashboardHeroCharts kpis={data.kpis} onNavigate={onNavigate} />
           <div className="kpi-band">
             <div className="kpi-band-header">
               <h3 className="kpi-band-title">Collection &amp; Freshness</h3>

@@ -1,3 +1,6 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
 /* THREATNEX P1 — CTI Operations Center Base Styles (uses tokens.css) */
 
 *,
@@ -1271,4 +1274,265 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* THREATNEX Modern SOC Typography & Scrollbar Polish */
+body {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+.font-mono-ioc, code, pre {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Phase 2: Sidebar Tagline Clipping Fix & Dark SOC Polish */
+.sidebar-brand {
+  align-items: flex-start;
+  min-width: 0;
+}
+.brand-tagline {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  line-height: 1.3;
+  font-size: 0.72rem;
+  word-break: break-word;
+}
+
+/* Phase 2B: Dark SOC KPI Band & Card Refinement */
+.kpi-band {
+  border-radius: 0.75rem;
+  border: 1px solid rgba(51, 65, 85, 0.55);
+  background: rgba(15, 23, 42, 0.45);
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+}
+.meta-item {
+  border-radius: 0.65rem !important;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+.meta-item:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.meta-item dd {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* === OPTION B HYBRID: AISS 3D HERO LOGIN + CLEAN SOC WORKSPACE === */
+:root,
+[data-theme="dark"] {
+  --bg-page: #070b14;
+  --bg-surface: #0d1321;
+  --bg-elevated: #111827;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --accent: #0ea5e9;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+}
+
+body {
+  background-color: #070b14 !important;
+  background-image:
+    radial-gradient(circle at 80% 0%, rgba(14, 165, 233, 0.08), transparent 45%),
+    radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 24px 24px !important;
+  background-attachment: fixed !important;
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-theme="light"] body {
+  background-color: #f8fafc !important;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+}
+
+/* Clean, Solid-Slate Enterprise Surfaces (Zero visual clutter behind text) */
+.shell-sidebar {
+  background: #0a0f1d !important;
+  border-right: 1px solid rgba(148, 163, 184, 0.12) !important;
+  backdrop-filter: none !important;
+}
+
+.shell-topbar {
+  background: rgba(10, 15, 29, 0.94) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12) !important;
+  backdrop-filter: blur(12px);
+  min-height: 56px;
+}
+
+.status-card,
+.kpi-band {
+  background: #0d1322 !important;
+  border: 1px solid rgba(148, 163, 184, 0.13) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28) !important;
+  border-radius: 12px !important;
+  backdrop-filter: none !important;
+}
+
+[data-theme="light"] .shell-sidebar,
+[data-theme="light"] .shell-topbar,
+[data-theme="light"] .status-card,
+[data-theme="light"] .kpi-band {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* Minimal Topbar Controls */
+.shell-topbar .action-btn-secondary {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #cbd5e1 !important;
+  font-size: 0.78rem !important;
+  font-weight: 500 !important;
+  padding: 0.36rem 0.68rem !important;
+  border-radius: 8px !important;
+}
+
+.shell-topbar .action-btn-secondary:hover {
+  background: rgba(148, 163, 184, 0.1) !important;
+  color: #ffffff !important;
+}
+
+/* Crisp Left Rail Active State */
+.nav-item {
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+}
+
+.nav-item.active,
+.nav-item[aria-current="page"] {
+  background: rgba(14, 165, 233, 0.12) !important;
+  border-color: rgba(14, 165, 233, 0.22) !important;
+  border-left: 3px solid #0ea5e9 !important;
+}
+
+/* Consistent Unified Buttons Across All Views */
+.action-btn,
+button.action-btn {
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  font-size: 0.8125rem !important;
+  padding: 0.48rem 0.95rem !important;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease !important;
+}
+
+.action-btn-primary,
+button[type="submit"].action-btn,
+button[type="submit"].bg-sky-600 {
+  background: #0ea5e9 !important;
+  border: 1px solid rgba(56, 189, 248, 0.45) !important;
+  color: #03111c !important;
+}
+
+.action-btn-primary:hover,
+button[type="submit"].action-btn:hover,
+button[type="submit"].bg-sky-600:hover {
+  background: #38bdf8 !important;
+}
+
+.action-btn-secondary {
+  background: #131c31 !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+  color: #e2e8f0 !important;
+}
+
+.action-btn-secondary:hover {
+  background: #1a2642 !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+input, select, textarea {
+  background-color: #070c18 !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+  border-radius: 8px !important;
+  color: #f1f5f9 !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: #0ea5e9 !important;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15) !important;
+  outline: none !important;
+}
+
+/* === AISS-STYLE LIVE 3D WEBGL CYBER-IRIS LOGIN HERO === */
+.auth-hero-stage {
+  position: relative;
+  min-height: calc(100dvh - 110px);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2rem 2rem 2rem clamp(2.5rem, 7vw, 6rem);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  background: radial-gradient(circle at 72% 50%, #16154f 0%, #060922 55%, #030512 100%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.auth-hero-stage > .cyber-iris-canvas {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.auth-hero-stage > :not(.cyber-iris-canvas) {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+}
+
+.auth-hero-stage .status-card {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(125, 211, 252, 0.34) !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Inner info tiles (ANALYST, EMAIL, ORG ID, LAST LOGIN) true transparent */
+.auth-hero-stage .status-card > div > div,
+.auth-hero-stage .status-card dl > div,
+.auth-hero-stage .status-card .meta-card,
+.auth-hero-stage .status-card .info-tile,
+.auth-hero-stage .status-card [class*="bg-"] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+.auth-hero-stage .status-card h1,
+.auth-hero-stage .status-card h2,
+.auth-hero-stage .status-card h3,
+.auth-hero-stage .status-card p,
+.auth-hero-stage .status-card dd,
+.auth-hero-stage .status-card span {
+  text-shadow: 0 1px 10px rgba(2, 6, 23, 0.95);
+}
+
+/* Inner info tiles (ANALYST, EMAIL, ORG ID, LAST LOGIN) bhi transparent glass */
+.auth-hero-stage .status-card > div > div,
+.auth-hero-stage .status-card dl > div,
+.auth-hero-stage .status-card .meta-card,
+.auth-hero-stage .status-card .info-tile,
+.auth-hero-stage .status-card [class*="bg-"] {
+  background: rgba(8, 14, 34, 0.26) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  backdrop-filter: blur(4px);
+}
+
+.auth-hero-stage .status-card h1,
+.auth-hero-stage .status-card h2,
+.auth-hero-stage .status-card h3,
+.auth-hero-stage .status-card p,
+.auth-hero-stage .status-card dd,
+.auth-hero-stage .status-card span {
+  text-shadow: 0 1px 8px rgba(2, 6, 23, 0.85);
 }
