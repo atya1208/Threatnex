@@ -52,9 +52,19 @@ class HandoverResponse(BaseModel):
     open_actions: list[str]
     recommended_focus: list[str]
     metrics_snapshot: dict[str, int]
+    carried_over_from_id: str | None = None
+    geo_tier_summary: dict[str, int] = Field(default_factory=dict)
     status: HandoverStatus
     created_by_user_id: str | None
     signed_off_by_user_id: str | None
     signed_off_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class CarryoverHandoverRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    report_period: HandoverPeriod = "shift"
+    shift_label: str | None = Field(default=None, min_length=3, max_length=120)
+    force_new: bool = False
