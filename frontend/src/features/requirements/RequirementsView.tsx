@@ -9,12 +9,14 @@ interface ViewProps {
   csrfToken: string | null;
 }
 
-export function RequirementsView({ csrfToken }: ViewProps) {
+export function RequirementsView({ currentUser, csrfToken }: ViewProps) {
+  const canMutate = currentUser?.role === "analyst" || currentUser?.role === "admin";
   const [items, setItems] = useState<RequirementItem[]>([]);
   const [summary, setSummary] = useState<RequirementSummary | null>(null);
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState("high");
+  const [geoTier, setGeoTier] = useState<"P1_INDIA" | "P2_NEIGHBOURS" | "P3_GLOBAL">("P1_INDIA");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -40,7 +42,14 @@ export function RequirementsView({ csrfToken }: ViewProps) {
     if (!code.trim() || !title.trim()) return;
     try {
       await requirementsApi.create(
-        { code: code.trim(), title: title.trim(), requirement_type: "pir", priority, status: "open" },
+        {
+          code: code.trim(),
+          title: title.trim(),
+          requirement_type: "pir",
+          priority,
+          geo_tier: geoTier,
+          status: "open",
+        },
         csrfToken
       );
       setCode("");
@@ -83,6 +92,7 @@ export function RequirementsView({ csrfToken }: ViewProps) {
 
       {error && <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</div>}
 
+      {canMutate && (
       <form onSubmit={handleCreate} className="flex flex-wrap gap-2 rounded-xl border border-slate-800 bg-slate-900/50 p-3">
         <input
           value={code}
@@ -96,6 +106,16 @@ export function RequirementsView({ csrfToken }: ViewProps) {
           placeholder="Requirement title (e.g., Track SideWinder C2 infrastructure targeting defense)"
           className="min-w-64 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
         />
+        <select
+          aria-label="Requirement geo tier"
+          value={geoTier}
+          onChange={(e) => setGeoTier(e.target.value as "P1_INDIA" | "P2_NEIGHBOURS" | "P3_GLOBAL")}
+          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+        >
+          <option value="P1_INDIA">P1 India</option>
+          <option value="P2_NEIGHBOURS">P2 Neighbours</option>
+          <option value="P3_GLOBAL">P3 Global</option>
+        </select>
         <select
           value={priority}
           onChange={(e) => setPriority(e.target.value)}
@@ -113,6 +133,7 @@ export function RequirementsView({ csrfToken }: ViewProps) {
           <Plus className="h-3.5 w-3.5" /> Add PIR / RFI
         </button>
       </form>
+      )}
 
       <div className="grid gap-2.5">
         {items.length === 0 ? (
@@ -125,9 +146,25 @@ export function RequirementsView({ csrfToken }: ViewProps) {
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-mono-ioc text-xs font-semibold text-sky-300">{item.code}</span>
                 <span className="text-sm font-medium text-slate-100">{item.title}</span>
+                {item.geo_tier && (
+                  <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+                    {item.geo_tier}
+                  </span>
+                )}
+                {item.linked_hunt_case_id && (
+                  <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300">
+                    Hunt Linked
+                  </span>
+                )}
+                {item.linked_report_id && (
+                  <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
+                    Report Linked
+                  </span>
+                )}
                 <SeverityBadge level={item.priority} />
                 <CaseStatusBadge status={item.status} />
               </div>
+              {canMutate && (
               <button
                 type="button"
                 onClick={() => void requirementsApi.remove(item.id, csrfToken).then(load)}
@@ -135,6 +172,7 @@ export function RequirementsView({ csrfToken }: ViewProps) {
               >
                 <Trash2 className="h-3.5 w-3.5" /> Delete
               </button>
+              )}
             </div>
           ))
         )}

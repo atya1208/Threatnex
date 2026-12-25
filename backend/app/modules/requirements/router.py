@@ -7,11 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import IntelRequirement, User, UserSession
+from app.db.models import HuntCase, IntelRequirement, ThreatReport, User, UserSession
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session
 from app.modules.requirements.schemas import (
     CreateRequirementRequest,
+    GeoTier,
     RequirementListResponse,
     RequirementPriority,
     RequirementResponse,
@@ -21,6 +22,7 @@ from app.modules.requirements.schemas import (
     UpdateRequirementRequest,
 )
 from app.modules.users.audit import record_audit_event
+from app.modules.users.granular_rbac import can_access_record
 from app.modules.users.rbac import Permission, require_permission
 
 router = APIRouter(prefix="/requirements", tags=["Intelligence Requirements (PIR/RFI)"])
@@ -49,6 +51,13 @@ def _to_response(req: IntelRequirement) -> RequirementResponse:
         requester_name=req.requester_name,
         sector_focus=req.sector_focus,
         answer_summary=req.answer_summary,
+        geo_tier=getattr(req, "geo_tier", "P3_GLOBAL"),  # type: ignore[arg-type]
+        linked_hunt_case_id=(
+            str(req.linked_hunt_case_id) if getattr(req, "linked_hunt_case_id", None) else None
+        ),
+        linked_report_id=(
+            str(req.linked_report_id) if getattr(req, "linked_report_id", None) else None
+        ),
         due_at=req.due_at,
         answered_at=req.answered_at,
         created_by_user_id=str(req.created_by_user_id) if req.created_by_user_id else None,
@@ -101,7 +110,54 @@ def get_requirements_summary(
         critical_open=sum(
             1 for r in rows if r.priority == "critical" and r.status in ("open", "in_progress")
         ),
+        p1_india_count=sum(1 for r in rows if getattr(r, "geo_tier", "P3_GLOBAL") == "P1_INDIA"),
+        p2_neighbours_count=sum(
+            1 for r in rows if getattr(r, "geo_tier", "P3_GLOBAL") == "P2_NEIGHBOURS"
+        ),
+        p3_global_count=sum(1 for r in rows if getattr(r, "geo_tier", "P3_GLOBAL") == "P3_GLOBAL"),
     )
+
+
+def _validate_requirement_links(
+    db: Session,
+    *,
+    user: User,
+    hunt_case_id: UUID | None,
+    report_id: UUID | None,
+) -> None:
+    assert user.organization_id is not None
+    if hunt_case_id is not None:
+        case = db.execute(
+            select(HuntCase)
+            .where(HuntCase.id == hunt_case_id)
+            .where(HuntCase.organization_id == user.organization_id)
+        ).scalar_one_or_none()
+        if case is None or not can_access_record(
+            db,
+            user,
+            organization_id=user.organization_id,
+            entity_type="hunt_case",
+            entity_id=case.id,
+            owner_user_id=getattr(case, "owner_user_id", None),
+            visibility=getattr(case, "visibility", "org_wide") or "org_wide",
+        ):
+            raise HTTPException(status_code=404, detail="Linked hunt case not found.")
+    if report_id is not None:
+        rpt = db.execute(
+            select(ThreatReport)
+            .where(ThreatReport.id == report_id)
+            .where(ThreatReport.organization_id == user.organization_id)
+        ).scalar_one_or_none()
+        if rpt is None or not can_access_record(
+            db,
+            user,
+            organization_id=user.organization_id,
+            entity_type="threat_report",
+            entity_id=rpt.id,
+            owner_user_id=getattr(rpt, "author_user_id", None),
+            visibility=getattr(rpt, "visibility", "org_wide") or "org_wide",
+        ):
+            raise HTTPException(status_code=404, detail="Linked report not found.")
 
 
 @router.get("", response_model=RequirementListResponse)
@@ -109,6 +165,7 @@ def list_requirements(
     requirement_type: RequirementType | None = None,
     status: RequirementStatus | None = None,
     priority: RequirementPriority | None = None,
+    geo_tier: GeoTier | None = None,
     limit: int = Query(default=50, ge=1, le=200),  # noqa: B008
     offset: int = Query(default=0, ge=0),  # noqa: B008
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
@@ -128,6 +185,8 @@ def list_requirements(
         filters.append(IntelRequirement.status == status)
     if priority:
         filters.append(IntelRequirement.priority == priority)
+    if geo_tier:
+        filters.append(IntelRequirement.geo_tier == geo_tier)
 
     total = db.execute(select(func.count(IntelRequirement.id)).where(*filters)).scalar_one() or 0
     rows = (
@@ -162,6 +221,12 @@ def create_requirement(
     assert user.organization_id is not None
     _bind_context(db, user)
 
+    _validate_requirement_links(
+        db,
+        user=user,
+        hunt_case_id=payload.linked_hunt_case_id,
+        report_id=payload.linked_report_id,
+    )
     code = _next_requirement_code(db, user.organization_id, payload.requirement_type)
     req = IntelRequirement(
         organization_id=user.organization_id,
@@ -173,6 +238,9 @@ def create_requirement(
         status="open",
         requester_name=payload.requester_name,
         sector_focus=payload.sector_focus,
+        geo_tier=payload.geo_tier,
+        linked_hunt_case_id=payload.linked_hunt_case_id,
+        linked_report_id=payload.linked_report_id,
         due_at=payload.due_at,
         created_by_user_id=user.id,
     )
@@ -216,6 +284,13 @@ def update_requirement(
         raise HTTPException(status_code=404, detail="Intelligence requirement not found.")
 
     updates = payload.model_dump(exclude_unset=True)
+    if "linked_hunt_case_id" in updates or "linked_report_id" in updates:
+        _validate_requirement_links(
+            db,
+            user=user,
+            hunt_case_id=updates.get("linked_hunt_case_id"),
+            report_id=updates.get("linked_report_id"),
+        )
     for field, value in updates.items():
         setattr(req, field, value)
 

@@ -548,6 +548,10 @@ class IntelligenceSource(TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by_user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
@@ -4949,6 +4953,19 @@ class IntelRequirement(TimestampMixin, Base):
     requester_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     sector_focus: Mapped[str | None] = mapped_column(String(120), nullable=True)
     answer_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    geo_tier: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="P3_GLOBAL", server_default=text("'P3_GLOBAL'")
+    )
+    linked_hunt_case_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("hunt_cases.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    linked_report_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("threat_reports.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by_user_id: Mapped[UUID | None] = mapped_column(
@@ -5067,6 +5084,9 @@ class OrgAsset(TimestampMixin, Base):
     criticality: Mapped[str] = mapped_column(
         String(24), nullable=False, default="high", server_default="high"
     )
+    geo_tier: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="P3_GLOBAL", server_default=text("'P3_GLOBAL'")
+    )
     owner_team: Mapped[str | None] = mapped_column(String(120), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -5114,6 +5134,14 @@ class ShiftHandover(TimestampMixin, Base):
     open_actions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     recommended_focus: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     metrics_snapshot: Mapped[dict[str, int]] = mapped_column(JSONB, nullable=False, default=dict)
+    carried_over_from_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("shift_handovers.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    geo_tier_summary: Mapped[dict[str, int]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
     status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="draft", server_default="draft"
     )
@@ -5486,3 +5514,49 @@ class RecordShare(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class WatchlistHit(TimestampMixin, Base):
+    """v1.3.1 — Deduplicated org-private watchlist exposure hit (FORCE RLS)."""
+
+    __tablename__ = "watchlist_hits"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "dedup_hash", name="uq_watchlist_hits_org_dedup"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    asset_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("org_assets.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    source_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    matched_term: Mapped[str] = mapped_column(Text, nullable=False)
+    geo_tier: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="P3_GLOBAL", server_default=text("'P3_GLOBAL'")
+    )
+    triage_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="new", server_default=text("'new'")
+    )
+    assigned_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    linked_hunt_case_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("hunt_cases.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    dedup_hash: Mapped[str] = mapped_column(String(64), nullable=False)

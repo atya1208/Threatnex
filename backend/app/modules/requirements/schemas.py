@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 RequirementType = Literal["pir", "rfi"]
 RequirementPriority = Literal["critical", "high", "medium", "low"]
 RequirementStatus = Literal["open", "in_progress", "answered", "closed"]
+GeoTier = Literal["P1_INDIA", "P2_NEIGHBOURS", "P3_GLOBAL"]
 
 
 def _clean_text(value: str, *, field_name: str, min_len: int, max_len: int) -> str:
@@ -37,6 +39,9 @@ class CreateRequirementRequest(BaseModel):
     priority: RequirementPriority = "high"
     requester_name: str | None = None
     sector_focus: str | None = None
+    geo_tier: GeoTier = "P3_GLOBAL"
+    linked_hunt_case_id: UUID | None = None
+    linked_report_id: UUID | None = None
     due_at: datetime | None = None
 
     @field_validator("title")
@@ -70,6 +75,9 @@ class UpdateRequirementRequest(BaseModel):
     requester_name: str | None = None
     sector_focus: str | None = None
     answer_summary: str | None = None
+    geo_tier: GeoTier | None = None
+    linked_hunt_case_id: UUID | None = None
+    linked_report_id: UUID | None = None
     due_at: datetime | None = None
 
     @field_validator("title")
@@ -114,6 +122,9 @@ class RequirementResponse(BaseModel):
     requester_name: str | None
     sector_focus: str | None
     answer_summary: str | None
+    geo_tier: GeoTier = "P3_GLOBAL"
+    linked_hunt_case_id: str | None = None
+    linked_report_id: str | None = None
     due_at: datetime | None
     answered_at: datetime | None
     created_by_user_id: str | None
@@ -137,3 +148,6 @@ class RequirementSummaryResponse(BaseModel):
     pir_count: int = Field(ge=0)
     rfi_count: int = Field(ge=0)
     critical_open: int = Field(ge=0)
+    p1_india_count: int = Field(default=0, ge=0)
+    p2_neighbours_count: int = Field(default=0, ge=0)
+    p3_global_count: int = Field(default=0, ge=0)

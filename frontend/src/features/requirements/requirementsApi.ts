@@ -9,6 +9,9 @@ export interface RequirementItem {
   status: string;
   owner?: string | null;
   notes?: string | null;
+  geo_tier?: "P1_INDIA" | "P2_NEIGHBOURS" | "P3_GLOBAL";
+  linked_hunt_case_id?: string | null;
+  linked_report_id?: string | null;
 }
 
 export interface RequirementSummary {
@@ -16,6 +19,9 @@ export interface RequirementSummary {
   open: number;
   in_progress: number;
   fulfilled: number;
+  p1_india_count?: number;
+  p2_neighbours_count?: number;
+  p3_global_count?: number;
 }
 
 export const requirementsApi = {
