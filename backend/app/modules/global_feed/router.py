@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from app.db.models import IntelligenceItem, IntelligenceSource, User, UserSession
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session
-from app.modules.feeds.service import ingest_source
 from app.modules.global_feed.classifier import classify_intel_item
 from app.modules.global_feed.freshness import compute_source_freshness, is_international_source
 from app.modules.global_feed.schemas import (
@@ -401,6 +400,8 @@ def fetch_international_feeds(
         .all()
         if is_international_source(src)
     ]
+
+    from app.modules.feeds.service import ingest_source
 
     succeeded = failed = rate_limited = ssrf_blocked = 0
     for src in sources:
