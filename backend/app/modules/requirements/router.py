@@ -85,9 +85,7 @@ def get_requirements_summary(
 
     rows = (
         db.execute(
-            select(IntelRequirement).where(
-                IntelRequirement.organization_id == user.organization_id
-            )
+            select(IntelRequirement).where(IntelRequirement.organization_id == user.organization_id)
         )
         .scalars()
         .all()
@@ -131,9 +129,7 @@ def list_requirements(
     if priority:
         filters.append(IntelRequirement.priority == priority)
 
-    total = (
-        db.execute(select(func.count(IntelRequirement.id)).where(*filters)).scalar_one() or 0
-    )
+    total = db.execute(select(func.count(IntelRequirement.id)).where(*filters)).scalar_one() or 0
     rows = (
         db.execute(
             select(IntelRequirement)

@@ -8,8 +8,9 @@ Create Date: 2026-12-25 01:30:00+05:30
 from __future__ import annotations
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "20261225_0035"
 down_revision = "20261225_0034"
@@ -163,5 +164,7 @@ def downgrade() -> None:
     op.drop_index("ix_playbook_runs_organization_id", table_name="playbook_runs")
     op.drop_table("playbook_runs")
     op.drop_index("ix_investigation_playbooks_org_artifact", table_name="investigation_playbooks")
-    op.drop_index("ix_investigation_playbooks_organization_id", table_name="investigation_playbooks")
+    op.drop_index(
+        "ix_investigation_playbooks_organization_id", table_name="investigation_playbooks"
+    )
     op.drop_table("investigation_playbooks")

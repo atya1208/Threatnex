@@ -63,9 +63,7 @@ def test_rls_probe_script_syntax_coverage_and_no_secrets() -> None:
 
 def test_rls_probe_script_requires_dsn() -> None:
     clean_env = {
-        k: v
-        for k, v in os.environ.items()
-        if k not in ("DATABASE_URL", "THREATNEX_DATABASE_URL")
+        k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "THREATNEX_DATABASE_URL")
     }
     res = subprocess.run(
         [sys.executable, str(_RLS_PROBE_SCRIPT)],

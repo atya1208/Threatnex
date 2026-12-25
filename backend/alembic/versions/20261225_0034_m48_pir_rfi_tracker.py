@@ -8,8 +8,9 @@ Create Date: 2026-12-25 01:20:00+05:30
 from __future__ import annotations
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "20261225_0034"
 down_revision = "20261219_0033"
@@ -79,7 +80,9 @@ def upgrade() -> None:
             name="ck_intel_requirements_status_valid",
         ),
     )
-    op.create_index("ix_intel_requirements_organization_id", "intel_requirements", ["organization_id"])
+    op.create_index(
+        "ix_intel_requirements_organization_id", "intel_requirements", ["organization_id"]
+    )
     op.create_index(
         "ix_intel_requirements_org_status",
         "intel_requirements",
