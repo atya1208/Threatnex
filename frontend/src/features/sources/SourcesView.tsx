@@ -36,12 +36,22 @@ interface IntelligenceSource {
   last_fetched_at: string | null;
   last_status: SourceStatus;
   last_error: string | null;
+  consecutive_failures?: number;
+  next_retry_at?: string | null;
+  is_backing_off?: boolean;
   auth_mode?: string;
   privacy_classification?: string;
   last_health_status?: string;
   created_by_user_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+interface SchedulerHealth {
+  total_active_sources: number;
+  backing_off_count: number;
+  max_consecutive_failures: number;
+  next_earliest_retry_at: string | null;
 }
 
 interface SourcesViewProps {
@@ -93,6 +103,7 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
   const canManageOrg = currentUser?.role === "admin" || currentUser?.role === "analyst";
 
   const [sources, setSources] = useState<IntelligenceSource[]>([]);
+  const [schedulerHealth, setSchedulerHealth] = useState<SchedulerHealth | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -139,6 +150,7 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
   const loadSources = useCallback(async () => {
     if (!currentUser) {
       setSources([]);
+      setSchedulerHealth(null);
       return;
     }
     setLoading(true);
@@ -167,6 +179,28 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
       if (!resp.ok) throw new Error(extractApiError(body, resp.status));
       if (!isMountedRef.current) return;
       setSources((body as { items: IntelligenceSource[] }).items);
+
+      // Fetch scheduler health summary best-effort so older mocks/backends still work cleanly.
+      try {
+        const healthResp = await globalThis.fetch(`${apiBaseUrl}/sources/scheduler-health`, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          credentials: "include",
+          signal: controller.signal,
+        });
+        if (healthResp.ok && isMountedRef.current) {
+          const healthBody = (await healthResp.json().catch(() => null)) as SchedulerHealth | null;
+          if (healthBody && typeof healthBody.total_active_sources === "number") {
+            setSchedulerHealth(healthBody);
+          } else {
+            setSchedulerHealth(null);
+          }
+        } else if (isMountedRef.current) {
+          setSchedulerHealth(null);
+        }
+      } catch {
+        if (isMountedRef.current) setSchedulerHealth(null);
+      }
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(
@@ -407,6 +441,33 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
 
       {currentUser && (
         <>
+          {schedulerHealth && (
+            <div
+              className="ok-box"
+              role="region"
+              aria-label="Scheduler Health"
+              data-testid="scheduler-health-strip"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "1rem",
+                alignItems: "center",
+                marginBottom: "0.75rem",
+              }}
+            >
+              <strong>Scheduler Health:</strong>
+              <span>Active sources: {schedulerHealth.total_active_sources}</span>
+              <span>Backing off: {schedulerHealth.backing_off_count}</span>
+              <span>Max failures: {schedulerHealth.max_consecutive_failures}</span>
+              <span>
+                Next retry:{" "}
+                {schedulerHealth.next_earliest_retry_at
+                  ? schedulerHealth.next_earliest_retry_at
+                  : "None"}
+              </span>
+            </div>
+          )}
+
           <div className="filter-row">
             <label className="form-field">
               <span>Category Filter</span>
@@ -654,13 +715,31 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
                           </span>
                         </td>
                         <td>
-                          <div>{STATUS_LABELS[src.last_status]}</div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", alignItems: "center" }}>
+                            <span>{STATUS_LABELS[src.last_status]}</span>
+                            {(src.is_backing_off || (src.consecutive_failures ?? 0) > 0) && (
+                              <span
+                                className={
+                                  src.is_backing_off
+                                    ? "epistemic-badge epistemic-hypothesis"
+                                    : "epistemic-badge epistemic-assessment"
+                                }
+                                data-testid={`backoff-badge-${src.id}`}
+                              >
+                                {src.is_backing_off ? "Backing off" : "Failures"} (
+                                {src.consecutive_failures ?? 0})
+                              </span>
+                            )}
+                          </div>
                           <div className="revision-meta">
                             {src.is_enabled ? "Enabled" : "Disabled"} · {src.poll_interval_minutes}m
                             {src.auth_mode && src.auth_mode !== "none" ? ` · ${src.auth_mode}` : ""}
                             {src.privacy_classification ? ` · ${src.privacy_classification}` : ""}
                             {src.last_health_status ? ` · ${src.last_health_status}` : ""}
                           </div>
+                          {src.next_retry_at && (
+                            <div className="revision-meta">Next retry: {src.next_retry_at}</div>
+                          )}
                         </td>
                         <td>
                           {editable ? (

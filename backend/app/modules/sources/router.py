@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -13,6 +14,7 @@ from app.modules.auth.dependencies import get_auth_db_session, get_current_sessi
 from app.modules.sources.presets import OSINT_PIVOT_CATALOG, PUBLIC_SOURCE_PRESETS
 from app.modules.sources.schemas import (
     CreateSourceRequest,
+    SchedulerHealthResponse,
     SeedPresetsResponse,
     SourceCategory,
     SourceListResponse,
@@ -44,6 +46,19 @@ def _to_response(src: IntelligenceSource) -> SourceResponse:
         last_fetched_at=src.last_fetched_at.isoformat() if src.last_fetched_at else None,
         last_status=src.last_status,  # type: ignore[arg-type]
         last_error=src.last_error,
+        consecutive_failures=int(getattr(src, "consecutive_failures", 0) or 0),
+        next_retry_at=(
+            src.next_retry_at.isoformat() if getattr(src, "next_retry_at", None) else None
+        ),
+        is_backing_off=bool(
+            getattr(src, "next_retry_at", None) is not None
+            and datetime.now(UTC)
+            < (
+                src.next_retry_at
+                if src.next_retry_at.tzinfo is not None
+                else src.next_retry_at.replace(tzinfo=UTC)
+            )
+        ),
         adapter_key=getattr(src, "adapter_key", None),
         auth_mode=getattr(src, "auth_mode", None) or "none",
         secret_env_var_name=getattr(src, "secret_env_var_name", None),
@@ -71,6 +86,50 @@ def _bind_context(db: Session, user: User) -> None:
         user.organization_id,
         actor_user_id=user.id,
         actor_role=user.role,
+    )
+
+
+@router.get("/scheduler-health", response_model=SchedulerHealthResponse)
+def get_scheduler_health(
+    auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> SchedulerHealthResponse:
+    """Return compact scheduler backoff health summary for org + shared sources."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    now = datetime.now(UTC)
+    rows = list(
+        db.execute(
+            select(IntelligenceSource).where(
+                or_(
+                    IntelligenceSource.organization_id.is_(None),
+                    IntelligenceSource.organization_id == user.organization_id,
+                ),
+                IntelligenceSource.is_enabled.is_(True),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    retries: list[datetime] = []
+    max_fail = 0
+    backoff_cnt = 0
+    for s in rows:
+        cf = int(getattr(s, "consecutive_failures", 0) or 0)
+        if cf > max_fail:
+            max_fail = cf
+        nxt = getattr(s, "next_retry_at", None)
+        if nxt is not None:
+            nxt_utc = nxt if nxt.tzinfo is not None else nxt.replace(tzinfo=UTC)
+            if now < nxt_utc:
+                backoff_cnt += 1
+                retries.append(nxt_utc)
+    return SchedulerHealthResponse(
+        total_active_sources=len(rows),
+        backing_off_count=backoff_cnt,
+        max_consecutive_failures=max_fail,
+        next_earliest_retry_at=min(retries).isoformat() if retries else None,
     )
 
 

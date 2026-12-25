@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -31,11 +31,14 @@ from app.modules.feeds.service import ingest_source
 from app.modules.notifications.service import evaluate_notification_rules
 from app.modules.security.ssrf import ResolverFn, default_dns_resolver
 from app.modules.stix_taxii.service import poll_connection_and_import
+from app.modules.users.audit import record_audit_event
 
 logger = logging.getLogger("threatnex.cli.scheduler")
 
 VALID_TASKS = ("feeds", "taxii", "notifications", "all")
 _DEFAULT_MAX_ITEMS = 25
+SCHEDULER_ADVISORY_LOCK_KEY = 420134001
+MAX_BACKOFF_MINUTES = 1440  # 24h cap
 _BEARER_RE = re.compile(r"(?i)(authorization\s*[:=]\s*bearer\s+|bearer\s+)\S+")
 _KV_SECRET_RE = re.compile(
     r"(?i)\b(password|passwd|secret|api[_-]?key|access[_-]?token|token)\s*[:=]\s*\S+"
@@ -65,6 +68,75 @@ def sanitize_error(raw: object) -> str:
     redacted = redact_sensitive(cleaned)
     final = redacted if isinstance(redacted, str) else str(redacted)
     return final.strip()[:240]
+
+
+def compute_backoff_minutes(consecutive_failures: int) -> int:
+    """Bounded exponential backoff: 2^n * 5 minutes, capped at 24h (1440 min)."""
+    return min((2 ** max(1, consecutive_failures)) * 5, MAX_BACKOFF_MINUTES)
+
+
+def is_source_backing_off(src: IntelligenceSource, now: datetime) -> bool:
+    nxt = getattr(src, "next_retry_at", None)
+    if nxt is None:
+        return False
+    nxt_utc = nxt if nxt.tzinfo is not None else nxt.replace(tzinfo=UTC)
+    return now < nxt_utc
+
+
+def acquire_scheduler_lock(db: Session, lock_key: int = SCHEDULER_ADVISORY_LOCK_KEY) -> bool:
+    """Acquire non-blocking PostgreSQL session advisory lock to prevent overlapping runs."""
+    result = db.execute(
+        text("SELECT pg_try_advisory_lock(:lock_key)"),
+        {"lock_key": lock_key},
+    ).scalar_one()
+    return bool(result)
+
+
+def release_scheduler_lock(db: Session, lock_key: int = SCHEDULER_ADVISORY_LOCK_KEY) -> None:
+    """Safely release PostgreSQL advisory lock."""
+    try:
+        db.execute(
+            text("SELECT pg_advisory_unlock(:lock_key)"),
+            {"lock_key": lock_key},
+        )
+    except Exception:
+        pass
+
+
+def record_source_poll_success(src: IntelligenceSource) -> None:
+    src.consecutive_failures = 0
+    src.next_retry_at = None
+
+
+def record_source_poll_failure(
+    db: Session,
+    src: IntelligenceSource,
+    *,
+    org_id: UUID,
+    actor_user_id: UUID | None,
+    error: object,
+    now: datetime,
+) -> tuple[int, datetime]:
+    failures = int(getattr(src, "consecutive_failures", 0) or 0) + 1
+    delay_min = compute_backoff_minutes(failures)
+    next_retry = now + timedelta(minutes=delay_min)
+    src.consecutive_failures = failures
+    src.next_retry_at = next_retry
+    src.last_error = sanitize_error(error)
+    record_audit_event(
+        db,
+        organization_id=org_id,
+        actor_user_id=actor_user_id,
+        action="source.poll_failed",
+        target_type="intelligence_source",
+        target_id=str(src.id),
+        details={
+            "source_id": str(src.id),
+            "consecutive_failures": failures,
+            "next_retry_at": next_retry.isoformat(),
+        },
+    )
+    return failures, next_retry
 
 
 def _is_due(last_run_at: datetime | None, interval_minutes: int, now: datetime) -> bool:
@@ -114,7 +186,12 @@ def _due_shared_sources(db: Session, *, now: datetime, max_items: int) -> list[I
         .scalars()
         .all()
     )
-    due = [s for s in rows if _is_due(s.last_fetched_at, s.poll_interval_minutes, now)]
+    due = [
+        s
+        for s in rows
+        if _is_due(s.last_fetched_at, s.poll_interval_minutes, now)
+        and not is_source_backing_off(s, now)
+    ]
     return due[:max_items]
 
 
@@ -132,7 +209,12 @@ def _due_sources(
         .scalars()
         .all()
     )
-    due = [s for s in rows if _is_due(s.last_fetched_at, s.poll_interval_minutes, now)]
+    due = [
+        s
+        for s in rows
+        if _is_due(s.last_fetched_at, s.poll_interval_minutes, now)
+        and not is_source_backing_off(s, now)
+    ]
     return due[:max_items]
 
 
@@ -179,6 +261,8 @@ def run_scheduler(
     resolver: ResolverFn = default_dns_resolver,
     tenant_context_setter: Callable[..., None] = set_tenant_context,
     tenant_context_clearer: Callable[[Session], None] = clear_tenant_context,
+    lock_acquirer: Callable[[Session], bool] | None = None,
+    lock_releaser: Callable[[Session], None] | None = None,
 ) -> dict[str, Any]:
     """Execute or dry-run scheduled background tasks strictly per organization."""
     if task not in VALID_TASKS:
@@ -191,6 +275,62 @@ def run_scheduler(
     run_taxii = task in ("taxii", "all")
     run_notifications = task in ("notifications", "all")
 
+    acquirer = lock_acquirer or acquire_scheduler_lock
+    releaser = lock_releaser or release_scheduler_lock
+    if not dry_run:
+        locked = acquirer(db)
+        if not locked:
+            logger.info("scheduler.skipped_locked task=%s", task)
+            return {
+                "task": task,
+                "dry_run": dry_run,
+                "skipped_locked": True,
+                "status": "skipped_locked",
+                "started_at": run_at.isoformat(),
+                "orgs_total": 0,
+                "orgs_ok": 0,
+                "orgs_failed": 0,
+                "shared_feeds": {"due": 0, "processed": 0, "created": 0, "failed": 0, "errors": []},
+                "results": [],
+            }
+
+    try:
+        return _execute_scheduler_body(
+            db,
+            task=task,
+            org_id=org_id,
+            dry_run=dry_run,
+            max_items=max_items,
+            run_at=run_at,
+            run_feeds=run_feeds,
+            run_taxii=run_taxii,
+            run_notifications=run_notifications,
+            transport=transport,
+            resolver=resolver,
+            tenant_context_setter=tenant_context_setter,
+            tenant_context_clearer=tenant_context_clearer,
+        )
+    finally:
+        if not dry_run:
+            releaser(db)
+
+
+def _execute_scheduler_body(
+    db: Session,
+    *,
+    task: str,
+    org_id: UUID | None,
+    dry_run: bool,
+    max_items: int,
+    run_at: datetime,
+    run_feeds: bool,
+    run_taxii: bool,
+    run_notifications: bool,
+    transport: httpx.BaseTransport | None,
+    resolver: ResolverFn,
+    tenant_context_setter: Callable[..., None],
+    tenant_context_clearer: Callable[[Session], None],
+) -> dict[str, Any]:
     orgs = _select_target_orgs(db, org_id)
     summary: dict[str, Any] = {
         "task": task,
@@ -238,9 +378,39 @@ def run_scheduler(
                             summary["shared_feeds"]["created"] += run.items_created
                             if run.status != "ok":
                                 summary["shared_feeds"]["failed"] += 1
+                                record_source_poll_failure(
+                                    db,
+                                    src,
+                                    org_id=shared_org.id,
+                                    actor_user_id=shared_actor,
+                                    error=src.last_error or f"poll_status={run.status}",
+                                    now=run_at,
+                                )
+                                db.commit()
+                            else:
+                                record_source_poll_success(src)
+                                db.commit()
                         except Exception as exc:
                             db.rollback()
                             summary["shared_feeds"]["failed"] += 1
+                            try:
+                                tenant_context_setter(
+                                    db,
+                                    shared_org.id,
+                                    actor_user_id=shared_actor,
+                                    actor_role="admin",
+                                )
+                                record_source_poll_failure(
+                                    db,
+                                    src,
+                                    org_id=shared_org.id,
+                                    actor_user_id=shared_actor,
+                                    error=exc,
+                                    now=run_at,
+                                )
+                                db.commit()
+                            except Exception:
+                                db.rollback()
                             summary["shared_feeds"]["errors"].append(
                                 f"shared_feed[{src.id}]: {sanitize_error(exc)}"
                             )
@@ -299,9 +469,39 @@ def run_scheduler(
                                 org_result["feeds"]["created"] += run.items_created
                                 if run.status != "ok":
                                     org_result["feeds"]["failed"] += 1
+                                    record_source_poll_failure(
+                                        db,
+                                        src,
+                                        org_id=org.id,
+                                        actor_user_id=actor_user_id,
+                                        error=src.last_error or f"poll_status={run.status}",
+                                        now=run_at,
+                                    )
+                                    db.commit()
+                                else:
+                                    record_source_poll_success(src)
+                                    db.commit()
                             except Exception as exc:
                                 db.rollback()
                                 org_result["feeds"]["failed"] += 1
+                                try:
+                                    tenant_context_setter(
+                                        db,
+                                        org.id,
+                                        actor_user_id=actor_user_id,
+                                        actor_role="admin",
+                                    )
+                                    record_source_poll_failure(
+                                        db,
+                                        src,
+                                        org_id=org.id,
+                                        actor_user_id=actor_user_id,
+                                        error=exc,
+                                        now=run_at,
+                                    )
+                                    db.commit()
+                                except Exception:
+                                    db.rollback()
                                 org_result["errors"].append(
                                     f"feed[{src.id}]: {sanitize_error(exc)}"
                                 )

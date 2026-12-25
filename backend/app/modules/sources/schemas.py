@@ -139,6 +139,9 @@ class SourceResponse(BaseModel):
     last_fetched_at: str | None
     last_status: SourceStatus
     last_error: str | None
+    consecutive_failures: int = 0
+    next_retry_at: str | None = None
+    is_backing_off: bool = False
     adapter_key: str | None = None
     auth_mode: str = "none"
     secret_env_var_name: str | None = None
@@ -165,3 +168,10 @@ class SeedPresetsResponse(BaseModel):
     created: int
     skipped_existing: int
     total_presets: int
+
+
+class SchedulerHealthResponse(BaseModel):
+    total_active_sources: int = 0
+    backing_off_count: int = 0
+    max_consecutive_failures: int = 0
+    next_earliest_retry_at: str | None = None
