@@ -517,13 +517,15 @@ def list_assets(
 def match_against_watchlist(
     payload: AssetMatchRequest,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.INTEL_READ, enforce_csrf=True)
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> AssetMatchResponse:
     """Offline-match IOCs, domains, IPs, or CPEs against the org watchlist."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "analysis", "create"):
+        raise HTTPException(status_code=403, detail="Missing analysis:create permission.")
     _bind_context(db, user)
 
     assets = (

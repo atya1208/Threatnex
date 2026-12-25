@@ -22,7 +22,7 @@ from app.modules.requirements.schemas import (
     UpdateRequirementRequest,
 )
 from app.modules.users.audit import record_audit_event
-from app.modules.users.granular_rbac import can_access_record
+from app.modules.users.granular_rbac import can_access_record, has_module_action
 from app.modules.users.rbac import Permission, require_permission
 
 router = APIRouter(prefix="/requirements", tags=["Intelligence Requirements (PIR/RFI)"])
@@ -90,6 +90,8 @@ def get_requirements_summary(
     """Return KPI counts for PIR/RFI tracker header strip."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "collection", "view"):
+        raise HTTPException(status_code=403, detail="Missing collection:view permission.")
     _bind_context(db, user)
 
     rows = (
@@ -176,6 +178,8 @@ def list_requirements(
     """List org-scoped PIR and RFI records."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "collection", "view"):
+        raise HTTPException(status_code=403, detail="Missing collection:view permission.")
     _bind_context(db, user)
 
     filters = [IntelRequirement.organization_id == user.organization_id]
@@ -219,6 +223,8 @@ def create_requirement(
     """Create a new org-scoped PIR or RFI."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "collection", "create"):
+        raise HTTPException(status_code=403, detail="Missing collection:create permission.")
     _bind_context(db, user)
 
     _validate_requirement_links(
@@ -272,6 +278,8 @@ def update_requirement(
     """Update status, priority, or inline answer for a PIR/RFI."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "collection", "edit"):
+        raise HTTPException(status_code=403, detail="Missing collection:edit permission.")
     _bind_context(db, user)
 
     req = db.execute(
@@ -322,6 +330,8 @@ def delete_requirement(
     """Delete an org-scoped PIR/RFI."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "collection", "delete"):
+        raise HTTPException(status_code=403, detail="Missing collection:delete permission.")
     _bind_context(db, user)
 
     req = db.execute(

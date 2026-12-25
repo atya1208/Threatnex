@@ -27,7 +27,7 @@ from app.modules.handovers.schemas import (
     UpdateHandoverRequest,
 )
 from app.modules.users.audit import record_audit_event
-from app.modules.users.granular_rbac import can_access_record
+from app.modules.users.granular_rbac import can_access_record, has_module_action
 from app.modules.users.rbac import Permission, require_permission
 
 router = APIRouter(prefix="/handovers", tags=["Shift Handover & Sitrep Log"])
@@ -88,6 +88,8 @@ def list_handovers(
     """List org-scoped shift handovers and daily/weekly executive sitreps."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "reporting", "view"):
+        raise HTTPException(status_code=403, detail="Missing reporting:view permission.")
     _bind_context(db, user)
 
     filters = [ShiftHandover.organization_id == user.organization_id]
@@ -272,6 +274,8 @@ def carryover_latest_handover(
     """Create a draft handover carried over from the latest signed-off shift."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "reporting", "create"):
+        raise HTTPException(status_code=403, detail="Missing reporting:create permission.")
     _bind_context(db, user)
     return _execute_carryover(db, user=user, source_id=None, payload=payload)
 
@@ -288,6 +292,8 @@ def carryover_specific_handover(
     """Create a draft handover carried over from an explicit prior shift handover."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "reporting", "create"):
+        raise HTTPException(status_code=403, detail="Missing reporting:create permission.")
     _bind_context(db, user)
     return _execute_carryover(db, user=user, source_id=source_id, payload=payload)
 
@@ -303,6 +309,8 @@ def create_handover(
     """Create a draft shift handover or executive sitrep entry."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "reporting", "create"):
+        raise HTTPException(status_code=403, detail="Missing reporting:create permission.")
     _bind_context(db, user)
 
     count = (
@@ -358,6 +366,8 @@ def update_handover(
     """Update a draft handover; signed-off handovers are immutable (409)."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "reporting", "edit"):
+        raise HTTPException(status_code=403, detail="Missing reporting:edit permission.")
     _bind_context(db, user)
 
     item = db.execute(
@@ -403,6 +413,8 @@ def sign_off_handover(
     """Immutably sign off a shift handover / sitrep."""
     _sess, user = auth
     assert user.organization_id is not None
+    if not has_module_action(db, user, "reporting", "edit"):
+        raise HTTPException(status_code=403, detail="Missing reporting:edit permission.")
     _bind_context(db, user)
 
     item = db.execute(
