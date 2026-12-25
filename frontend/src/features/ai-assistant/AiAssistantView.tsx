@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
+import { CtiAssessmentPanel } from "./CtiAssessmentPanel";
+import type { CtiAssessmentData } from "./CtiAssessmentPanel";
 import { EvidenceGroundedPanel } from "./EvidenceGroundedPanel";
 import type { EvidenceGroundedData } from "./EvidenceGroundedPanel";
 import { RuntimeHealthRegistryPanel } from "./RuntimeHealthRegistryPanel";
@@ -91,6 +93,7 @@ interface AIRunItem {
   fallback_reason?: string | null;
   redaction_summary?: RedactionSummary | null;
   evidence_grounded?: EvidenceGroundedData | null;
+  cti_assessment?: CtiAssessmentData | null;
   error_message: string | null;
   created_at: string;
 }
@@ -957,6 +960,8 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
                           citations={run.source_citations}
                         />
                       )}
+
+                      {run.cti_assessment && <CtiAssessmentPanel data={run.cti_assessment} />}
 
                       {run.source_citations.length > 0 && (
                         <ul className="revision-list">

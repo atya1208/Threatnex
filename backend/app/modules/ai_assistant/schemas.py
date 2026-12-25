@@ -187,6 +187,7 @@ class AIAssistantRunResponse(BaseModel):
     fallback_reason: str | None = None
     redaction_summary: dict[str, object] | None = None
     evidence_grounded: dict[str, object] | None = None
+    cti_assessment: dict[str, object] | None = None
     error_message: str | None
     created_at: datetime
     updated_at: datetime

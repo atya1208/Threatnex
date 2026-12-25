@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AIAssistantRun, AIPrivacyPolicy, AIProviderConfig, ThreatReport
+from app.modules.ai_assistant.assessment import build_cti_assessment
 from app.modules.ai_assistant.evidence import build_evidence_grounded_output
 from app.modules.ai_assistant.grounding import build_evidence_bundle, load_mitre_labels
 from app.modules.ai_assistant.providers import (
@@ -33,7 +34,7 @@ from app.modules.ai_assistant.schemas import (
 from app.modules.enrichment.adapter_base import is_secret_configured
 from app.modules.users.audit import record_audit_event
 
-PROMPT_VERSION = "v1.2.3"
+PROMPT_VERSION = "v1.2.4"
 _EXPORTABLE_TLP_VALUES = frozenset(
     {"tlp_clear", "tlp_green", "tlp_amber", "tlp_amber_strict", "tlp_red"}
 )
@@ -696,16 +697,33 @@ def run_ai_assistant_task(
             source_entity_type=payload.source_entity_type,
             raw_input_text=bounded_text,
         )
+        cti_assessment = build_cti_assessment(
+            text=bounded_text,
+            evidence_grounded=evidence_grounded,
+            citations=citations,
+            source_entity_type=payload.source_entity_type,
+        )
         structured_output = {
             **structured_output,
             "redaction_summary": redaction_summary,
             "evidence_grounded": evidence_grounded,
+            "cti_assessment": cti_assessment,
         }
         unsupported_count = len(
             evidence_grounded.get("unsupported_claims", [])  # type: ignore[arg-type]
         )
+        india_rel = cti_assessment.get("india_relevance", {})
+        conf_obj = cti_assessment.get("confidence", {})
+        audit_geo_tier = str(india_rel.get("geo_tier")) if isinstance(india_rel, dict) else None
+        audit_rel_status = (
+            str(india_rel.get("relevance_status")) if isinstance(india_rel, dict) else None
+        )
+        audit_conf_level = str(conf_obj.get("level")) if isinstance(conf_obj, dict) else None
     else:
         unsupported_count = 0
+        audit_geo_tier = None
+        audit_rel_status = None
+        audit_conf_level = None
 
     run = AIAssistantRun(
         id=uuid4(),
@@ -760,6 +778,9 @@ def run_ai_assistant_task(
             "redaction_categories": dict(redaction.counts_by_category),
             "grounded_source_count": len(citations),
             "unsupported_claim_count": unsupported_count,
+            "geo_tier": audit_geo_tier,
+            "relevance_status": audit_rel_status,
+            "confidence_level": audit_conf_level,
         },
     )
     db.commit()

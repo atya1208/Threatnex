@@ -116,6 +116,12 @@ def _run_to_response(row: AIAssistantRun) -> AIAssistantRunResponse:
             and isinstance(row.structured_output.get("evidence_grounded"), dict)
             else None
         ),
+        cti_assessment=(
+            row.structured_output.get("cti_assessment")  # type: ignore[arg-type]
+            if isinstance(row.structured_output, dict)
+            and isinstance(row.structured_output.get("cti_assessment"), dict)
+            else None
+        ),
         error_message=row.error_message,
         created_at=row.created_at,
         updated_at=row.updated_at,
