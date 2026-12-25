@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import OrgAsset, User, UserSession, WatchlistHit
+from app.db.models import HuntCase, OrgAsset, User, UserSession, WatchlistHit
 from app.db.rls import set_tenant_context
+from app.modules.ai_assistant.assessment import ATTRIBUTION_CAVEAT
 from app.modules.assets.matcher import (
     WatchlistEntry,
     match_candidates_against_watchlist,
@@ -25,12 +27,36 @@ from app.modules.assets.schemas import (
     CreateWatchlistHitRequest,
     GeoTier,
     HitTriageStatus,
+    PromoteHitToHuntRequest,
+    PromoteHitToHuntResponse,
+    TriageQueueSummaryResponse,
     UpdateAssetRequest,
+    UpdateWatchlistHitRequest,
     WatchlistHitResponse,
 )
 from app.modules.auth.dependencies import get_auth_db_session
 from app.modules.users.audit import record_audit_event
+from app.modules.users.granular_rbac import can_access_record, has_module_action
 from app.modules.users.rbac import Permission, require_permission
+
+SLA_TARGET_HOURS: dict[str, int] = {
+    "P1_INDIA": 4,
+    "P2_NEIGHBOURS": 12,
+    "P3_GLOBAL": 24,
+}
+
+_GEO_TIER_ORDER: dict[str, int] = {
+    "P1_INDIA": 0,
+    "P2_NEIGHBOURS": 1,
+    "P3_GLOBAL": 2,
+}
+
+_ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
+    "new": frozenset({"triaging", "escalated", "dismissed"}),
+    "triaging": frozenset({"escalated", "dismissed", "new"}),
+    "dismissed": frozenset({"new", "triaging"}),
+    "escalated": frozenset(),
+}
 
 router = APIRouter(prefix="/assets", tags=["Asset & Crown-Jewel Watchlist"])
 
@@ -64,7 +90,19 @@ def _to_response(asset: OrgAsset) -> AssetResponse:
     )
 
 
-def _hit_to_response(hit: WatchlistHit) -> WatchlistHitResponse:
+def _compute_sla(hit: WatchlistHit, now: datetime | None = None) -> tuple[float, int, bool]:
+    ref = now or datetime.now(UTC)
+    created = hit.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=UTC)
+    age_hours = max(0.0, round((ref - created).total_seconds() / 3600.0, 2))
+    target = SLA_TARGET_HOURS.get(hit.geo_tier, 24)
+    is_stale = hit.triage_status in ("new", "triaging") and age_hours > target
+    return age_hours, target, is_stale
+
+
+def _hit_to_response(hit: WatchlistHit, now: datetime | None = None) -> WatchlistHitResponse:
+    age_hours, target, is_stale = _compute_sla(hit, now)
     return WatchlistHitResponse(
         id=str(hit.id),
         organization_id=str(hit.organization_id),
@@ -77,6 +115,9 @@ def _hit_to_response(hit: WatchlistHit) -> WatchlistHitResponse:
         assigned_user_id=str(hit.assigned_user_id) if hit.assigned_user_id else None,
         linked_hunt_case_id=str(hit.linked_hunt_case_id) if hit.linked_hunt_case_id else None,
         dedup_hash=hit.dedup_hash,
+        age_hours=age_hours,
+        sla_target_hours=target,
+        is_stale=is_stale,
         created_at=hit.created_at,
         updated_at=hit.updated_at,
     )
@@ -134,18 +175,54 @@ def record_watchlist_hit(
     return hit, True
 
 
+@router.get("/hits/summary", response_model=TriageQueueSummaryResponse)
+def get_watchlist_hits_summary(
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> TriageQueueSummaryResponse:
+    """Return deterministic KPI counts for the unified triage queue."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    now = datetime.now(UTC)
+    rows = list(
+        db.execute(
+            select(WatchlistHit).where(WatchlistHit.organization_id == user.organization_id)
+        )
+        .scalars()
+        .all()
+    )
+    stale_count = sum(1 for r in rows if _compute_sla(r, now)[2])
+    return TriageQueueSummaryResponse(
+        total=len(rows),
+        new_count=sum(1 for r in rows if r.triage_status == "new"),
+        triaging_count=sum(1 for r in rows if r.triage_status == "triaging"),
+        escalated_count=sum(1 for r in rows if r.triage_status == "escalated"),
+        dismissed_count=sum(1 for r in rows if r.triage_status == "dismissed"),
+        stale_count=stale_count,
+        p1_india_count=sum(1 for r in rows if r.geo_tier == "P1_INDIA"),
+        p2_neighbours_count=sum(1 for r in rows if r.geo_tier == "P2_NEIGHBOURS"),
+        p3_global_count=sum(1 for r in rows if r.geo_tier == "P3_GLOBAL"),
+    )
+
+
 @router.get("/hits", response_model=list[WatchlistHitResponse])
 def list_watchlist_hits(
     geo_tier: GeoTier | None = None,
     triage_status: HitTriageStatus | None = None,
     asset_id: UUID | None = None,
+    assigned_user_id: UUID | None = None,
+    unassigned: bool = False,
+    stale_only: bool = False,
     limit: int = Query(default=50, ge=1, le=200),  # noqa: B008
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
         require_permission(Permission.INTEL_READ)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> list[WatchlistHitResponse]:
-    """List org-scoped deduplicated watchlist exposure hits."""
+    """List org-scoped deduplicated watchlist hits with aging/SLA priority sort."""
     _sess, user = auth
     assert user.organization_id is not None
     _bind_context(db, user)
@@ -156,17 +233,218 @@ def list_watchlist_hits(
         filters.append(WatchlistHit.triage_status == triage_status)
     if asset_id:
         filters.append(WatchlistHit.asset_id == asset_id)
-    rows = list(
-        db.execute(
-            select(WatchlistHit)
-            .where(*filters)
-            .order_by(WatchlistHit.created_at.desc())
-            .limit(limit)
+    rows = list(db.execute(select(WatchlistHit).where(*filters)).scalars().all())
+    if unassigned:
+        rows = [r for r in rows if r.assigned_user_id is None]
+    elif assigned_user_id is not None:
+        rows = [r for r in rows if r.assigned_user_id == assigned_user_id]
+    now = datetime.now(UTC)
+    enriched = [_hit_to_response(r, now) for r in rows]
+    if stale_only:
+        enriched = [e for e in enriched if e.is_stale]
+    enriched.sort(
+        key=lambda e: (
+            _GEO_TIER_ORDER.get(e.geo_tier, 9),
+            0 if e.is_stale else 1,
+            -e.created_at.timestamp(),
         )
-        .scalars()
-        .all()
     )
-    return [_hit_to_response(r) for r in rows]
+    return enriched[:limit]
+
+
+@router.patch("/hits/{hit_id}", response_model=WatchlistHitResponse)
+def update_watchlist_hit(
+    hit_id: UUID,
+    payload: UpdateWatchlistHitRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> WatchlistHitResponse:
+    """Update triage status and/or org-scoped assignee with transition guards."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    hit = db.execute(
+        select(WatchlistHit).where(
+            WatchlistHit.id == hit_id,
+            WatchlistHit.organization_id == user.organization_id,
+        )
+    ).scalar_one_or_none()
+    if hit is None:
+        raise HTTPException(status_code=404, detail="Watchlist hit not found.")
+
+    old_status = hit.triage_status
+    if payload.triage_status is not None and payload.triage_status != old_status:
+        is_privileged = user.role == "admin" or bool(getattr(user, "is_super_admin", False))
+        allowed = _ALLOWED_TRANSITIONS.get(old_status, frozenset())
+        if payload.triage_status not in allowed and not (
+            old_status == "escalated" and is_privileged
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Transition '{old_status}' -> '{payload.triage_status}' is not allowed.",
+            )
+        hit.triage_status = payload.triage_status
+
+    if payload.unassign:
+        hit.assigned_user_id = None
+    elif payload.assigned_user_id is not None:
+        assignee = db.execute(
+            select(User).where(
+                User.id == payload.assigned_user_id,
+                User.organization_id == user.organization_id,
+            )
+        ).scalar_one_or_none()
+        if assignee is None or not assignee.is_active:
+            raise HTTPException(
+                status_code=404,
+                detail="Active organization assignee not found.",
+            )
+        hit.assigned_user_id = assignee.id
+
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="watchlist_hit.triaged",
+        target_type="watchlist_hit",
+        target_id=str(hit.id),
+        details={
+            "hit_id": str(hit.id),
+            "old_status": old_status,
+            "new_status": hit.triage_status,
+            "assigned_user_id": str(hit.assigned_user_id) if hit.assigned_user_id else None,
+        },
+    )
+    db.commit()
+    return _hit_to_response(hit)
+
+
+@router.post("/hits/{hit_id}/promote-to-hunt", response_model=PromoteHitToHuntResponse)
+def promote_hit_to_hunt(
+    hit_id: UUID,
+    payload: PromoteHitToHuntRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> PromoteHitToHuntResponse:
+    """One-click promotion from WatchlistHit to M30-M35 HuntCase (atomic + audited)."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    required_action = "edit" if payload.existing_hunt_case_id is not None else "create"
+    if not has_module_action(db, user, "hunting", required_action):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Missing hunting:{required_action} permission.",
+        )
+    _bind_context(db, user)
+
+    hit = db.execute(
+        select(WatchlistHit).where(
+            WatchlistHit.id == hit_id,
+            WatchlistHit.organization_id == user.organization_id,
+        )
+    ).scalar_one_or_none()
+    if hit is None:
+        raise HTTPException(status_code=404, detail="Watchlist hit not found.")
+
+    if hit.linked_hunt_case_id is not None:
+        if payload.reuse_existing:
+            existing_case = db.execute(
+                select(HuntCase).where(
+                    HuntCase.id == hit.linked_hunt_case_id,
+                    HuntCase.organization_id == user.organization_id,
+                )
+            ).scalar_one_or_none()
+            if existing_case is not None:
+                return PromoteHitToHuntResponse(
+                    hit_id=str(hit.id),
+                    hunt_case_id=str(existing_case.id),
+                    case_code=existing_case.case_code,
+                    created=False,
+                    reused=True,
+                    triage_status=hit.triage_status,  # type: ignore[arg-type]
+                )
+        raise HTTPException(
+            status_code=409,
+            detail="Watchlist hit is already promoted to a hunt case.",
+        )
+
+    created = False
+    if payload.existing_hunt_case_id is not None:
+        case = db.execute(
+            select(HuntCase).where(
+                HuntCase.id == payload.existing_hunt_case_id,
+                HuntCase.organization_id == user.organization_id,
+            )
+        ).scalar_one_or_none()
+        if case is None or not can_access_record(
+            db,
+            user,
+            organization_id=user.organization_id,
+            entity_type="hunt_case",
+            entity_id=case.id,
+            owner_user_id=getattr(case, "owner_user_id", None),
+            visibility=getattr(case, "visibility", "org_wide") or "org_wide",
+            require_edit=True,
+        ):
+            raise HTTPException(status_code=404, detail="Target hunt case not found.")
+    else:
+        cnt = int(
+            db.execute(
+                select(func.count(HuntCase.id)).where(
+                    HuntCase.organization_id == user.organization_id
+                )
+            ).scalar_one()
+            or 0
+        )
+        year = datetime.now(UTC).year
+        case = HuntCase(
+            id=uuid4(),
+            organization_id=user.organization_id,
+            case_code=f"TNX-HUNT-{year}-{cnt + 1:04d}",
+            title=(payload.title or f"[{hit.geo_tier}] Watchlist Hit: {hit.matched_term}")[:240],
+            hypothesis=(
+                f"Promoted from watchlist_hit={hit.id} "
+                f"(source={hit.source_type}:{hit.source_id}, asset={hit.asset_id}). "
+                f"Matched term (defanged): {hit.matched_term}. {ATTRIBUTION_CAVEAT}"
+            ),
+            status="open",
+            priority="high" if hit.geo_tier == "P1_INDIA" else "medium",
+            classification="tlp_amber",
+            owner_user_id=user.id,
+        )
+        db.add(case)
+        db.flush()
+        created = True
+
+    hit.triage_status = "escalated"
+    hit.linked_hunt_case_id = case.id
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="watchlist_hit.promoted_to_hunt",
+        target_type="watchlist_hit",
+        target_id=str(hit.id),
+        details={
+            "hit_id": str(hit.id),
+            "hunt_case_id": str(case.id),
+            "created": created,
+            "geo_tier": hit.geo_tier,
+        },
+    )
+    db.commit()
+    return PromoteHitToHuntResponse(
+        hit_id=str(hit.id),
+        hunt_case_id=str(case.id),
+        case_code=case.case_code,
+        created=created,
+        reused=False,
+        triage_status="escalated",
+    )
 
 
 @router.post("/hits", response_model=WatchlistHitResponse, status_code=201)

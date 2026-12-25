@@ -106,7 +106,7 @@ describe("v1.3.1 Operational CTI UI (M48 + M50)", () => {
 
     const { rerender } = render(<AssetsView currentUser={ANALYST} csrfToken="csrf-1" />);
     await waitFor(() => {
-      expect(screen.getByText(/Recent Watchlist Hits \(1\)/i)).toBeTruthy();
+      expect(screen.getByText(/Unified Triage Queue \(1\)/i)).toBeTruthy();
       expect(screen.getByText("certin_advisory")).toBeTruthy();
     });
     expect(screen.getByRole("button", { name: /Watch/i })).toBeTruthy();

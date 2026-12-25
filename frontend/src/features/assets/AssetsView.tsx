@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Search, ShieldAlert, Trash2 } from "lucide-react";
 import { ArtifactBadge, IOCChip, SeverityBadge } from "../../components/ui/CtiBadges";
 import type { AuthUser } from "../auth/types";
-import { assetsApi, type AssetItem, type WatchlistHitItem } from "./assetsApi";
+import { assetsApi, type AssetItem } from "./assetsApi";
+import { TriageQueuePanel } from "./TriageQueuePanel";
 
 interface ViewProps {
   currentUser: AuthUser | null;
@@ -12,7 +13,6 @@ interface ViewProps {
 export function AssetsView({ currentUser, csrfToken }: ViewProps) {
   const canMutate = currentUser?.role === "analyst" || currentUser?.role === "admin";
   const [assets, setAssets] = useState<AssetItem[]>([]);
-  const [hits, setHits] = useState<WatchlistHitItem[]>([]);
   const [code, setCode] = useState("");
   const [value, setValue] = useState("");
   const [geoTier, setGeoTier] = useState<"P1_INDIA" | "P2_NEIGHBOURS" | "P3_GLOBAL">("P1_INDIA");
@@ -23,12 +23,8 @@ export function AssetsView({ currentUser, csrfToken }: ViewProps) {
   const load = useCallback(async () => {
     try {
       setError(null);
-      const [list, hitList] = await Promise.all([
-        assetsApi.list(),
-        assetsApi.hits().catch(() => [] as WatchlistHitItem[]),
-      ]);
+      const list = await assetsApi.list();
       setAssets(Array.isArray(list) ? list : []);
-      setHits(Array.isArray(hitList) ? hitList : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load assets.");
     }
@@ -149,35 +145,7 @@ export function AssetsView({ currentUser, csrfToken }: ViewProps) {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-        <h3 className="m-0 mb-2 text-sm font-semibold text-slate-100">
-          Recent Watchlist Hits ({hits.length})
-        </h3>
-        {hits.length === 0 ? (
-          <p className="m-0 text-xs text-slate-400">No persisted watchlist hits yet.</p>
-        ) : (
-          <div className="grid gap-2">
-            {hits.map((h) => (
-              <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <IOCChip value={h.matched_term} />
-                  <span className="rounded border border-slate-700 px-1.5 py-0.5 text-slate-300">{h.source_type}</span>
-                  <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-sky-300">{h.geo_tier}</span>
-                </div>
-                <CaseStatusBadgeLike status={h.triage_status} />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <TriageQueuePanel canMutate={canMutate} csrfToken={csrfToken} />
     </section>
-  );
-}
-
-function CaseStatusBadgeLike({ status }: { status: string }) {
-  return (
-    <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">
-      {status}
-    </span>
   );
 }

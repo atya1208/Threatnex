@@ -105,5 +105,45 @@ class WatchlistHitResponse(BaseModel):
     assigned_user_id: str | None
     linked_hunt_case_id: str | None
     dedup_hash: str
+    age_hours: float = 0.0
+    sla_target_hours: int = 24
+    is_stale: bool = False
     created_at: datetime
     updated_at: datetime
+
+
+class TriageQueueSummaryResponse(BaseModel):
+    total: int = Field(ge=0)
+    new_count: int = Field(ge=0)
+    triaging_count: int = Field(ge=0)
+    escalated_count: int = Field(ge=0)
+    dismissed_count: int = Field(ge=0)
+    stale_count: int = Field(ge=0)
+    p1_india_count: int = Field(ge=0)
+    p2_neighbours_count: int = Field(ge=0)
+    p3_global_count: int = Field(ge=0)
+
+
+class UpdateWatchlistHitRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    triage_status: HitTriageStatus | None = None
+    assigned_user_id: UUID | None = None
+    unassign: bool = False
+
+
+class PromoteHitToHuntRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    existing_hunt_case_id: UUID | None = None
+    title: str | None = Field(default=None, max_length=240)
+    reuse_existing: bool = False
+
+
+class PromoteHitToHuntResponse(BaseModel):
+    hit_id: str
+    hunt_case_id: str
+    case_code: str
+    created: bool
+    reused: bool
+    triage_status: HitTriageStatus
