@@ -245,7 +245,7 @@ def test_offline_fallback_and_v122_tlp_red_preserved(monkeypatch: pytest.MonkeyP
         transport=httpx.MockTransport(_down),
     )
     assert run.status == "fallback_offline"
-    assert run.prompt_version == "v1.2.4"
+    assert run.prompt_version == "v1.2.5"
     grounded = run.structured_output.get("evidence_grounded")
     assert isinstance(grounded, dict)
     assert grounded["banner"] == AI_DRAFT_BANNER

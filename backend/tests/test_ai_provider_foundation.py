@@ -246,7 +246,7 @@ def test_run_telemetry_and_fallback_reason_persisted() -> None:
         actor_user_id=user_id,
         payload=AIRunRequest(task_type="summarize_intel", input_text="CVE-2026-9999 observed."),
     )
-    assert run_ok.prompt_version == "v1.2.4"
+    assert run_ok.prompt_version == "v1.2.5"
     assert run_ok.latency_ms is not None and run_ok.latency_ms >= 0
     assert run_ok.fallback_reason is None
 
@@ -275,7 +275,7 @@ def test_run_telemetry_and_fallback_reason_persisted() -> None:
         transport=httpx.MockTransport(_fail),
     )
     assert run_fb.status == "fallback_offline"
-    assert run_fb.prompt_version == "v1.2.4"
+    assert run_fb.prompt_version == "v1.2.5"
     assert run_fb.fallback_reason is not None and "unreachable" in run_fb.fallback_reason.lower()
     assert run_fb.latency_ms is not None
 

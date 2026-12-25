@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import AIAssistantRun, AIPrivacyPolicy, AIProviderConfig, ThreatReport
 from app.modules.ai_assistant.assessment import build_cti_assessment
+from app.modules.ai_assistant.copilot import build_copilot_output
 from app.modules.ai_assistant.evidence import build_evidence_grounded_output
 from app.modules.ai_assistant.grounding import build_evidence_bundle, load_mitre_labels
 from app.modules.ai_assistant.providers import (
@@ -34,7 +35,7 @@ from app.modules.ai_assistant.schemas import (
 from app.modules.enrichment.adapter_base import is_secret_configured
 from app.modules.users.audit import record_audit_event
 
-PROMPT_VERSION = "v1.2.4"
+PROMPT_VERSION = "v1.2.5"
 _EXPORTABLE_TLP_VALUES = frozenset(
     {"tlp_clear", "tlp_green", "tlp_amber", "tlp_amber_strict", "tlp_red"}
 )
@@ -703,11 +704,28 @@ def run_ai_assistant_task(
             citations=citations,
             source_entity_type=payload.source_entity_type,
         )
+        copilot_output = build_copilot_output(
+            mode=payload.copilot_mode,
+            cti_assessment=cti_assessment,
+            evidence_grounded=evidence_grounded,
+            citations=citations,
+            extracted_iocs_defanged=(
+                structured_output.get("extracted_iocs_defanged")  # type: ignore[arg-type]
+                if isinstance(structured_output.get("extracted_iocs_defanged"), dict)
+                else {}
+            ),
+            draft_attack_candidates=(
+                structured_output.get("draft_attack_candidates")  # type: ignore[arg-type]
+                if isinstance(structured_output.get("draft_attack_candidates"), list)
+                else []
+            ),
+        )
         structured_output = {
             **structured_output,
             "redaction_summary": redaction_summary,
             "evidence_grounded": evidence_grounded,
             "cti_assessment": cti_assessment,
+            "copilot_output": copilot_output,
         }
         unsupported_count = len(
             evidence_grounded.get("unsupported_claims", [])  # type: ignore[arg-type]

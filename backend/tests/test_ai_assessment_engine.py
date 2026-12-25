@@ -191,7 +191,7 @@ def test_offline_fallback_and_v122_tlp_red_with_audit_metadata(
         ),
         transport=httpx.MockTransport(_down),
     )
-    assert run.prompt_version == "v1.2.4"
+    assert run.prompt_version == "v1.2.5"
     cti = run.structured_output.get("cti_assessment")
     assert isinstance(cti, dict)
     assert cti["banner"] == AI_DRAFT_BANNER

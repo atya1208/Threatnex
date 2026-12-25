@@ -222,7 +222,7 @@ def build_evidence_bundle(
             raise HTTPException(
                 status_code=404, detail=f"{source_entity_type} grounding record not found."
             )
-        owner_id = getattr(row, "owner_user_id", None) or getattr(row, "created_by_user_id", None)
+        owner_id = getattr(row, "owner_user_id", None) or getattr(row, "author_user_id", None)
         visibility = getattr(row, "visibility", "org_wide") or "org_wide"
         if not can_access_record(
             db,

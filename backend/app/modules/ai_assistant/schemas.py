@@ -154,6 +154,7 @@ class AIRunRequest(BaseModel):
     input_classification: Classification | None = None
     confirm_external_data: bool = False
     external_consent: bool | None = None
+    copilot_mode: str = "plain_english_briefing"
     fallback_to_offline: bool = False
 
 
@@ -188,6 +189,7 @@ class AIAssistantRunResponse(BaseModel):
     redaction_summary: dict[str, object] | None = None
     evidence_grounded: dict[str, object] | None = None
     cti_assessment: dict[str, object] | None = None
+    copilot_output: dict[str, object] | None = None
     error_message: str | None
     created_at: datetime
     updated_at: datetime
@@ -212,6 +214,25 @@ class SendToReportResponse(BaseModel):
     report_id: UUID
     section_id: str
     section_heading: str
+
+
+class ApplyCopilotToReportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    report_id: UUID | None = None
+    fork_new_version: bool = False
+    mode: str | None = Field(default=None, max_length=48)
+    title: str | None = Field(default=None, max_length=240)
+
+
+class ApplyCopilotToReportResponse(BaseModel):
+    run_id: UUID
+    report_id: UUID
+    report_number: str
+    version_number: int
+    workflow_status: str
+    forked: bool
+    sections_added: int
 
 
 class LocalRuntimeHealthItem(BaseModel):

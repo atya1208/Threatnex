@@ -7,6 +7,8 @@ import { CtiAssessmentPanel } from "./CtiAssessmentPanel";
 import type { CtiAssessmentData } from "./CtiAssessmentPanel";
 import { EvidenceGroundedPanel } from "./EvidenceGroundedPanel";
 import type { EvidenceGroundedData } from "./EvidenceGroundedPanel";
+import { ReportCopilotPanel } from "./ReportCopilotPanel";
+import type { CopilotOutputData } from "./ReportCopilotPanel";
 import { RuntimeHealthRegistryPanel } from "./RuntimeHealthRegistryPanel";
 
 interface AIProviderItem {
@@ -94,6 +96,7 @@ interface AIRunItem {
   redaction_summary?: RedactionSummary | null;
   evidence_grounded?: EvidenceGroundedData | null;
   cti_assessment?: CtiAssessmentData | null;
+  copilot_output?: CopilotOutputData | null;
   error_message: string | null;
   created_at: string;
 }
@@ -962,6 +965,16 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
                       )}
 
                       {run.cti_assessment && <CtiAssessmentPanel data={run.cti_assessment} />}
+
+                      {run.copilot_output && (
+                        <ReportCopilotPanel
+                          runId={run.id}
+                          data={run.copilot_output}
+                          reports={draftReports}
+                          canMutate={canMutate}
+                          csrfToken={csrfToken}
+                        />
+                      )}
 
                       {run.source_citations.length > 0 && (
                         <ul className="revision-list">
