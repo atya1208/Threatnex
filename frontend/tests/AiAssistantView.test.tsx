@@ -158,7 +158,9 @@ describe("M38-M39 AiAssistantView", () => {
       return okJson({});
     });
 
-    const { container } = render(<AiAssistantView currentUser={adminUser} csrfToken="csrf-123" />);
+    const { container } = render(
+      <AiAssistantView currentUser={adminUser} csrfToken="csrf-123" defaultTab="settings" />
+    );
 
     expect(await screen.findByLabelText("AI safety notice")).toBeInTheDocument();
     expect(screen.getByText(/AI outputs are drafts and hypotheses/i)).toBeInTheDocument();
@@ -199,7 +201,7 @@ describe("M38-M39 AiAssistantView", () => {
       return okJson({});
     });
 
-    render(<AiAssistantView currentUser={viewerUser} csrfToken="csrf-123" />);
+    render(<AiAssistantView currentUser={viewerUser} csrfToken="csrf-123" defaultTab="settings" />);
     expect(await screen.findByLabelText("AI safety notice")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Generate Draft" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Send Draft Section to Report/i })).toBeNull();

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import AIAssistantRun, AIModelRegistry, AIProviderConfig, User, UserSession
 from app.db.rls import set_tenant_context
+from app.modules.ai_assistant.chat_router import chat_router
 from app.modules.ai_assistant.copilot import apply_copilot_to_report
 from app.modules.ai_assistant.hunting_builder import link_run_to_hunt_case
 from app.modules.ai_assistant.providers import check_local_runtime_health
@@ -49,6 +50,7 @@ from app.modules.users.audit import record_audit_event
 from app.modules.users.rbac import Permission, require_permission
 
 router = APIRouter(prefix="/ai-assistant", tags=["AI Research Assistant & Local AI"])
+router.include_router(chat_router)
 
 
 def _bind_context(db: Session, user: User) -> None:

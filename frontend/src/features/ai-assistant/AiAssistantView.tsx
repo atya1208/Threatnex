@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
+import { ChatWorkbench } from "./ChatWorkbench";
 import { CtiAssessmentPanel } from "./CtiAssessmentPanel";
 import type { CtiAssessmentData } from "./CtiAssessmentPanel";
 import { EvidenceGroundedPanel } from "./EvidenceGroundedPanel";
@@ -121,6 +122,7 @@ interface ConsentModalState {
 interface AiAssistantViewProps {
   currentUser: AuthUser;
   csrfToken: string | null;
+  defaultTab?: "chat" | "settings";
 }
 
 const TASK_OPTIONS = [
@@ -160,11 +162,16 @@ function safeHttpUrl(raw?: string | null): string | null {
   return null;
 }
 
-export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps) {
+export function AiAssistantView({
+  currentUser,
+  csrfToken,
+  defaultTab = "chat",
+}: AiAssistantViewProps) {
   const apiBase = useMemo(() => getFrontendEnv().apiBaseUrl, []);
   const canMutate = currentUser.role === "analyst" || currentUser.role === "admin";
   const isAdmin = currentUser.role === "admin";
 
+  const [activeTab, setActiveTab] = useState<"chat" | "settings">(defaultTab);
   const [providers, setProviders] = useState<AIProviderItem[]>([]);
   const [runs, setRuns] = useState<AIRunItem[]>([]);
   const [draftReports, setDraftReports] = useState<DraftReportOption[]>([]);
@@ -216,10 +223,10 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     setError(null);
     try {
       const [provRes, runsRes, rptRes, policyRes] = await Promise.all([
-        fetch(`${apiBase}/api/v1/ai-assistant/providers`, { credentials: "include" }),
-        fetch(`${apiBase}/api/v1/ai-assistant/runs?limit=25`, { credentials: "include" }),
-        fetch(`${apiBase}/api/v1/reports?limit=25`, { credentials: "include" }),
-        fetch(`${apiBase}/api/v1/ai-assistant/privacy-policy`, { credentials: "include" }),
+        fetch(`${apiBase}/ai-assistant/providers`, { credentials: "include" }),
+        fetch(`${apiBase}/ai-assistant/runs?limit=25`, { credentials: "include" }),
+        fetch(`${apiBase}/reports?limit=25`, { credentials: "include" }),
+        fetch(`${apiBase}/ai-assistant/privacy-policy`, { credentials: "include" }),
       ]);
       if (!provRes.ok) {
         const body = (await provRes.json().catch(() => null)) as { detail?: string } | null;
@@ -262,7 +269,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/run`, {
+      const res = await fetch(`${apiBase}/ai-assistant/run`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -338,7 +345,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/privacy-policy`, {
+      const res = await fetch(`${apiBase}/ai-assistant/privacy-policy`, {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -371,7 +378,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/providers/${prov.provider_key}`, {
+      const res = await fetch(`${apiBase}/ai-assistant/providers/${prov.provider_key}`, {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -400,7 +407,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/providers/${editingKey}`, {
+      const res = await fetch(`${apiBase}/ai-assistant/providers/${editingKey}`, {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -435,7 +442,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/providers/${providerKey}/health`, {
+      const res = await fetch(`${apiBase}/ai-assistant/providers/${providerKey}/health`, {
         method: "POST",
         credentials: "include",
         headers: { ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}) },
@@ -461,7 +468,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/runs/${runId}/review`, {
+      const res = await fetch(`${apiBase}/ai-assistant/runs/${runId}/review`, {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -489,7 +496,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/runs/${runId}/send-to-report`, {
+      const res = await fetch(`${apiBase}/ai-assistant/runs/${runId}/send-to-report`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -511,19 +518,84 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
     }
   };
 
+  const ollamaProv = providers.find((p) => p.provider_key === "ollama_local");
+  const isOllamaReady = Boolean(
+    ollamaProv && ollamaProv.is_enabled && ollamaProv.last_health_status === "healthy"
+  );
+  const activeModelLabel = isOllamaReady
+    ? `${ollamaProv?.default_model || "llama3.2:3b"} (Ready)`
+    : "Ollama Offline";
+
   return (
     <section className="panel" aria-label="AI Research Assistant and Local AI">
-      <div className="panel-header">
-        <div>
-          <h2 className="panel-title">AI Research Assistant &amp; Local AI (M38–M39)</h2>
-          <p className="panel-subtitle">
-            Optional offline deterministic engine, local loopback Ollama/OpenAI runtimes, and
-            consent-gated HTTPS API integration.
-          </p>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+              activeTab === "chat"
+                ? "border-sky-500/60 bg-sky-500/15 text-sky-200"
+                : "border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:text-white"
+            }`}
+            onClick={() => setActiveTab("chat")}
+          >
+            Search &amp; Chat Workbench
+          </button>
+          {canMutate && (
+            <button
+              type="button"
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                activeTab === "settings"
+                  ? "border-sky-500/60 bg-sky-500/15 text-sky-200"
+                  : "border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:text-white"
+              }`}
+              onClick={() => setActiveTab("settings")}
+            >
+              AI Settings &amp; Models
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="active-local-model-pill"
+            disabled={busy || !canMutate}
+            onClick={() => void handleHealthCheck("ollama_local")}
+            title={
+              canMutate
+                ? "Click to re-probe local Ollama health"
+                : "Active local inference runtime status"
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+              isOllamaReady
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                : "border-slate-700 bg-slate-900/80 text-slate-300 hover:border-amber-500/50 hover:text-amber-200"
+            } disabled:cursor-default`}
+          >
+            <span aria-hidden="true">●</span> {activeModelLabel}
+          </button>
+          {canMutate && !isOllamaReady && activeTab === "chat" && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              className="text-[11px] font-medium text-sky-400 hover:text-sky-300 hover:underline"
+            >
+              Configure
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="status-card" role="note" aria-label="AI safety notice">
+      {activeTab === "chat" ? (
+        <ChatWorkbench
+          currentUser={currentUser}
+          csrfToken={csrfToken}
+          activeModelLabel={activeModelLabel}
+        />
+      ) : (
+        <>
+          <div className="status-card" role="note" aria-label="AI safety notice">
         <strong>AI Safety &amp; Optionality Notice:</strong> AI outputs are drafts and hypotheses —
         not verified intelligence. Core THREATNEX workflows run without AI. Analyst review is
         required before finalizing any report.
@@ -1108,6 +1180,8 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </section>
   );

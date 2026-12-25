@@ -69,7 +69,7 @@ export function HuntingHypothesisPanel({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/runs/${runId}/link-to-hunt`, {
+      const res = await fetch(`${apiBase}/ai-assistant/runs/${runId}/link-to-hunt`, {
         method: "POST",
         credentials: "include",
         headers: {

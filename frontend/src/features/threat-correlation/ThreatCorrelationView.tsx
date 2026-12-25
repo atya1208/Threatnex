@@ -212,10 +212,10 @@ export function ThreatCorrelationView({
       qs.set("limit", "50");
 
       const [corrRes, runsRes] = await Promise.all([
-        fetch(`${apiBase}/api/v1/threat-correlation?${qs.toString()}`, {
+        fetch(`${apiBase}/threat-correlation?${qs.toString()}`, {
           credentials: "include",
         }),
-        fetch(`${apiBase}/api/v1/threat-correlation/runs?limit=10`, {
+        fetch(`${apiBase}/threat-correlation/runs?limit=10`, {
           credentials: "include",
         }),
       ]);
@@ -266,7 +266,7 @@ export function ThreatCorrelationView({
           max_nodes: "50",
           min_score: graphMinScore,
         });
-        const res = await fetch(`${apiBase}/api/v1/threat-correlation/neighborhood?${qs}`, {
+        const res = await fetch(`${apiBase}/threat-correlation/neighborhood?${qs}`, {
           credentials: "include",
         });
         if (!res.ok) {
@@ -294,7 +294,7 @@ export function ThreatCorrelationView({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/threat-correlation/run`, {
+      const res = await fetch(`${apiBase}/threat-correlation/run`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -325,7 +325,7 @@ export function ThreatCorrelationView({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/threat-correlation/${id}/review`, {
+      const res = await fetch(`${apiBase}/threat-correlation/${id}/review`, {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -352,7 +352,7 @@ export function ThreatCorrelationView({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/threat-correlation/${id}/escalate-to-hunt`, {
+      const res = await fetch(`${apiBase}/threat-correlation/${id}/escalate-to-hunt`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -383,7 +383,7 @@ export function ThreatCorrelationView({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/threat-correlation/manual`, {
+      const res = await fetch(`${apiBase}/threat-correlation/manual`, {
         method: "POST",
         credentials: "include",
         headers: {

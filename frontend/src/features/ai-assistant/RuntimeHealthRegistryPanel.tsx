@@ -81,7 +81,7 @@ export function RuntimeHealthRegistryPanel({
     setCheckingHealth(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/health`, {
+      const res = await fetch(`${apiBase}/ai-assistant/health`, {
         credentials: "include",
       });
       if (!res.ok) {
@@ -100,7 +100,7 @@ export function RuntimeHealthRegistryPanel({
   const loadModels = useCallback(async () => {
     setLoadingModels(true);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/models`, {
+      const res = await fetch(`${apiBase}/ai-assistant/models`, {
         credentials: "include",
       });
       if (!res.ok) {
@@ -125,7 +125,7 @@ export function RuntimeHealthRegistryPanel({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/models`, {
+      const res = await fetch(`${apiBase}/ai-assistant/models`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -165,7 +165,7 @@ export function RuntimeHealthRegistryPanel({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/models/${item.id}`, {
+      const res = await fetch(`${apiBase}/ai-assistant/models/${item.id}`, {
         method: "PATCH",
         credentials: "include",
         headers: {

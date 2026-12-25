@@ -111,7 +111,7 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
       if (fmtFilter) qs.set("rule_format", fmtFilter);
       if (statusFilter) qs.set("status", statusFilter);
       if (searchQ.trim()) qs.set("q", searchQ.trim());
-      const res = await fetch(`${apiBase}/api/v1/detections?${qs.toString()}`, {
+      const res = await fetch(`${apiBase}/detections?${qs.toString()}`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error(`Failed to load detection rules (HTTP ${res.status}).`);
@@ -139,7 +139,7 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-      const res = await fetch(`${apiBase}/api/v1/detections`, {
+      const res = await fetch(`${apiBase}/detections`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -185,7 +185,7 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/detections/validate`, {
+      const res = await fetch(`${apiBase}/detections/validate`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -214,7 +214,7 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/detections/${id}`, {
+      const res = await fetch(`${apiBase}/detections/${id}`, {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -242,7 +242,7 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/detections/${id}`, {
+      const res = await fetch(`${apiBase}/detections/${id}`, {
         method: "DELETE",
         credentials: "include",
         headers: { ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}) },
@@ -578,7 +578,7 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
                 {(EXPORT_EXT_OPTIONS[selected.rule_format] ?? ["txt"]).map((ext) => (
                   <a
                     key={ext}
-                    href={`${apiBase}/api/v1/detections/${selected.id}/export?ext=${ext}`}
+                    href={`${apiBase}/detections/${selected.id}/export?ext=${ext}`}
                     className="action-btn action-btn-secondary action-btn-compact"
                   >
                     Export .{ext}

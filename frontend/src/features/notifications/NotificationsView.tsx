@@ -68,8 +68,8 @@ export function NotificationsView({ currentUser, csrfToken }: NotificationsViewP
     try {
       const qs = unreadOnly ? "?unread_only=true" : "";
       const [nRes, rRes] = await Promise.all([
-        fetch(`${apiBase}/api/v1/notifications${qs}`, { credentials: "include" }),
-        fetch(`${apiBase}/api/v1/notifications/rules`, { credentials: "include" }),
+        fetch(`${apiBase}/notifications${qs}`, { credentials: "include" }),
+        fetch(`${apiBase}/notifications/rules`, { credentials: "include" }),
       ]);
       if (!nRes.ok) {
         throw new Error(`Failed to load notifications (HTTP ${nRes.status}).`);
@@ -94,7 +94,7 @@ export function NotificationsView({ currentUser, csrfToken }: NotificationsViewP
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/notifications/evaluate`, {
+      const res = await fetch(`${apiBase}/notifications/evaluate`, {
         method: "POST",
         credentials: "include",
         headers: { ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}) },
@@ -118,7 +118,7 @@ export function NotificationsView({ currentUser, csrfToken }: NotificationsViewP
   const handleMarkRead = async (id: string) => {
     setBusy(true);
     try {
-      const res = await fetch(`${apiBase}/api/v1/notifications/${id}/read`, {
+      const res = await fetch(`${apiBase}/notifications/${id}/read`, {
         method: "PATCH",
         credentials: "include",
         headers: { ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}) },
@@ -135,7 +135,7 @@ export function NotificationsView({ currentUser, csrfToken }: NotificationsViewP
   const handleMarkAllRead = async () => {
     setBusy(true);
     try {
-      const res = await fetch(`${apiBase}/api/v1/notifications/mark-all-read`, {
+      const res = await fetch(`${apiBase}/notifications/mark-all-read`, {
         method: "POST",
         credentials: "include",
         headers: { ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}) },
@@ -154,7 +154,7 @@ export function NotificationsView({ currentUser, csrfToken }: NotificationsViewP
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/notifications/rules`, {
+      const res = await fetch(`${apiBase}/notifications/rules`, {
         method: "POST",
         credentials: "include",
         headers: {

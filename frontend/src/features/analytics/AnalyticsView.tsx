@@ -32,7 +32,7 @@ export function AnalyticsView() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/analytics/overview?window_days=${windowDays}`, {
+      const res = await fetch(`${apiBase}/analytics/overview?window_days=${windowDays}`, {
         credentials: "include",
       });
       if (!res.ok) {
@@ -64,7 +64,7 @@ export function AnalyticsView() {
     return Math.max(1, ...Object.values(data.source_reliability_distribution));
   }, [data]);
 
-  const csvUrl = `${apiBase}/api/v1/analytics/export.csv?window_days=${windowDays}`;
+  const csvUrl = `${apiBase}/analytics/export.csv?window_days=${windowDays}`;
 
   return (
     <section className="panel" aria-label="Advanced Analytics">

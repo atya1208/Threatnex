@@ -142,7 +142,7 @@ describe("v1.2.2 AI Privacy & Consent Controls", () => {
 
   it("keeps external consent unchecked by default and hard-locks on TLP:RED", async () => {
     mockBaseFetch({ redactions: 2 });
-    render(<AiAssistantView currentUser={ANALYST} csrfToken="csrf-123" />);
+    render(<AiAssistantView currentUser={ANALYST} csrfToken="csrf-123" defaultTab="settings" />);
 
     await waitFor(() => {
       expect(screen.getByText("Privacy & Data Boundary:")).toBeTruthy();
@@ -168,7 +168,7 @@ describe("v1.2.2 AI Privacy & Consent Controls", () => {
 
   it("shows Local-Only Mode badge and locks consent when policy active", async () => {
     mockBaseFetch({ localOnly: true });
-    render(<AiAssistantView currentUser={ANALYST} csrfToken="csrf-123" />);
+    render(<AiAssistantView currentUser={ANALYST} csrfToken="csrf-123" defaultTab="settings" />);
 
     await waitFor(() => {
       expect(screen.getByText("Local-Only Mode")).toBeTruthy();
@@ -182,7 +182,7 @@ describe("v1.2.2 AI Privacy & Consent Controls", () => {
 
   it("keeps viewer read-only without policy toggle or workbench controls", async () => {
     mockBaseFetch();
-    render(<AiAssistantView currentUser={VIEWER} csrfToken={null} />);
+    render(<AiAssistantView currentUser={VIEWER} csrfToken={null} defaultTab="settings" />);
 
     await waitFor(() => {
       expect(screen.getByText("Privacy & Data Boundary:")).toBeTruthy();

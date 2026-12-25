@@ -71,7 +71,7 @@ export function ReportCopilotPanel({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/ai-assistant/runs/${runId}/apply-to-report`, {
+      const res = await fetch(`${apiBase}/ai-assistant/runs/${runId}/apply-to-report`, {
         method: "POST",
         credentials: "include",
         headers: {

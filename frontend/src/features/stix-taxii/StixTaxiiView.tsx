@@ -91,8 +91,8 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
     setError(null);
     try {
       const [cRes, rRes] = await Promise.all([
-        fetch(`${apiBase}/api/v1/stix-taxii/connections`, { credentials: "include" }),
-        fetch(`${apiBase}/api/v1/stix-taxii/runs?limit=25`, { credentials: "include" }),
+        fetch(`${apiBase}/stix-taxii/connections`, { credentials: "include" }),
+        fetch(`${apiBase}/stix-taxii/runs?limit=25`, { credentials: "include" }),
       ]);
       if (!cRes.ok) {
         const body = (await cRes.json().catch(() => null)) as { detail?: string } | null;
@@ -124,7 +124,7 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/stix-taxii/export`, {
+      const res = await fetch(`${apiBase}/stix-taxii/export`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -183,7 +183,7 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
     setLastSummary(null);
     try {
       const parsed = JSON.parse(importText) as Record<string, unknown>;
-      const res = await fetch(`${apiBase}/api/v1/stix-taxii/import`, {
+      const res = await fetch(`${apiBase}/stix-taxii/import`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -215,7 +215,7 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/stix-taxii/connections`, {
+      const res = await fetch(`${apiBase}/stix-taxii/connections`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -253,7 +253,7 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/stix-taxii/connections/${conn.id}`, {
+      const res = await fetch(`${apiBase}/stix-taxii/connections/${conn.id}`, {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -278,7 +278,7 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/stix-taxii/connections/${conn.id}`, {
+      const res = await fetch(`${apiBase}/stix-taxii/connections/${conn.id}`, {
         method: "DELETE",
         credentials: "include",
         headers: { ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}) },
@@ -301,7 +301,7 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/stix-taxii/connections/${conn.id}/poll`, {
+      const res = await fetch(`${apiBase}/stix-taxii/connections/${conn.id}/poll`, {
         method: "POST",
         credentials: "include",
         headers: { ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}) },
