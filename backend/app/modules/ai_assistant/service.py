@@ -29,6 +29,8 @@ from app.modules.ai_assistant.schemas import (
 from app.modules.enrichment.adapter_base import is_secret_configured
 from app.modules.users.audit import record_audit_event
 
+PROMPT_VERSION = "v1.2.1"
+
 _STARTER_PROVIDERS: tuple[dict[str, Any], ...] = (
     {
         "provider_key": "offline_deterministic",
@@ -489,6 +491,8 @@ def run_ai_assistant_task(
     output_text: str | None = None
     structured_output: dict[str, object] = {}
     error_message: str | None = None
+    fallback_reason: str | None = None
+    token_usage_json: dict[str, object] | None = None
 
     try:
         res = adapter.run_task(
@@ -508,6 +512,9 @@ def run_ai_assistant_task(
         output_text = res.output_text
         model_used = res.model_used
         structured_output = res.structured_output
+        raw_usage = res.structured_output.get("token_usage")
+        if isinstance(raw_usage, dict):
+            token_usage_json = raw_usage
         duration_ms = res.duration_ms
     except AIProviderError as exc:
         err_text = str(exc)[:240]
@@ -542,6 +549,7 @@ def run_ai_assistant_task(
                 "fallback_from_provider": provider.provider_key,
                 "fallback_reason": err_text,
             }
+            fallback_reason = err_text
             error_message = err_text
             duration_ms = int((time.monotonic() - t0) * 1000)
         else:
@@ -577,6 +585,10 @@ def run_ai_assistant_task(
         is_ai_generated=True,
         review_status="draft_unreviewed",
         duration_ms=duration_ms,
+        prompt_version=PROMPT_VERSION,
+        latency_ms=duration_ms,
+        token_usage_json=token_usage_json,
+        fallback_reason=fallback_reason,
         error_message=error_message,
     )
     db.add(run)
@@ -596,6 +608,9 @@ def run_ai_assistant_task(
             "input_classification": run.input_classification,
             "external_data_confirmed": run.external_data_confirmed,
             "duration_ms": run.duration_ms,
+            "prompt_version": run.prompt_version,
+            "latency_ms": run.latency_ms,
+            "fallback_reason": run.fallback_reason,
         },
     )
     db.commit()

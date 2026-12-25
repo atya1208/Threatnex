@@ -572,6 +572,7 @@ class OpenAICompatibleAdapter(BaseAIAdapter):
 ADAPTER_REGISTRY: dict[str, BaseAIAdapter] = {
     "offline_deterministic": OfflineDeterministicAdapter(),
     "ollama_local": OllamaLocalAdapter(),
+    "llamacpp_local": OpenAICompatibleAdapter("llamacpp_local", is_external=False),
     "openai_compatible_local": OpenAICompatibleAdapter(
         "openai_compatible_local", is_external=False
     ),
@@ -579,3 +580,77 @@ ADAPTER_REGISTRY: dict[str, BaseAIAdapter] = {
         "external_openai_compatible", is_external=True
     ),
 }
+
+
+def check_local_runtime_health(
+    *,
+    provider: str,
+    base_url: str | None = None,
+    timeout_seconds: float = 3.0,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str, object]:
+    """Bounded (<=3s), loopback-safe health & model availability probe."""
+    bounded_timeout = min(max(float(timeout_seconds), 0.5), 3.0)
+    t0 = time.monotonic()
+    if provider == "offline_deterministic":
+        return {
+            "provider": provider,
+            "reachable": True,
+            "available_models": ["offline_deterministic"],
+            "latency_ms": max(0, int((time.monotonic() - t0) * 1000)),
+            "fallback_ready": True,
+            "error": None,
+        }
+
+    default_url = (
+        "http://127.0.0.1:11434" if provider == "ollama_local" else "http://127.0.0.1:8080"
+    )
+    target_base = (base_url or default_url).strip()
+    try:
+        safe_base = validate_loopback_base_url(target_base)
+    except ValueError as exc:
+        return {
+            "provider": provider,
+            "reachable": False,
+            "available_models": [],
+            "latency_ms": max(0, int((time.monotonic() - t0) * 1000)),
+            "fallback_ready": True,
+            "error": str(exc)[:200],
+        }
+
+    adapter = ADAPTER_REGISTRY.get(provider)
+    if adapter is None:
+        return {
+            "provider": provider,
+            "reachable": False,
+            "available_models": [],
+            "latency_ms": 0,
+            "fallback_ready": True,
+            "error": f"Unknown provider '{provider}'.",
+        }
+
+    try:
+        health_status, msg, models = adapter.check_health(
+            base_url=safe_base,
+            timeout_seconds=int(max(1, round(bounded_timeout))),
+            auth_mode="none",
+            secret_env_var_name=None,
+            transport=transport,
+        )
+        return {
+            "provider": provider,
+            "reachable": health_status == "healthy",
+            "available_models": models[:25],
+            "latency_ms": max(0, int((time.monotonic() - t0) * 1000)),
+            "fallback_ready": True,
+            "error": None if health_status == "healthy" else str(msg)[:200],
+        }
+    except Exception:
+        return {
+            "provider": provider,
+            "reachable": False,
+            "available_models": [],
+            "latency_ms": max(0, int((time.monotonic() - t0) * 1000)),
+            "fallback_ready": True,
+            "error": "Local runtime unreachable; offline deterministic fallback ready.",
+        }

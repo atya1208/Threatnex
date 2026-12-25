@@ -11,8 +11,17 @@ from app.modules.enrichment.adapter_base import validate_secret_env_var_name
 ProviderKey = Literal[
     "offline_deterministic",
     "ollama_local",
+    "llamacpp_local",
     "openai_compatible_local",
     "external_openai_compatible",
+]
+
+ModelRegistryProviderType = Literal[
+    "offline_deterministic",
+    "ollama_local",
+    "llamacpp_local",
+    "openai_compatible_local",
+    "external",
 ]
 
 ExecutionMode = Literal["offline_local", "local_loopback", "external_api"]
@@ -171,6 +180,10 @@ class AIAssistantRunResponse(BaseModel):
     reviewed_at: datetime | None
     review_notes: str | None
     duration_ms: int
+    prompt_version: str | None = None
+    latency_ms: int | None = None
+    token_usage_json: dict[str, object] | None = None
+    fallback_reason: str | None = None
     error_message: str | None
     created_at: datetime
     updated_at: datetime
@@ -195,3 +208,58 @@ class SendToReportResponse(BaseModel):
     report_id: UUID
     section_id: str
     section_heading: str
+
+
+class LocalRuntimeHealthItem(BaseModel):
+    provider: str
+    reachable: bool
+    available_models: list[str] = Field(default_factory=list)
+    latency_ms: int
+    fallback_ready: bool
+    error: str | None = None
+
+
+class AIModelRegistryCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    provider_type: ModelRegistryProviderType
+    model_name: str = Field(min_length=1, max_length=128)
+    model_version: str | None = Field(default=None, max_length=64)
+    license_name: str | None = Field(default=None, max_length=64)
+    quantization: str | None = Field(default=None, max_length=32)
+    is_local: bool = True
+    enabled: bool = True
+    notes: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("model_name")
+    @classmethod
+    def _clean_model_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("model_name cannot be blank.")
+        return cleaned
+
+
+class AIModelRegistryUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model_version: str | None = Field(default=None, max_length=64)
+    license_name: str | None = Field(default=None, max_length=64)
+    quantization: str | None = Field(default=None, max_length=32)
+    is_local: bool | None = None
+    enabled: bool | None = None
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class AIModelRegistryResponse(BaseModel):
+    id: UUID
+    provider_type: ModelRegistryProviderType
+    model_name: str
+    model_version: str | None
+    license_name: str | None
+    quantization: str | None
+    is_local: bool
+    enabled: bool
+    notes: str | None
+    created_at: datetime
+    updated_at: datetime

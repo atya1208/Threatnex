@@ -4540,7 +4540,55 @@ class AIAssistantRun(TimestampMixin, Base):
     duration_ms: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )
+    prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    token_usage_json: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    fallback_reason: Mapped[str | None] = mapped_column(String(240), nullable=True)
     error_message: Mapped[str | None] = mapped_column(String(240), nullable=True)
+
+
+class AIModelRegistry(TimestampMixin, Base):
+    """Org-private AI model registry (v1.2.1 AI Provider Foundation)."""
+
+    __tablename__ = "ai_model_registry"
+    __table_args__ = (
+        CheckConstraint(
+            "provider_type IN ('offline_deterministic', 'ollama_local', "
+            "'llamacpp_local', 'openai_compatible_local', 'external')",
+            name="provider_type_valid",
+        ),
+        CheckConstraint("btrim(model_name) <> ''", name="model_name_not_blank"),
+        Index(
+            "uq_ai_model_registry_org_provider_model",
+            "organization_id",
+            "provider_type",
+            "model_name",
+            unique=True,
+        ),
+        Index("ix_ai_model_registry_org_enabled", "organization_id", "enabled"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    organization_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    provider_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    license_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    quantization: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    is_local: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class TaxiiConnection(TimestampMixin, Base):

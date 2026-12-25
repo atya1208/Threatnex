@@ -2,19 +2,25 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.models import AIAssistantRun, AIProviderConfig, User, UserSession
+from app.db.models import AIAssistantRun, AIModelRegistry, AIProviderConfig, User, UserSession
 from app.db.rls import set_tenant_context
+from app.modules.ai_assistant.providers import check_local_runtime_health
 from app.modules.ai_assistant.schemas import (
     AIAssistantRunResponse,
+    AIModelRegistryCreateRequest,
+    AIModelRegistryResponse,
+    AIModelRegistryUpdateRequest,
     AIProviderConfigResponse,
     AIProviderHealthResponse,
     AIProviderUpdateRequest,
     AIRunRequest,
     AIRunReviewRequest,
+    LocalRuntimeHealthItem,
     SendToReportRequest,
     SendToReportResponse,
 )
@@ -28,6 +34,7 @@ from app.modules.ai_assistant.service import (
 )
 from app.modules.auth.dependencies import get_auth_db_session
 from app.modules.enrichment.adapter_base import is_secret_configured
+from app.modules.users.audit import record_audit_event
 from app.modules.users.rbac import Permission, require_permission
 
 router = APIRouter(prefix="/ai-assistant", tags=["AI Research Assistant & Local AI"])
@@ -88,7 +95,27 @@ def _run_to_response(row: AIAssistantRun) -> AIAssistantRunResponse:
         reviewed_at=row.reviewed_at,
         review_notes=row.review_notes,
         duration_ms=row.duration_ms,
+        prompt_version=row.prompt_version,
+        latency_ms=row.latency_ms,
+        token_usage_json=row.token_usage_json,
+        fallback_reason=row.fallback_reason,
         error_message=row.error_message,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _model_to_response(row: AIModelRegistry) -> AIModelRegistryResponse:
+    return AIModelRegistryResponse(
+        id=row.id,
+        provider_type=row.provider_type,  # type: ignore[arg-type]
+        model_name=row.model_name,
+        model_version=row.model_version,
+        license_name=row.license_name,
+        quantization=row.quantization,
+        is_local=row.is_local,
+        enabled=row.enabled,
+        notes=row.notes,
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
@@ -266,3 +293,194 @@ def post_send_to_report(
         section_id=section_id,
         section_heading=heading,
     )
+
+
+@router.get("/health", response_model=list[LocalRuntimeHealthItem])
+def get_local_runtimes_health(
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> list[LocalRuntimeHealthItem]:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    providers = ensure_starter_providers(db, user.organization_id)
+    base_by_key = {p.provider_key: p.base_url for p in providers}
+    items: list[LocalRuntimeHealthItem] = []
+    for key in ("offline_deterministic", "ollama_local", "llamacpp_local"):
+        res = check_local_runtime_health(
+            provider=key,
+            base_url=base_by_key.get(key),
+            timeout_seconds=3.0,
+        )
+        items.append(LocalRuntimeHealthItem(**res))  # type: ignore[arg-type]
+    return items
+
+
+@router.get("/models", response_model=list[AIModelRegistryResponse])
+def list_ai_models(
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> list[AIModelRegistryResponse]:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    rows = list(
+        db.execute(
+            select(AIModelRegistry)
+            .where(AIModelRegistry.organization_id == user.organization_id)
+            .order_by(AIModelRegistry.provider_type.asc(), AIModelRegistry.model_name.asc())
+        )
+        .scalars()
+        .all()
+    )
+    return [_model_to_response(r) for r in rows]
+
+
+@router.post(
+    "/models",
+    response_model=AIModelRegistryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_ai_model(
+    payload: AIModelRegistryCreateRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> AIModelRegistryResponse:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    existing = db.execute(
+        select(AIModelRegistry)
+        .where(AIModelRegistry.organization_id == user.organization_id)
+        .where(AIModelRegistry.provider_type == payload.provider_type)
+        .where(AIModelRegistry.model_name == payload.model_name)
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A model entry with this provider_type and model_name already exists.",
+        )
+    row = AIModelRegistry(
+        organization_id=user.organization_id,
+        provider_type=payload.provider_type,
+        model_name=payload.model_name,
+        model_version=payload.model_version.strip() if payload.model_version else None,
+        license_name=payload.license_name.strip() if payload.license_name else None,
+        quantization=payload.quantization.strip() if payload.quantization else None,
+        is_local=payload.is_local,
+        enabled=payload.enabled,
+        notes=payload.notes.strip() if payload.notes else None,
+    )
+    db.add(row)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A model entry with this provider_type and model_name already exists.",
+        ) from exc
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="ai.model_registered",
+        target_type="ai_model_registry",
+        target_id=str(row.id),
+        details={
+            "provider_type": row.provider_type,
+            "model_name": row.model_name,
+            "is_local": row.is_local,
+            "enabled": row.enabled,
+        },
+    )
+    db.commit()
+    return _model_to_response(row)
+
+
+@router.patch("/models/{model_id}", response_model=AIModelRegistryResponse)
+def update_ai_model(
+    model_id: UUID,
+    payload: AIModelRegistryUpdateRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> AIModelRegistryResponse:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    row = db.execute(
+        select(AIModelRegistry)
+        .where(AIModelRegistry.id == model_id)
+        .where(AIModelRegistry.organization_id == user.organization_id)
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Registered AI model not found.")
+    if payload.model_version is not None:
+        row.model_version = payload.model_version.strip() or None
+    if payload.license_name is not None:
+        row.license_name = payload.license_name.strip() or None
+    if payload.quantization is not None:
+        row.quantization = payload.quantization.strip() or None
+    if payload.is_local is not None:
+        row.is_local = payload.is_local
+    if payload.enabled is not None:
+        row.enabled = payload.enabled
+    if payload.notes is not None:
+        row.notes = payload.notes.strip() or None
+    db.flush()
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="ai.model_updated",
+        target_type="ai_model_registry",
+        target_id=str(row.id),
+        details={
+            "provider_type": row.provider_type,
+            "model_name": row.model_name,
+            "enabled": row.enabled,
+        },
+    )
+    db.commit()
+    return _model_to_response(row)
+
+
+@router.delete("/models/{model_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_ai_model(
+    model_id: UUID,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.AUDIT_READ, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> None:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    row = db.execute(
+        select(AIModelRegistry)
+        .where(AIModelRegistry.id == model_id)
+        .where(AIModelRegistry.organization_id == user.organization_id)
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Registered AI model not found.")
+    provider_type = row.provider_type
+    model_name = row.model_name
+    db.delete(row)
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="ai.model_deleted",
+        target_type="ai_model_registry",
+        target_id=str(model_id),
+        details={"provider_type": provider_type, "model_name": model_name},
+    )
+    db.commit()

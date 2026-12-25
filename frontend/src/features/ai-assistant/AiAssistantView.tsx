@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
+import { RuntimeHealthRegistryPanel } from "./RuntimeHealthRegistryPanel";
 
 interface AIProviderItem {
   id: string;
@@ -69,6 +70,10 @@ interface AIRunItem {
   review_status: "draft_unreviewed" | "accepted_as_assessment" | "rejected";
   review_notes: string | null;
   duration_ms: number;
+  prompt_version?: string | null;
+  latency_ms?: number | null;
+  token_usage_json?: Record<string, unknown> | null;
+  fallback_reason?: string | null;
   error_message: string | null;
   created_at: string;
 }
@@ -447,6 +452,8 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
         <LoadingSkeleton label="Loading AI provider settings and drafts..." />
       ) : (
         <>
+          <RuntimeHealthRegistryPanel currentUser={currentUser} csrfToken={csrfToken} />
+
           <div className="sub-card">
             <h3 className="sub-card-title">Provider &amp; Local AI Controls (M39)</h3>
             <div className="stack-list">
@@ -725,10 +732,22 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
                           </span>
                           <span className="tiny-pill tiny-pill-muted">{run.status}</span>
                           <span className="tiny-pill tiny-pill-muted">{run.review_status}</span>
+                          {run.prompt_version && (
+                            <span className="tiny-pill tiny-pill-muted">{run.prompt_version}</span>
+                          )}
+                          {run.fallback_reason && (
+                            <span
+                              className="tiny-pill tiny-pill-muted"
+                              title={run.fallback_reason}
+                              style={{ border: "1px dashed #f59e0b" }}
+                            >
+                              fallback
+                            </span>
+                          )}
                         </div>
                         <span className="revision-meta">
                           {run.model_used ?? run.provider_key} · {run.execution_mode} ·{" "}
-                          {run.duration_ms} ms
+                          {run.latency_ms ?? run.duration_ms} ms
                         </span>
                       </div>
 
