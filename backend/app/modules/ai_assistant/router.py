@@ -15,6 +15,8 @@ from app.modules.ai_assistant.schemas import (
     AIModelRegistryCreateRequest,
     AIModelRegistryResponse,
     AIModelRegistryUpdateRequest,
+    AIPrivacyPolicyResponse,
+    AIPrivacyPolicyUpdateRequest,
     AIProviderConfigResponse,
     AIProviderHealthResponse,
     AIProviderUpdateRequest,
@@ -27,9 +29,12 @@ from app.modules.ai_assistant.schemas import (
 from app.modules.ai_assistant.service import (
     check_provider_health,
     ensure_starter_providers,
+    get_or_create_privacy_policy,
+    is_env_local_only_enabled,
     review_ai_run,
     run_ai_assistant_task,
     send_run_to_draft_report,
+    update_privacy_policy,
     update_provider_config,
 )
 from app.modules.auth.dependencies import get_auth_db_session
@@ -99,6 +104,12 @@ def _run_to_response(row: AIAssistantRun) -> AIAssistantRunResponse:
         latency_ms=row.latency_ms,
         token_usage_json=row.token_usage_json,
         fallback_reason=row.fallback_reason,
+        redaction_summary=(
+            row.structured_output.get("redaction_summary")  # type: ignore[arg-type]
+            if isinstance(row.structured_output, dict)
+            and isinstance(row.structured_output.get("redaction_summary"), dict)
+            else None
+        ),
         error_message=row.error_message,
         created_at=row.created_at,
         updated_at=row.updated_at,
@@ -484,3 +495,52 @@ def delete_ai_model(
         details={"provider_type": provider_type, "model_name": model_name},
     )
     db.commit()
+
+
+@router.get("/privacy-policy", response_model=AIPrivacyPolicyResponse)
+def get_privacy_policy(
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> AIPrivacyPolicyResponse:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    policy = get_or_create_privacy_policy(db, user.organization_id)
+    db.commit()
+    env_override = is_env_local_only_enabled()
+    return AIPrivacyPolicyResponse(
+        local_only_mode=policy.local_only_mode,
+        allow_amber_external=policy.allow_amber_external,
+        env_local_only_override=env_override,
+        effective_local_only=bool(policy.local_only_mode or env_override),
+        updated_at=policy.updated_at,
+    )
+
+
+@router.patch("/privacy-policy", response_model=AIPrivacyPolicyResponse)
+def patch_privacy_policy(
+    payload: AIPrivacyPolicyUpdateRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.AUDIT_READ, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> AIPrivacyPolicyResponse:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    policy = update_privacy_policy(
+        db,
+        org_id=user.organization_id,
+        actor_user_id=user.id,
+        payload=payload,
+    )
+    env_override = is_env_local_only_enabled()
+    return AIPrivacyPolicyResponse(
+        local_only_mode=policy.local_only_mode,
+        allow_amber_external=policy.allow_amber_external,
+        env_local_only_override=env_override,
+        effective_local_only=bool(policy.local_only_mode or env_override),
+        updated_at=policy.updated_at,
+    )

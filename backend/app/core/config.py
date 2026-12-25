@@ -118,6 +118,8 @@ class Settings(BaseSettings):
     # Opt-in comma-separated CIDR allowlist of reverse proxies trusted to set X-Forwarded-For.
     # Empty by default so forwarded headers from direct/untrusted peers are NEVER trusted.
     trusted_proxy_cidrs: str = ""
+    # v1.2.2: Global env override to force local-only AI processing (blocks all external egress).
+    ai_local_only_mode: bool = False
 
     # Database configuration (supports standard DATABASE_* and THREATNEX_DATABASE_* env vars)
     database_url: SecretStr | None = Field(

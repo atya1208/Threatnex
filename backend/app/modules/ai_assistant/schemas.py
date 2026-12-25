@@ -153,6 +153,7 @@ class AIRunRequest(BaseModel):
     source_entity_id: str | None = Field(default=None, max_length=64)
     input_classification: Classification | None = None
     confirm_external_data: bool = False
+    external_consent: bool | None = None
     fallback_to_offline: bool = False
 
 
@@ -184,6 +185,7 @@ class AIAssistantRunResponse(BaseModel):
     latency_ms: int | None = None
     token_usage_json: dict[str, object] | None = None
     fallback_reason: str | None = None
+    redaction_summary: dict[str, object] | None = None
     error_message: str | None
     created_at: datetime
     updated_at: datetime
@@ -263,3 +265,18 @@ class AIModelRegistryResponse(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class AIPrivacyPolicyResponse(BaseModel):
+    local_only_mode: bool
+    allow_amber_external: bool
+    env_local_only_override: bool
+    effective_local_only: bool
+    updated_at: datetime | None = None
+
+
+class AIPrivacyPolicyUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    local_only_mode: bool | None = None
+    allow_amber_external: bool | None = None

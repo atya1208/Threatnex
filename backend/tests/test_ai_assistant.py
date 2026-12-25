@@ -397,9 +397,9 @@ def test_external_ai_consent_gate_tlp_block_and_secret_hygiene(
                 confirm_external_data=True,
             ),
         )
-    assert exc_tlp.value.status_code == 409
-    assert exc_tlp.value.detail["code"] == "CONFIDENTIAL_TLP_BLOCKED"
-    assert any(a.action == "ai.confidential_tlp_blocked" for a in db.audits)
+    assert exc_tlp.value.status_code == 403
+    assert exc_tlp.value.detail["code"] == "TLP_RED_EXTERNAL_BLOCKED"
+    assert any(a.action == "ai.external_tlp_blocked" for a in db.audits)
 
     def ext_handler(request: httpx.Request) -> httpx.Response:
         assert request.headers.get("Authorization") == f"Bearer {fake_secret}"

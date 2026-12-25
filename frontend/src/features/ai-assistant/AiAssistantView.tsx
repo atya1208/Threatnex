@@ -48,6 +48,19 @@ interface AIRunStructuredOutput {
   grounding_warnings?: string[];
 }
 
+interface AIPrivacyPolicyState {
+  local_only_mode: boolean;
+  allow_amber_external: boolean;
+  env_local_only_override: boolean;
+  effective_local_only: boolean;
+  updated_at?: string | null;
+}
+
+interface RedactionSummary {
+  total_redactions: number;
+  categories?: Record<string, number>;
+}
+
 interface AIRunItem {
   id: string;
   task_type: string;
@@ -74,6 +87,7 @@ interface AIRunItem {
   latency_ms?: number | null;
   token_usage_json?: Record<string, unknown> | null;
   fallback_reason?: string | null;
+  redaction_summary?: RedactionSummary | null;
   error_message: string | null;
   created_at: string;
 }
@@ -142,6 +156,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
   const [providers, setProviders] = useState<AIProviderItem[]>([]);
   const [runs, setRuns] = useState<AIRunItem[]>([]);
   const [draftReports, setDraftReports] = useState<DraftReportOption[]>([]);
+  const [privacyPolicy, setPrivacyPolicy] = useState<AIPrivacyPolicyState | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,6 +170,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
   const [inputTlp, setInputTlp] = useState<string>("tlp_amber");
   const [inputText, setInputText] = useState("");
   const [fallbackToOffline, setFallbackToOffline] = useState(true);
+  const [externalConsentChecked, setExternalConsentChecked] = useState(false);
 
   // External consent modal
   const [consentModal, setConsentModal] = useState<ConsentModalState | null>(null);
@@ -174,15 +190,24 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
 
   const activeProviderCfg = providers.find((p) => p.provider_key === selectedProvider);
   const maxInputChars = activeProviderCfg?.max_input_chars ?? 8000;
+  const isExternalSelected = activeProviderCfg?.execution_mode === "external_api";
+  const isLocalOnlyActive = Boolean(privacyPolicy?.effective_local_only);
+  const isTlpRed = inputTlp === "tlp_red";
+  const processingZoneLabel = isLocalOnlyActive
+    ? "Local-Only Mode"
+    : isExternalSelected
+      ? "External (Consent Required)"
+      : "Local / Offline";
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [provRes, runsRes, rptRes] = await Promise.all([
+      const [provRes, runsRes, rptRes, policyRes] = await Promise.all([
         fetch(`${apiBase}/api/v1/ai-assistant/providers`, { credentials: "include" }),
         fetch(`${apiBase}/api/v1/ai-assistant/runs?limit=25`, { credentials: "include" }),
         fetch(`${apiBase}/api/v1/reports?limit=25`, { credentials: "include" }),
+        fetch(`${apiBase}/api/v1/ai-assistant/privacy-policy`, { credentials: "include" }),
       ]);
       if (!provRes.ok) {
         const body = (await provRes.json().catch(() => null)) as { detail?: string } | null;
@@ -196,6 +221,18 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
       if (rptRes.ok) {
         const body = (await rptRes.json()) as { items?: DraftReportOption[] };
         setDraftReports((body.items ?? []).filter((r) => r.workflow_status === "draft"));
+      }
+      if (policyRes.ok) {
+        const policyData = (await policyRes.json().catch(() => null)) as Partial<AIPrivacyPolicyState> | null;
+        if (policyData && typeof policyData.effective_local_only === "boolean") {
+          setPrivacyPolicy({
+            local_only_mode: Boolean(policyData.local_only_mode),
+            allow_amber_external: Boolean(policyData.allow_amber_external),
+            env_local_only_override: Boolean(policyData.env_local_only_override),
+            effective_local_only: policyData.effective_local_only,
+            updated_at: policyData.updated_at ?? null,
+          });
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load AI Research Assistant.");
@@ -228,10 +265,11 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
           source_entity_id: sourceEntityType !== "none" ? sourceEntityId.trim() || null : null,
           input_classification: inputTlp,
           confirm_external_data: confirmExternal,
+          external_consent: confirmExternal,
           fallback_to_offline: fallbackToOffline,
         }),
       });
-      if (res.status === 409) {
+      if (res.status === 409 || res.status === 403) {
         const body = (await res.json().catch(() => null)) as {
           detail?: {
             code?: string;
@@ -242,7 +280,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
           };
         } | null;
         const d = body?.detail;
-        if (d?.code === "EXTERNAL_AI_CONSENT_REQUIRED") {
+        if (res.status === 409 && d?.code === "EXTERNAL_AI_CONSENT_REQUIRED") {
           setConsentChecked(false);
           setConsentModal({
             destination_host: d.destination_host ?? "external host",
@@ -260,6 +298,7 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
       }
       const run = (await res.json()) as AIRunItem;
       setConsentModal(null);
+      setExternalConsentChecked(false);
       setNotice(
         run.status === "fallback_offline"
           ? "Local LLM unavailable — offline deterministic engine produced a draft hypothesis."
@@ -275,7 +314,44 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    void executeRun(false);
+    const allowConsent = !isTlpRed && !isLocalOnlyActive && externalConsentChecked;
+    void executeRun(allowConsent);
+  };
+
+  const handleUpdatePrivacyPolicy = async (patch: {
+    local_only_mode?: boolean;
+    allow_amber_external?: boolean;
+  }) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`${apiBase}/api/v1/ai-assistant/privacy-policy`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+        },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { detail?: string } | null;
+        throw new Error(body?.detail ?? `Policy update failed (HTTP ${res.status}).`);
+      }
+      const updated = (await res.json()) as AIPrivacyPolicyState;
+      setPrivacyPolicy(updated);
+      setExternalConsentChecked(false);
+      setNotice(
+        updated.effective_local_only
+          ? "Local-Only Mode Active — external AI egress disabled."
+          : "AI privacy policy updated."
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update AI privacy policy.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleToggleProvider = async (prov: AIProviderItem) => {
@@ -439,6 +515,65 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
         <strong>AI Safety &amp; Optionality Notice:</strong> AI outputs are drafts and hypotheses —
         not verified intelligence. Core THREATNEX workflows run without AI. Analyst review is
         required before finalizing any report.
+      </div>
+
+      <div
+        className="status-card"
+        role="region"
+        aria-label="Privacy and Data Boundary"
+        style={{
+          border: isLocalOnlyActive
+            ? "1px solid #14b8a6"
+            : isExternalSelected
+              ? "1px dashed #f59e0b"
+              : undefined,
+        }}
+      >
+        <div className="action-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+          <div className="action-row" style={{ flexWrap: "wrap" }}>
+            <strong>Privacy &amp; Data Boundary:</strong>
+            <span className="tiny-pill">{processingZoneLabel}</span>
+            <span className="tiny-pill tiny-pill-muted">TLP: {inputTlp.toUpperCase()}</span>
+            {isTlpRed && (
+              <span className="tiny-pill" style={{ border: "1px solid #ef4444" }}>
+                External Egress Locked (TLP:RED)
+              </span>
+            )}
+            {privacyPolicy?.env_local_only_override && (
+              <span className="tiny-pill tiny-pill-muted">ENV Local-Only Override</span>
+            )}
+          </div>
+          {isAdmin && privacyPolicy && (
+            <div className="action-row">
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact"
+                disabled={busy || privacyPolicy.env_local_only_override}
+                onClick={() =>
+                  void handleUpdatePrivacyPolicy({
+                    local_only_mode: !privacyPolicy.local_only_mode,
+                  })
+                }
+              >
+                {privacyPolicy.local_only_mode ? "Disable Local-Only" : "Enable Local-Only"}
+              </button>
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact"
+                disabled={busy}
+                onClick={() =>
+                  void handleUpdatePrivacyPolicy({
+                    allow_amber_external: !privacyPolicy.allow_amber_external,
+                  })
+                }
+              >
+                {privacyPolicy.allow_amber_external
+                  ? "Block TLP:AMBER External"
+                  : "Allow TLP:AMBER External"}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {error && <ErrorBanner message={error} onRetry={() => void loadAll()} />}
@@ -668,7 +803,14 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
                 )}
                 <label>
                   TLP Classification
-                  <select value={inputTlp} onChange={(e) => setInputTlp(e.target.value)}>
+                  <select
+                    value={inputTlp}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setInputTlp(next);
+                      setExternalConsentChecked(false);
+                    }}
+                  >
                     {TLP_OPTIONS.map((tlp) => (
                       <option key={tlp} value={tlp}>
                         {tlp}
@@ -694,6 +836,20 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
                   onChange={(e) => setFallbackToOffline(e.target.checked)}
                 />{" "}
                 Fallback to offline deterministic mode if local LLM unavailable
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label="Explicit per-request external AI consent"
+                  checked={externalConsentChecked && !isTlpRed && !isLocalOnlyActive}
+                  disabled={isTlpRed || isLocalOnlyActive || !isExternalSelected}
+                  onChange={(e) => setExternalConsentChecked(e.target.checked)}
+                />{" "}
+                {isTlpRed
+                  ? "External AI consent locked — TLP:RED cannot leave this host."
+                  : isLocalOnlyActive
+                    ? "External AI consent locked — Local-Only Mode Active."
+                    : "Explicit per-request consent to send redacted context to external AI"}
               </label>
               <div className="action-row">
                 <button type="submit" className="action-btn" disabled={busy}>
@@ -742,6 +898,11 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
                               style={{ border: "1px dashed #f59e0b" }}
                             >
                               fallback
+                            </span>
+                          )}
+                          {(run.redaction_summary?.total_redactions ?? 0) > 0 && (
+                            <span className="tiny-pill tiny-pill-muted">
+                              Redacted: {run.redaction_summary?.total_redactions}
                             </span>
                           )}
                         </div>

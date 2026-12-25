@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -12,7 +13,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import AIAssistantRun, AIProviderConfig, ThreatReport
+from app.db.models import AIAssistantRun, AIPrivacyPolicy, AIProviderConfig, ThreatReport
 from app.modules.ai_assistant.grounding import load_grounded_context, load_mitre_labels
 from app.modules.ai_assistant.providers import (
     ADAPTER_REGISTRY,
@@ -20,7 +21,9 @@ from app.modules.ai_assistant.providers import (
     validate_external_base_url,
     validate_loopback_base_url,
 )
+from app.modules.ai_assistant.redaction import redact_sensitive_text
 from app.modules.ai_assistant.schemas import (
+    AIPrivacyPolicyUpdateRequest,
     AIProviderUpdateRequest,
     AIRunRequest,
     AIRunReviewRequest,
@@ -29,7 +32,66 @@ from app.modules.ai_assistant.schemas import (
 from app.modules.enrichment.adapter_base import is_secret_configured
 from app.modules.users.audit import record_audit_event
 
-PROMPT_VERSION = "v1.2.1"
+PROMPT_VERSION = "v1.2.2"
+_EXPORTABLE_TLP_VALUES = frozenset(
+    {"tlp_clear", "tlp_green", "tlp_amber", "tlp_amber_strict", "tlp_red"}
+)
+
+
+def is_env_local_only_enabled() -> bool:
+    """Global env override: THREATNEX_AI_LOCAL_ONLY_MODE=true disables all external AI egress."""
+    return os.getenv("THREATNEX_AI_LOCAL_ONLY_MODE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def get_or_create_privacy_policy(db: Session, org_id: UUID) -> AIPrivacyPolicy:
+    policy = db.execute(
+        select(AIPrivacyPolicy).where(AIPrivacyPolicy.organization_id == org_id)
+    ).scalar_one_or_none()
+    if policy is None:
+        policy = AIPrivacyPolicy(
+            id=uuid4(),
+            organization_id=org_id,
+            local_only_mode=False,
+            allow_amber_external=False,
+        )
+        db.add(policy)
+        db.flush()
+    return policy
+
+
+def update_privacy_policy(
+    db: Session,
+    *,
+    org_id: UUID,
+    actor_user_id: UUID,
+    payload: AIPrivacyPolicyUpdateRequest,
+) -> AIPrivacyPolicy:
+    policy = get_or_create_privacy_policy(db, org_id)
+    if payload.local_only_mode is not None:
+        policy.local_only_mode = payload.local_only_mode
+    if payload.allow_amber_external is not None:
+        policy.allow_amber_external = payload.allow_amber_external
+    policy.updated_by_user_id = actor_user_id
+    db.flush()
+    record_audit_event(
+        db,
+        organization_id=org_id,
+        actor_user_id=actor_user_id,
+        action="ai.privacy_policy_updated",
+        target_type="ai_privacy_policy",
+        target_id=str(policy.id),
+        details={
+            "local_only_mode": policy.local_only_mode,
+            "allow_amber_external": policy.allow_amber_external,
+        },
+    )
+    db.commit()
+    return policy
 
 _STARTER_PROVIDERS: tuple[dict[str, Any], ...] = (
     {
@@ -360,7 +422,9 @@ def run_ai_assistant_task(
         source_entity_type=payload.source_entity_type,
         source_entity_id=payload.source_entity_id,
     )
-    effective_tlp = payload.input_classification or derived_tlp or "tlp_amber"
+    raw_tlp: str | None = payload.input_classification or derived_tlp
+    effective_tlp = raw_tlp or "tlp_amber"
+    consent_given = bool(payload.confirm_external_data or payload.external_consent)
     combined_raw = "\n\n".join(p for p in (grounded_text.strip(), payload.input_text.strip()) if p)
     if not combined_raw:
         raise HTTPException(
@@ -368,15 +432,29 @@ def run_ai_assistant_task(
             detail="Provide input_text or attach a grounded source entity.",
         )
 
-    input_sha256 = hashlib.sha256(combined_raw.encode("utf-8")).hexdigest()
-    input_preview = combined_raw[:500]
-    input_char_count = len(combined_raw)
-    truncated = input_char_count > provider.max_input_chars
-    bounded_text = combined_raw[: provider.max_input_chars]
+    is_external = provider.execution_mode == "external_api"
+    redaction = redact_sensitive_text(
+        combined_raw,
+        redact_internal_ips=is_external,
+        redact_emails=is_external,
+    )
+    redaction_summary = redaction.to_summary_dict()
+    safe_text = redaction.redacted_text if is_external else redaction.redacted_text
 
-    # Strict External AI Privacy Consent Gate
-    if provider.execution_mode == "external_api" and not payload.confirm_external_data:
-        dest_host = urlparse(provider.base_url or "").hostname or "unconfigured"
+    input_sha256 = hashlib.sha256(combined_raw.encode("utf-8")).hexdigest()
+    input_preview = redaction.redacted_text[:500]
+    input_char_count = len(safe_text)
+    truncated = input_char_count > provider.max_input_chars
+    bounded_text = safe_text[: provider.max_input_chars]
+
+    def _record_blocked(
+        *,
+        action: str,
+        http_status: int,
+        code: str,
+        message: str,
+        extra_details: dict[str, object] | None = None,
+    ) -> None:
         blocked_run = AIAssistantRun(
             id=uuid4(),
             organization_id=org_id,
@@ -394,93 +472,121 @@ def run_ai_assistant_task(
             input_char_count=input_char_count,
             external_data_confirmed=False,
             status="privacy_blocked",
+            structured_output={"redaction_summary": redaction_summary},
             epistemic_label="hypothesis",
             is_ai_generated=True,
             review_status="draft_unreviewed",
-            error_message="External AI consent required before sending data off-host.",
+            prompt_version=PROMPT_VERSION,
+            latency_ms=0,
+            error_message=message[:240],
         )
         db.add(blocked_run)
         db.flush()
+        audit_details: dict[str, object] = {
+            "provider_key": provider.provider_key,
+            "input_classification": raw_tlp or "missing",
+            "redaction_count": redaction.total_redactions,
+            "policy_code": code,
+        }
+        if extra_details:
+            audit_details.update(extra_details)
         record_audit_event(
             db,
             organization_id=org_id,
             actor_user_id=actor_user_id,
-            action="ai.external_consent_blocked",
+            action=action,
             target_type="ai_assistant_run",
             target_id=str(blocked_run.id),
-            details={
-                "provider_key": provider.provider_key,
-                "destination_host": dest_host,
-                "input_classification": effective_tlp,
-            },
+            details=audit_details,
         )
         db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "code": "EXTERNAL_AI_CONSENT_REQUIRED",
-                "message": (
+        detail_payload: dict[str, object] = {
+            "code": code,
+            "message": message,
+            "provider_key": provider.provider_key,
+            "input_classification": raw_tlp or "missing",
+        }
+        if extra_details:
+            detail_payload.update(extra_details)
+        raise HTTPException(status_code=http_status, detail=detail_payload)
+
+    # Strict External AI Privacy, TLP, Local-Only & Consent Enforcement (v1.2.2)
+    if is_external:
+        policy = get_or_create_privacy_policy(db, org_id)
+        if is_env_local_only_enabled() or policy.local_only_mode:
+            _record_blocked(
+                action="ai.local_only_blocked",
+                http_status=status.HTTP_403_FORBIDDEN,
+                code="LOCAL_ONLY_MODE_ACTIVE",
+                message="Local-Only Mode Active — external AI egress is disabled.",
+            )
+        if raw_tlp is None or raw_tlp not in _EXPORTABLE_TLP_VALUES:
+            _record_blocked(
+                action="ai.external_tlp_blocked",
+                http_status=status.HTTP_403_FORBIDDEN,
+                code="TLP_REQUIRED_FOR_EXTERNAL",
+                message=(
+                    "TLP classification is missing or unknown. Fail-closed policy blocks "
+                    "external AI processing — select an explicit TLP or use a local provider."
+                ),
+            )
+        if raw_tlp == "tlp_red":
+            _record_blocked(
+                action="ai.external_tlp_blocked",
+                http_status=status.HTTP_403_FORBIDDEN,
+                code="TLP_RED_EXTERNAL_BLOCKED",
+                message=(
+                    "TLP:RED data is unconditionally blocked from all external AI providers, "
+                    "even when consent is checked. Use local or offline deterministic mode."
+                ),
+            )
+        if raw_tlp == "tlp_amber_strict" and not provider.allow_confidential_tlp:
+            _record_blocked(
+                action="ai.external_tlp_blocked",
+                http_status=status.HTTP_403_FORBIDDEN,
+                code="CONFIDENTIAL_TLP_BLOCKED",
+                message=(
+                    f"Provider '{provider.provider_key}' does not allow {raw_tlp} inputs."
+                ),
+            )
+        if raw_tlp == "tlp_amber" and not policy.allow_amber_external:
+            _record_blocked(
+                action="ai.external_tlp_blocked",
+                http_status=status.HTTP_403_FORBIDDEN,
+                code="TLP_AMBER_POLICY_BLOCKED",
+                message=(
+                    "TLP:AMBER is blocked from external AI providers by default. "
+                    "An admin must allow TLP:AMBER egress in AI privacy policy AND "
+                    "explicit per-request consent is required."
+                ),
+            )
+        if not consent_given:
+            dest_host = urlparse(provider.base_url or "").hostname or "unconfigured"
+            _record_blocked(
+                action="ai.external_consent_blocked",
+                http_status=status.HTTP_409_CONFLICT,
+                code="EXTERNAL_AI_CONSENT_REQUIRED",
+                message=(
                     f"Data classified as {effective_tlp} would leave this host to {dest_host}. "
                     "Explicit analyst consent is required."
                 ),
-                "provider_key": provider.provider_key,
-                "destination_host": dest_host,
-                "input_classification": effective_tlp,
-            },
-        )
+                extra_details={"destination_host": dest_host},
+            )
 
-    # Confidential TLP Gate (tlp_amber_strict / tlp_red)
+    # Confidential TLP Gate for non-offline local loopback providers
     if (
-        effective_tlp in ("tlp_amber_strict", "tlp_red")
+        not is_external
+        and effective_tlp in ("tlp_amber_strict", "tlp_red")
         and not provider.allow_confidential_tlp
         and provider.execution_mode != "offline_local"
     ):
-        blocked_run = AIAssistantRun(
-            id=uuid4(),
-            organization_id=org_id,
-            requested_by_user_id=actor_user_id,
-            task_type=payload.task_type,
-            provider_key=provider.provider_key,
-            execution_mode=provider.execution_mode,
-            model_used=provider.default_model,
-            source_entity_type=payload.source_entity_type,
-            source_entity_id=entity_uuid,
-            source_citations=citations,
-            input_classification=effective_tlp,
-            input_sha256=input_sha256,
-            input_preview=input_preview,
-            input_char_count=input_char_count,
-            external_data_confirmed=payload.confirm_external_data,
-            status="privacy_blocked",
-            epistemic_label="hypothesis",
-            is_ai_generated=True,
-            review_status="draft_unreviewed",
-            error_message=f"Confidential {effective_tlp} blocked by provider policy.",
-        )
-        db.add(blocked_run)
-        db.flush()
-        record_audit_event(
-            db,
-            organization_id=org_id,
-            actor_user_id=actor_user_id,
+        _record_blocked(
             action="ai.confidential_tlp_blocked",
-            target_type="ai_assistant_run",
-            target_id=str(blocked_run.id),
-            details={
-                "provider_key": provider.provider_key,
-                "input_classification": effective_tlp,
-            },
-        )
-        db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "code": "CONFIDENTIAL_TLP_BLOCKED",
-                "message": (
-                    f"Provider '{provider.provider_key}' does not allow {effective_tlp} inputs."
-                ),
-                "input_classification": effective_tlp,
-            },
+            http_status=status.HTTP_409_CONFLICT,
+            code="CONFIDENTIAL_TLP_BLOCKED",
+            message=(
+                f"Provider '{provider.provider_key}' does not allow {effective_tlp} inputs."
+            ),
         )
 
     mitre_labels = load_mitre_labels(db, org_id)
@@ -511,7 +617,10 @@ def run_ai_assistant_task(
         )
         output_text = res.output_text
         model_used = res.model_used
-        structured_output = res.structured_output
+        structured_output = {
+            **res.structured_output,
+            "redaction_summary": redaction_summary,
+        }
         raw_usage = res.structured_output.get("token_usage")
         if isinstance(raw_usage, dict):
             token_usage_json = raw_usage
@@ -577,7 +686,7 @@ def run_ai_assistant_task(
         input_sha256=input_sha256,
         input_preview=input_preview,
         input_char_count=input_char_count,
-        external_data_confirmed=payload.confirm_external_data,
+        external_data_confirmed=consent_given,
         status=run_status,
         output_text=output_text,
         structured_output=structured_output,
@@ -611,6 +720,8 @@ def run_ai_assistant_task(
             "prompt_version": run.prompt_version,
             "latency_ms": run.latency_ms,
             "fallback_reason": run.fallback_reason,
+            "redaction_count": redaction.total_redactions,
+            "redaction_categories": dict(redaction.counts_by_category),
         },
     )
     db.commit()

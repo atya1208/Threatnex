@@ -3,6 +3,7 @@ from app.db.models import (
     IOC,
     AIAssistantRun,
     AIModelRegistry,
+    AIPrivacyPolicy,
     AIProviderConfig,
     AnalystNote,
     AnalystTask,
@@ -72,6 +73,7 @@ from app.db.session import get_db_session, session_scope
 __all__ = [
     "AIAssistantRun",
     "AIModelRegistry",
+    "AIPrivacyPolicy",
     "AIProviderConfig",
     "AnalystNote",
     "AnalystTask",
