@@ -77,17 +77,24 @@ def _run_to_resp(row: StixExchangeRun) -> StixExchangeRunResponse:
 @router.post("/export")
 def post_stix_export(
     payload: StixExportRequest,
+    response: Response,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.INTEL_READ)
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> dict[str, Any]:
     _sess, user = auth
     assert user.organization_id is not None
     _bind_context(db, user)
-    bundle, _run = export_stix_bundle(
-        db, org_id=user.organization_id, actor_user_id=user.id, payload=payload
+    bundle, _run, excluded_tlp, excluded_visibility = export_stix_bundle(
+        db,
+        org_id=user.organization_id,
+        actor_user_id=user.id,
+        payload=payload,
+        user=user,
     )
+    response.headers["X-Threatnex-Excluded-TLP"] = str(excluded_tlp)
+    response.headers["X-Threatnex-Excluded-Visibility"] = str(excluded_visibility)
     return bundle
 
 
@@ -151,7 +158,7 @@ def list_taxii_connections(
 def post_taxii_connection(
     payload: TaxiiConnectionCreateRequest,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.AUDIT_READ, enforce_csrf=True)
+        require_permission(Permission.USERS_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> TaxiiConnectionResponse:
@@ -169,7 +176,7 @@ def patch_taxii_connection(
     connection_id: UUID,
     payload: TaxiiConnectionUpdateRequest,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.AUDIT_READ, enforce_csrf=True)
+        require_permission(Permission.USERS_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> TaxiiConnectionResponse:
@@ -190,7 +197,7 @@ def patch_taxii_connection(
 def delete_taxii_connection(
     connection_id: UUID,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.AUDIT_READ, enforce_csrf=True)
+        require_permission(Permission.USERS_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> Response:

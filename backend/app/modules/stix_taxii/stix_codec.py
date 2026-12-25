@@ -14,8 +14,56 @@ _TLP_MARKING_IDS: dict[str, str] = {
     "tlp_clear": "marking-definition--613f2e26-407d-48c7-9eca-b8e91df99dc9",
     "tlp_green": "marking-definition--34098fce-860f-48ae-8e50-ebd3cc5e41da",
     "tlp_amber": "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82",
-    "tlp_amber_strict": "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82",
+    "tlp_amber_strict": "marking-definition--826578e1-40a3-4b3e-9c2d-9b3486600612",
     "tlp_red": "marking-definition--5e57c739-391a-4eb3-b6be-7d15ca92d5ed",
+}
+
+_TLP_MARKING_OBJECTS: dict[str, dict[str, Any]] = {
+    "marking-definition--613f2e26-407d-48c7-9eca-b8e91df99dc9": {
+        "type": "marking-definition",
+        "spec_version": "2.1",
+        "id": "marking-definition--613f2e26-407d-48c7-9eca-b8e91df99dc9",
+        "created": "2017-01-20T00:00:00.000Z",
+        "definition_type": "tlp",
+        "name": "TLP:CLEAR",
+        "definition": {"tlp": "clear"},
+    },
+    "marking-definition--34098fce-860f-48ae-8e50-ebd3cc5e41da": {
+        "type": "marking-definition",
+        "spec_version": "2.1",
+        "id": "marking-definition--34098fce-860f-48ae-8e50-ebd3cc5e41da",
+        "created": "2017-01-20T00:00:00.000Z",
+        "definition_type": "tlp",
+        "name": "TLP:GREEN",
+        "definition": {"tlp": "green"},
+    },
+    "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82": {
+        "type": "marking-definition",
+        "spec_version": "2.1",
+        "id": "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82",
+        "created": "2017-01-20T00:00:00.000Z",
+        "definition_type": "tlp",
+        "name": "TLP:AMBER",
+        "definition": {"tlp": "amber"},
+    },
+    "marking-definition--826578e1-40a3-4b3e-9c2d-9b3486600612": {
+        "type": "marking-definition",
+        "spec_version": "2.1",
+        "id": "marking-definition--826578e1-40a3-4b3e-9c2d-9b3486600612",
+        "created": "2022-10-01T00:00:00.000Z",
+        "definition_type": "tlp",
+        "name": "TLP:AMBER+STRICT",
+        "definition": {"tlp": "amber+strict"},
+    },
+    "marking-definition--5e57c739-391a-4eb3-b6be-7d15ca92d5ed": {
+        "type": "marking-definition",
+        "spec_version": "2.1",
+        "id": "marking-definition--5e57c739-391a-4eb3-b6be-7d15ca92d5ed",
+        "created": "2017-01-20T00:00:00.000Z",
+        "definition_type": "tlp",
+        "name": "TLP:RED",
+        "definition": {"tlp": "red"},
+    },
 }
 
 _PATTERN_RE_MAP: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -76,8 +124,29 @@ def parse_stix_pattern(pattern: str) -> tuple[str, str] | None:
 
 
 def _marking_refs(classification: str | None) -> list[str]:
-    ref = _TLP_MARKING_IDS.get((classification or "").lower())
+    raw = (
+        (classification or "").strip().lower().replace(":", "_").replace("+", "_").replace("-", "_")
+    )
+    ref = _TLP_MARKING_IDS.get(raw)
+    if not ref and raw in {"clear", "green", "amber", "amber_strict", "red"}:
+        ref = _TLP_MARKING_IDS.get(f"tlp_{raw}")
     return [ref] if ref else []
+
+
+def _ext_refs_from_row(row: Any) -> list[dict[str, Any]]:
+    refs: list[dict[str, Any]] = []
+    source_ref = getattr(row, "source_reference_url", None) or getattr(row, "source_url", None)
+    source_name = getattr(row, "source_name", None) or "threatnex"
+    if isinstance(source_ref, str) and source_ref.strip():
+        refs.append({"source_name": str(source_name)[:120], "url": source_ref.strip()})
+    raw_refs = getattr(row, "source_refs", None)
+    if isinstance(raw_refs, list):
+        for item in raw_refs:
+            if isinstance(item, str) and item.strip():
+                refs.append({"source_name": str(source_name)[:120], "external_id": item.strip()})
+            elif isinstance(item, dict) and item.get("source_name"):
+                refs.append(item)
+    return refs
 
 
 def _slugify(name: str) -> str:
@@ -95,8 +164,17 @@ def serialize_bundle(
     correlations: list[Any],
     reports: list[Any],
 ) -> dict[str, Any]:
-    """Pure Python STIX 2.1 bundle serializer."""
+    """Pure Python STIX 2.1 bundle serializer with TLP 2.0 marking definitions."""
     objects: list[dict[str, Any]] = []
+    used_markings: set[str] = set()
+    exported_entity_ids: list[str] = []
+
+    def _attach_marking(obj: dict[str, Any], row: Any) -> None:
+        raw_cls = getattr(row, "classification", None) or getattr(row, "tlp_level", None)
+        refs = _marking_refs(raw_cls)
+        if refs:
+            obj["object_marking_refs"] = refs
+            used_markings.update(refs)
 
     for row in iocs:
         ts = _iso(getattr(row, "created_at", None))
@@ -116,80 +194,95 @@ def serialize_bundle(
             "x_threatnex_epistemic": row.epistemic_label,
             "x_threatnex_source": row.source_name,
         }
-        refs = _marking_refs(getattr(row, "classification", None))
-        if refs:
-            obj["object_marking_refs"] = refs
+        ext_refs = _ext_refs_from_row(row)
+        if ext_refs:
+            obj["external_references"] = ext_refs
+        _attach_marking(obj, row)
+        exported_entity_ids.append(obj["id"])
         objects.append(obj)
 
     for row in actors:
         ts = _iso(getattr(row, "created_at", None))
-        objects.append(
-            {
-                "type": "threat-actor",
-                "spec_version": "2.1",
-                "id": stix_id("threat-actor", row.id),
-                "created": ts,
-                "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
-                "name": row.name,
-                "description": row.description or "",
-                "aliases": list(row.aliases or []),
-                "threat_actor_types": [row.actor_type] if row.actor_type else ["unknown"],
-                "confidence": int(getattr(row, "attribution_confidence", 50) or 50),
-                "x_threatnex_epistemic": getattr(row, "epistemic_label", "source_claim"),
-            }
-        )
+        obj = {
+            "type": "threat-actor",
+            "spec_version": "2.1",
+            "id": stix_id("threat-actor", row.id),
+            "created": ts,
+            "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
+            "name": row.name,
+            "description": row.description or "",
+            "aliases": list(row.aliases or []),
+            "threat_actor_types": [row.actor_type] if row.actor_type else ["unknown"],
+            "confidence": int(getattr(row, "attribution_confidence", 50) or 50),
+            "x_threatnex_epistemic": getattr(row, "epistemic_label", "source_claim"),
+        }
+        ext_refs = _ext_refs_from_row(row)
+        if ext_refs:
+            obj["external_references"] = ext_refs
+        _attach_marking(obj, row)
+        exported_entity_ids.append(obj["id"])
+        objects.append(obj)
 
     for row in malware:
         ts = _iso(getattr(row, "created_at", None))
-        objects.append(
-            {
-                "type": "malware",
-                "spec_version": "2.1",
-                "id": stix_id("malware", row.id),
-                "created": ts,
-                "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
-                "name": row.name,
-                "description": row.description or "",
-                "aliases": list(row.aliases or []),
-                "malware_types": [row.malware_type] if row.malware_type else ["unknown"],
-                "is_family": True,
-                "x_threatnex_epistemic": getattr(row, "epistemic_label", "source_claim"),
-            }
-        )
+        obj = {
+            "type": "malware",
+            "spec_version": "2.1",
+            "id": stix_id("malware", row.id),
+            "created": ts,
+            "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
+            "name": row.name,
+            "description": row.description or "",
+            "aliases": list(row.aliases or []),
+            "malware_types": [row.malware_type] if row.malware_type else ["unknown"],
+            "is_family": True,
+            "x_threatnex_epistemic": getattr(row, "epistemic_label", "source_claim"),
+        }
+        ext_refs = _ext_refs_from_row(row)
+        if ext_refs:
+            obj["external_references"] = ext_refs
+        _attach_marking(obj, row)
+        exported_entity_ids.append(obj["id"])
+        objects.append(obj)
 
     for row in campaigns:
         ts = _iso(getattr(row, "created_at", None))
-        objects.append(
-            {
-                "type": "campaign",
-                "spec_version": "2.1",
-                "id": stix_id("campaign", row.id),
-                "created": ts,
-                "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
-                "name": row.name,
-                "description": row.description or "",
-                "aliases": list(row.aliases or []),
-                "objective": row.objective or "",
-                "confidence": int(getattr(row, "confidence", 50) or 50),
-                "x_threatnex_epistemic": getattr(row, "epistemic_label", "source_claim"),
-            }
-        )
+        obj = {
+            "type": "campaign",
+            "spec_version": "2.1",
+            "id": stix_id("campaign", row.id),
+            "created": ts,
+            "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
+            "name": row.name,
+            "description": row.description or "",
+            "aliases": list(row.aliases or []),
+            "objective": row.objective or "",
+            "confidence": int(getattr(row, "confidence", 50) or 50),
+            "x_threatnex_epistemic": getattr(row, "epistemic_label", "source_claim"),
+        }
+        ext_refs = _ext_refs_from_row(row)
+        if ext_refs:
+            obj["external_references"] = ext_refs
+        _attach_marking(obj, row)
+        exported_entity_ids.append(obj["id"])
+        objects.append(obj)
 
     for row in vulnerabilities:
         ts = _iso(getattr(row, "created_at", None))
-        objects.append(
-            {
-                "type": "vulnerability",
-                "spec_version": "2.1",
-                "id": stix_id("vulnerability", row.id),
-                "created": ts,
-                "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
-                "name": row.cve_id,
-                "description": row.description or row.title,
-                "external_references": [{"source_name": "cve", "external_id": row.cve_id}],
-                "x_threatnex_epistemic": getattr(row, "epistemic_label", "source_claim"),
-            }
-        )
+        obj = {
+            "type": "vulnerability",
+            "spec_version": "2.1",
+            "id": stix_id("vulnerability", row.id),
+            "created": ts,
+            "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
+            "name": row.cve_id,
+            "description": row.description or row.title,
+            "external_references": [{"source_name": "cve", "external_id": row.cve_id}],
+            "x_threatnex_epistemic": getattr(row, "epistemic_label", "source_claim"),
+        }
+        _attach_marking(obj, row)
+        exported_entity_ids.append(obj["id"])
+        objects.append(obj)
 
     stix_type_map = {
         "ioc": "indicator",
@@ -203,20 +296,20 @@ def serialize_bundle(
         rt = stix_type_map.get(row.right_entity_type)
         if not lt or not rt or not row.left_entity_id or not row.right_entity_id:
             continue
-        objects.append(
-            {
-                "type": "relationship",
-                "spec_version": "2.1",
-                "id": stix_id("relationship", row.id),
-                "created": _iso(row.created_at),
-                "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
-                "relationship_type": row.relation_type.replace("_", "-"),
-                "source_ref": stix_id(lt, row.left_entity_id),
-                "target_ref": stix_id(rt, row.right_entity_id),
-                "confidence": int(round(float(row.correlation_score) * 100)),
-                "x_threatnex_epistemic": row.epistemic_label,
-            }
-        )
+        obj = {
+            "type": "relationship",
+            "spec_version": "2.1",
+            "id": stix_id("relationship", row.id),
+            "created": _iso(row.created_at),
+            "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
+            "relationship_type": row.relation_type.replace("_", "-"),
+            "source_ref": stix_id(lt, row.left_entity_id),
+            "target_ref": stix_id(rt, row.right_entity_id),
+            "confidence": int(round(float(row.correlation_score) * 100)),
+            "x_threatnex_epistemic": row.epistemic_label,
+        }
+        _attach_marking(obj, row)
+        objects.append(obj)
 
     for row in reports:
         ts = _iso(getattr(row, "created_at", None))
@@ -227,22 +320,41 @@ def serialize_bundle(
             "created": ts,
             "modified": _iso(getattr(row, "updated_at", None) or row.created_at),
             "name": row.title,
+            "description": str(
+                getattr(row, "executive_summary", None)
+                or getattr(row, "summary", None)
+                or getattr(row, "description", None)
+                or ""
+            ),
             "published": _iso(getattr(row, "approved_at", None) or row.created_at),
             "report_types": ["threat-report"],
-            "object_refs": [],
+            "object_refs": list(exported_entity_ids),
             "confidence": int(getattr(row, "confidence", 50) or 50),
             "x_threatnex_epistemic": getattr(row, "epistemic_label", "analyst_assessment"),
         }
-        refs = _marking_refs(getattr(row, "classification", None))
-        if refs:
-            obj["object_marking_refs"] = refs
+        caveat = getattr(row, "attribution_caveat", None)
+        if caveat:
+            obj["x_threatnex_attribution_caveat"] = str(caveat)
+        gaps = getattr(row, "intelligence_gaps", None)
+        if gaps:
+            obj["x_threatnex_intelligence_gaps"] = gaps
+        ext_refs = _ext_refs_from_row(row)
+        if ext_refs:
+            obj["external_references"] = ext_refs
+        _attach_marking(obj, row)
         objects.append(obj)
 
-    bundle_key = f"{len(objects)}:" + ",".join(o["id"] for o in objects[:10])
+    # Prepend deduplicated STIX 2.1 / TLP 2.0 marking-definition objects.
+    marking_objs = [
+        _TLP_MARKING_OBJECTS[mid] for mid in sorted(used_markings) if mid in _TLP_MARKING_OBJECTS
+    ]
+    all_objects = marking_objs + objects
+
+    bundle_key = f"{len(all_objects)}:" + ",".join(o["id"] for o in all_objects[:10])
     return {
         "type": "bundle",
         "id": stix_id("bundle", bundle_key),
-        "objects": objects,
+        "objects": all_objects,
     }
 
 

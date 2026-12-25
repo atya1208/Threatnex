@@ -35,6 +35,14 @@ class StixExportRequest(BaseModel):
         ]
     )
     limit_per_type: int = Field(default=100, ge=1, le=200)
+    include_amber: bool = Field(
+        default=False,
+        description="Explicit consent required to include TLP:AMBER and TLP:AMBER+STRICT records.",
+    )
+    include_red: bool = Field(
+        default=False,
+        description="TLP:RED records are hard-blocked from STIX export (returns HTTP 403).",
+    )
 
 
 class StixImportRequest(BaseModel):

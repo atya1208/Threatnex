@@ -19,6 +19,7 @@ from app.db.models import (
     TaxiiConnection,
     ThreatActor,
     ThreatReport,
+    User,
     Vulnerability,
 )
 from app.modules.stix_taxii.schemas import (
@@ -39,6 +40,68 @@ from app.modules.stix_taxii.taxii_client import (
     validate_taxii_url,
 )
 from app.modules.users.audit import record_audit_event
+from app.modules.users.granular_rbac import can_access_record
+
+_RED_TLP_VALUES = {"tlp_red", "tlp:red", "red"}
+_AMBER_TLP_VALUES = {
+    "tlp_amber",
+    "tlp:amber",
+    "amber",
+    "tlp_amber_strict",
+    "tlp:amber+strict",
+    "amber+strict",
+    "amber_strict",
+}
+
+
+def _row_tlp(row: Any) -> str:
+    raw = getattr(row, "classification", None) or getattr(row, "tlp_level", None) or ""
+    return str(raw).strip().lower()
+
+
+def _filter_export_rows(
+    db: Session,
+    rows: list[Any],
+    *,
+    org_id: UUID,
+    entity_type: str,
+    user: User | None,
+    include_amber: bool,
+) -> tuple[list[Any], int, int]:
+    kept: list[Any] = []
+    excluded_tlp = 0
+    excluded_vis = 0
+    for row in rows:
+        tlp = _row_tlp(row)
+        if tlp in _RED_TLP_VALUES:
+            excluded_tlp += 1
+            continue
+        if tlp in _AMBER_TLP_VALUES and not include_amber:
+            excluded_tlp += 1
+            continue
+        if user is not None:
+            row_org = getattr(row, "organization_id", None)
+            if row_org is not None:
+                owner_id = (
+                    getattr(row, "owner_user_id", None)
+                    or getattr(row, "author_user_id", None)
+                    or getattr(row, "created_by_user_id", None)
+                )
+                visibility = str(getattr(row, "visibility", None) or "org_wide")
+                if not can_access_record(
+                    db,
+                    user,
+                    organization_id=org_id,
+                    entity_type=entity_type,
+                    entity_id=row.id,
+                    owner_user_id=owner_id,
+                    visibility=visibility,
+                    require_edit=False,
+                ):
+                    excluded_vis += 1
+                    continue
+        kept.append(row)
+    return kept, excluded_tlp, excluded_vis
 
 
 def export_stix_bundle(
@@ -47,18 +110,26 @@ def export_stix_bundle(
     org_id: UUID,
     actor_user_id: UUID,
     payload: StixExportRequest,
-) -> tuple[dict[str, Any], StixExchangeRun]:
+    user: User | None = None,
+) -> tuple[dict[str, Any], StixExchangeRun, int, int]:
+    if getattr(payload, "include_red", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="TLP:RED records are hard-blocked from STIX 2.1 export.",
+        )
+
     types = set(payload.entity_types)
     lim = payload.limit_per_type
+    include_amber = bool(getattr(payload, "include_amber", False))
 
-    iocs = (
+    raw_iocs = (
         list(
             db.execute(select(IOC).where(IOC.organization_id == org_id).limit(lim)).scalars().all()
         )
         if "indicator" in types
         else []
     )
-    actors = (
+    raw_actors = (
         list(
             db.execute(
                 select(ThreatActor)
@@ -75,7 +146,7 @@ def export_stix_bundle(
         if "threat-actor" in types
         else []
     )
-    malware = (
+    raw_malware = (
         list(
             db.execute(
                 select(MalwareFamily)
@@ -93,7 +164,7 @@ def export_stix_bundle(
         if "malware" in types
         else []
     )
-    campaigns = (
+    raw_campaigns = (
         list(
             db.execute(
                 select(Campaign)
@@ -106,7 +177,7 @@ def export_stix_bundle(
         if "campaign" in types
         else []
     )
-    vulns = (
+    raw_vulns = (
         list(
             db.execute(
                 select(Vulnerability)
@@ -124,7 +195,7 @@ def export_stix_bundle(
         if "vulnerability" in types
         else []
     )
-    corrs = (
+    raw_corrs = (
         list(
             db.execute(
                 select(EntityCorrelation)
@@ -142,7 +213,7 @@ def export_stix_bundle(
         if "relationship" in types
         else []
     )
-    reports = (
+    raw_reports = (
         list(
             db.execute(
                 select(ThreatReport).where(ThreatReport.organization_id == org_id).limit(lim)
@@ -153,6 +224,31 @@ def export_stix_bundle(
         if "report" in types
         else []
     )
+
+    excluded_tlp = 0
+    excluded_vis = 0
+
+    def _apply(rows: list[Any], entity_type: str) -> list[Any]:
+        nonlocal excluded_tlp, excluded_vis
+        kept, t_cnt, v_cnt = _filter_export_rows(
+            db,
+            rows,
+            org_id=org_id,
+            entity_type=entity_type,
+            user=user,
+            include_amber=include_amber,
+        )
+        excluded_tlp += t_cnt
+        excluded_vis += v_cnt
+        return kept
+
+    iocs = _apply(raw_iocs, "ioc")
+    actors = _apply(raw_actors, "threat_actor")
+    malware = _apply(raw_malware, "malware")
+    campaigns = _apply(raw_campaigns, "campaign")
+    vulns = _apply(raw_vulns, "vulnerability")
+    corrs = _apply(raw_corrs, "entity_correlation")
+    reports = _apply(raw_reports, "threat_report")
 
     bundle = serialize_bundle(
         iocs=iocs,
@@ -183,10 +279,17 @@ def export_stix_bundle(
         action="stix.exported",
         target_type="stix_exchange_run",
         target_id=str(run.id),
-        details={"objects_exported": exported_count, "bundle_id": run.bundle_id},
+        details={
+            "entity_types": sorted(types),
+            "objects_exported": exported_count,
+            "excluded_tlp_count": excluded_tlp,
+            "excluded_visibility_count": excluded_vis,
+            "include_amber": include_amber,
+            "bundle_id": run.bundle_id,
+        },
     )
     db.commit()
-    return bundle, run
+    return bundle, run, excluded_tlp, excluded_vis
 
 
 def import_stix_bundle(

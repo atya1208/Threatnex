@@ -71,6 +71,7 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
 
   // Export state
   const [selectedExportTypes, setSelectedExportTypes] = useState<string[]>([...EXPORT_TYPES]);
+  const [includeAmber, setIncludeAmber] = useState(false);
 
   // Import state
   const [importText, setImportText] = useState("");
@@ -126,13 +127,22 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
       const res = await fetch(`${apiBase}/api/v1/stix-taxii/export`, {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entity_types: selectedExportTypes, limit_per_type: 100 }),
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+        },
+        body: JSON.stringify({
+          entity_types: selectedExportTypes,
+          limit_per_type: 100,
+          include_amber: includeAmber,
+        }),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { detail?: string } | null;
         throw new Error(body?.detail ?? `STIX export failed (HTTP ${res.status}).`);
       }
+      const excludedTlp = Number(res.headers.get("X-Threatnex-Excluded-TLP") ?? "0") || 0;
+      const excludedVis = Number(res.headers.get("X-Threatnex-Excluded-Visibility") ?? "0") || 0;
       const bundle = (await res.json()) as { objects?: unknown[] };
       const jsonText = JSON.stringify(bundle, null, 2);
       const blob = new Blob([jsonText], { type: "application/json" });
@@ -144,7 +154,11 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
-      setNotice(`Exported ${(bundle.objects ?? []).length} STIX 2.1 object(s).`);
+      const excludedNote =
+        excludedTlp > 0 || excludedVis > 0
+          ? ` (excluded: ${excludedTlp} by TLP gate, ${excludedVis} by visibility)`
+          : "";
+      setNotice(`Exported ${(bundle.objects ?? []).length} STIX 2.1 object(s)${excludedNote}.`);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "STIX export failed.");
@@ -333,28 +347,50 @@ export function StixTaxiiView({ currentUser, csrfToken }: StixTaxiiViewProps) {
         <>
           <div className="sub-card">
             <h3 className="sub-card-title">STIX 2.1 Export (M40)</h3>
-            <div className="action-row">
-              {EXPORT_TYPES.map((t) => (
-                <label key={t} className="tiny-pill">
-                  <input
-                    type="checkbox"
-                    checked={selectedExportTypes.includes(t)}
-                    onChange={() => toggleExportType(t)}
-                  />{" "}
-                  {t}
-                </label>
-              ))}
-            </div>
-            <div className="action-row">
-              <button
-                type="button"
-                className="action-btn"
-                disabled={busy || selectedExportTypes.length === 0}
-                onClick={() => void handleExportDownload()}
-              >
-                Download STIX 2.1 JSON
-              </button>
-            </div>
+            <p className="revision-meta">
+              TLP:RED records and private/inaccessible records are automatically excluded from
+              exports. TLP:AMBER / TLP:AMBER+STRICT records require explicit consent below.
+            </p>
+            {canMutate ? (
+              <>
+                <div className="action-row">
+                  {EXPORT_TYPES.map((t) => (
+                    <label key={t} className="tiny-pill">
+                      <input
+                        type="checkbox"
+                        checked={selectedExportTypes.includes(t)}
+                        onChange={() => toggleExportType(t)}
+                      />{" "}
+                      {t}
+                    </label>
+                  ))}
+                </div>
+                <div className="action-row">
+                  <label className="tiny-pill">
+                    <input
+                      type="checkbox"
+                      checked={includeAmber}
+                      onChange={(e) => setIncludeAmber(e.target.checked)}
+                    />{" "}
+                    Include TLP:AMBER (with consent)
+                  </label>
+                </div>
+                <div className="action-row">
+                  <button
+                    type="button"
+                    className="action-btn"
+                    disabled={busy || selectedExportTypes.length === 0}
+                    onClick={() => void handleExportDownload()}
+                  >
+                    Download STIX 2.1 JSON
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="revision-meta">
+                Read-only viewer role cannot export STIX 2.1 bundles.
+              </p>
+            )}
           </div>
 
           {canMutate && (

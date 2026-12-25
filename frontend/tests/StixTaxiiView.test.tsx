@@ -76,13 +76,25 @@ describe("StixTaxiiView", () => {
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/stix-taxii/import"))).toBe(true);
   });
 
-  it("hides import and TAXII mutation controls for viewer role", async () => {
+  it("hides export, import, and TAXII mutation controls for viewer role and shows TLP exclusion notice", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
       return new Response(JSON.stringify([]), { status: 200 });
     });
     render(<StixTaxiiView currentUser={viewerUser} csrfToken={null} />);
     await screen.findByText(/No TAXII 2.1 connections configured/i);
+    expect(screen.getByText(/TLP:RED records and private\/inaccessible records are automatically excluded/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download STIX 2.1 JSON" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Import STIX 2.1 Bundle" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add Connection" })).toBeNull();
+  });
+
+  it("defaults Include TLP:AMBER consent checkbox to unchecked for admins/analysts", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+    render(<StixTaxiiView currentUser={adminUser} csrfToken="csrf-1" />);
+    await screen.findByText(/No TAXII 2.1 connections configured/i);
+    const amberToggle = screen.getByLabelText(/Include TLP:AMBER \(with consent\)/i) as HTMLInputElement;
+    expect(amberToggle.checked).toBe(false);
   });
 });

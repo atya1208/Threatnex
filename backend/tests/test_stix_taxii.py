@@ -39,6 +39,7 @@ from app.modules.stix_taxii.schemas import (
     TaxiiConnectionCreateRequest,
 )
 from app.modules.stix_taxii.stix_codec import (
+    _TLP_MARKING_IDS,
     parse_stix_pattern,
     serialize_bundle,
     validate_stix_bundle,
@@ -224,18 +225,24 @@ def test_stix_round_trip_export_import_and_idempotency() -> None:
         )
     )
 
-    bundle, exp_run = stix_service.export_stix_bundle(
+    bundle, exp_run, excluded_tlp, excluded_vis = stix_service.export_stix_bundle(
         db,  # type: ignore[arg-type]
         org_id=org_id,
         actor_user_id=user_id,
         payload=StixExportRequest(),
     )
     assert bundle["type"] == "bundle"
-    assert exp_run.objects_exported == 3
+    assert excluded_tlp == 0
+    assert excluded_vis == 0
+    # 3 entity objects + 1 deduplicated TLP:GREEN marking-definition object
+    assert exp_run.objects_exported == 4
+    assert any(
+        o["type"] == "marking-definition" and o["name"] == "TLP:GREEN" for o in bundle["objects"]
+    )
     ind = next(o for o in bundle["objects"] if o["type"] == "indicator")
     assert parse_stix_pattern(ind["pattern"]) == ("ipv4", "198.51.100.7")
 
-    # Import into a fresh org (cross-org isolation)
+    # Import into a fresh org (cross-org isolation; marking-definition is skipped as non-entity)
     org_b = uuid4()
     bundle["objects"].append({"type": "x-unsupported-custom", "id": "x-unsupported-custom--1"})
     imp_run, imp_by, skip_by = stix_service.import_stix_bundle(
@@ -246,9 +253,9 @@ def test_stix_round_trip_export_import_and_idempotency() -> None:
         source_name="Partner Feed",
     )
     assert imp_run.objects_imported == 3
-    assert imp_run.objects_skipped == 1
+    assert imp_run.objects_skipped == 2
     assert imp_by == {"indicator": 1, "threat-actor": 1, "vulnerability": 1}
-    assert skip_by == {"x-unsupported-custom": 1}
+    assert skip_by == {"marking-definition": 1, "x-unsupported-custom": 1}
 
     # Second import into org_b skips all duplicates idempotently
     imp_run2, _, _ = stix_service.import_stix_bundle(
@@ -259,7 +266,7 @@ def test_stix_round_trip_export_import_and_idempotency() -> None:
         source_name="Partner Feed",
     )
     assert imp_run2.objects_imported == 0
-    assert imp_run2.objects_skipped == 4
+    assert imp_run2.objects_skipped == 5
 
 
 def test_stix_rejects_malformed_bundle_and_serialize_empty() -> None:
@@ -400,3 +407,177 @@ def test_rbac_csrf_and_cross_org_isolation(monkeypatch: pytest.MonkeyPatch) -> N
             source_name="Bad",
         )
     assert exc422.value.status_code == 422
+
+
+def test_v141_export_viewer_csrf_tlp_gates_visibility_and_markings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _InMemoryStixDB()
+    monkeypatch.setattr(stix_router, "set_tenant_context", lambda *_a, **_kw: None)
+
+    # 1. Viewer blocked (403) on export and connections mutations.
+    viewer_client, _, _ = _build_client(db, role="viewer")
+    assert (
+        viewer_client.post(
+            "/api/v1/stix-taxii/export",
+            json={"entity_types": ["indicator"]},
+            headers={CSRF_HEADER_NAME: "csrf-ok"},
+        ).status_code
+        == 403
+    )
+    assert (
+        viewer_client.post(
+            "/api/v1/stix-taxii/connections",
+            json={
+                "name": "NoViewer",
+                "api_root_url": "https://taxii.example.org/api2",
+                "collection_id": "c1",
+            },
+            headers={CSRF_HEADER_NAME: "csrf-ok"},
+        ).status_code
+        == 403
+    )
+
+    # 2. Analyst blocked without CSRF on export, and explicit include_red=true -> 403.
+    analyst_client, org_id, analyst_uid = _build_client(db, role="analyst")
+    assert (
+        analyst_client.post(
+            "/api/v1/stix-taxii/export",
+            json={"entity_types": ["indicator"]},
+        ).status_code
+        == 403
+    )
+    assert (
+        analyst_client.post(
+            "/api/v1/stix-taxii/export",
+            json={"entity_types": ["indicator"], "include_red": True},
+            headers={CSRF_HEADER_NAME: "csrf-ok"},
+        ).status_code
+        == 403
+    )
+
+    # 3. TLP:RED hard-excluded, TLP:AMBER excluded by default, private record excluded.
+    now = datetime.now(UTC)
+    other_uid = uuid4()
+    db.iocs.extend(
+        [
+            IOC(
+                id=uuid4(),
+                organization_id=org_id,
+                ioc_type="ipv4",
+                raw_value="198.51.100.10",
+                normalized_value="198.51.100.10",
+                defanged_value="198[.]51[.]100[.]10",
+                source_name="Public",
+                classification="tlp_green",
+                epistemic_label="source_claim",
+                created_at=now,
+                updated_at=now,
+            ),
+            IOC(
+                id=uuid4(),
+                organization_id=org_id,
+                ioc_type="ipv4",
+                raw_value="198.51.100.11",
+                normalized_value="198.51.100.11",
+                defanged_value="198[.]51[.]100[.]11",
+                source_name="Partner",
+                classification="tlp_amber",
+                epistemic_label="source_claim",
+                created_at=now,
+                updated_at=now,
+            ),
+            IOC(
+                id=uuid4(),
+                organization_id=org_id,
+                ioc_type="ipv4",
+                raw_value="198.51.100.12",
+                normalized_value="198.51.100.12",
+                defanged_value="198[.]51[.]100[.]12",
+                source_name="PartnerStrict",
+                classification="tlp_amber_strict",
+                epistemic_label="source_claim",
+                created_at=now,
+                updated_at=now,
+            ),
+            IOC(
+                id=uuid4(),
+                organization_id=org_id,
+                ioc_type="ipv4",
+                raw_value="198.51.100.13",
+                normalized_value="198.51.100.13",
+                defanged_value="198[.]51[.]100[.]13",
+                source_name="Restricted",
+                classification="tlp_red",
+                epistemic_label="source_claim",
+                created_at=now,
+                updated_at=now,
+            ),
+        ]
+    )
+    private_report = ThreatReport(
+        id=uuid4(),
+        organization_id=org_id,
+        title="Private Draft",
+        author_user_id=other_uid,
+        classification="tlp_green",
+        created_at=now,
+        updated_at=now,
+    )
+    private_report.visibility = "private"  # type: ignore[attr-defined]
+    db.reports.append(private_report)
+
+    analyst_user = User(
+        id=analyst_uid,
+        organization_id=org_id,
+        email="analyst@threatnex.local",
+        display_name="Analyst",
+        password_hash="x",
+        role="analyst",
+        is_active=True,
+    )
+
+    bundle_default, _run, ex_tlp, ex_vis = stix_service.export_stix_bundle(
+        db,  # type: ignore[arg-type]
+        org_id=org_id,
+        actor_user_id=analyst_uid,
+        payload=StixExportRequest(entity_types=["indicator", "report"]),
+        user=analyst_user,
+    )
+    inds_default = [o for o in bundle_default["objects"] if o["type"] == "indicator"]
+    assert len(inds_default) == 1
+    assert inds_default[0]["name"] == "198[.]51[.]100[.]10"
+    assert [o for o in bundle_default["objects"] if o["type"] == "report"] == []
+    assert ex_tlp == 3  # red + amber + amber_strict
+    assert ex_vis == 1  # private report
+
+    # Audit log captures entity_types and exclusion counts.
+    exp_audit = [a for a in db.audits if a.action == "stix.exported"][-1]
+    assert exp_audit.details["excluded_tlp_count"] == 3
+    assert exp_audit.details["excluded_visibility_count"] == 1
+    assert "indicator" in exp_audit.details["entity_types"]
+
+    # With include_amber=true: amber & amber_strict included, TLP:RED still hard-blocked.
+    bundle_amber, _run2, ex_tlp2, _ex_vis2 = stix_service.export_stix_bundle(
+        db,  # type: ignore[arg-type]
+        org_id=org_id,
+        actor_user_id=analyst_uid,
+        payload=StixExportRequest(entity_types=["indicator"], include_amber=True),
+        user=analyst_user,
+    )
+    inds_amber = [o for o in bundle_amber["objects"] if o["type"] == "indicator"]
+    assert len(inds_amber) == 3
+    assert ex_tlp2 == 1  # TLP:RED only
+
+    # TLP 2.0 amber+strict UUID differs from amber, and marking-definition objects emitted.
+    assert _TLP_MARKING_IDS["tlp_amber_strict"] != _TLP_MARKING_IDS["tlp_amber"]
+    assert _TLP_MARKING_IDS["tlp_amber_strict"] == (
+        "marking-definition--826578e1-40a3-4b3e-9c2d-9b3486600612"
+    )
+    marking_ids = {
+        o["id"] for o in bundle_amber["objects"] if o["type"] == "marking-definition"
+    }
+    assert _TLP_MARKING_IDS["tlp_green"] in marking_ids
+    assert _TLP_MARKING_IDS["tlp_amber"] in marking_ids
+    assert _TLP_MARKING_IDS["tlp_amber_strict"] in marking_ids
+    assert _TLP_MARKING_IDS["tlp_red"] not in marking_ids
