@@ -1120,6 +1120,9 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                           >
                             Export DOCX
                           </button>
+                          <span className="revision-meta" title="Raw malicious URLs are defanged automatically before export.">
+                            Defanged-safe output
+                          </span>
                           <button
                             type="button"
                             className="action-btn action-btn-secondary action-btn-compact"

@@ -28,10 +28,21 @@ def build_visuals_data(
     ]
     dated_events.sort(key=lambda x: x["date"])
 
-    flow_nodes = [
-        {"label": str(s.get("heading") or s.get("key") or "Section")[:28], "key": str(s.get("key"))}
-        for s in enabled_sections[:6]
-    ]
+    explicit_stages = visuals_config.get("kill_chain_stages")
+    if isinstance(explicit_stages, list) and explicit_stages:
+        flow_nodes = [
+            {"label": str(stage)[:28], "key": f"stage-{idx + 1}"}
+            for idx, stage in enumerate(explicit_stages[:6])
+            if str(stage).strip()
+        ]
+    else:
+        flow_nodes = [
+            {
+                "label": str(s.get("heading") or s.get("key") or "Section")[:28],
+                "key": str(s.get("key")),
+            }
+            for s in enabled_sections[:6]
+        ]
     return {
         "style": str(visuals_config.get("style") or "monochrome_print"),
         "has_evidence": len(evidence_links) > 0,

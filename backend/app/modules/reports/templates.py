@@ -278,6 +278,25 @@ REPORT_TEMPLATES: tuple[ReportTemplateSpec, ...] = (
             ReportSectionSpec("mitigation", "Guardrails, Logging & Remediation"),
         ),
     ),
+    ReportTemplateSpec(
+        key="plain_english_cti_briefing",
+        name="Plain-English Executive CTI Briefing",
+        category="Executive",
+        description=(
+            "Clear, jargon-free executive threat briefing covering actor context, kill-chain "
+            "flow, impact, defanged IOCs, and actionable mitigations."
+        ),
+        recommended_contexts=("blank", "campaign", "threat_actor", "malware", "intel_item"),
+        default_visuals=_std_visuals(process_flow=True, timeline=True, severity_chart=True),
+        sections=(
+            ReportSectionSpec("exec_summary", "Executive Summary"),
+            ReportSectionSpec("threat_actor_overview", "Threat & Actor Overview", "source_claim"),
+            ReportSectionSpec("kill_chain_flow", "Kill-Chain / Attack Flow", "analyst_assessment"),
+            ReportSectionSpec("impact_exposure", "Impact & Exposure", "analyst_assessment"),
+            ReportSectionSpec("defanged_iocs", "Defanged IOCs", "observed_fact"),
+            ReportSectionSpec("actionable_mitigations", "Actionable Mitigations"),
+        ),
+    ),
 )
 
 TEMPLATE_MAP: dict[str, ReportTemplateSpec] = {t.key: t for t in REPORT_TEMPLATES}

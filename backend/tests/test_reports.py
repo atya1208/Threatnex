@@ -102,15 +102,16 @@ def _build_client(role: str) -> tuple[TestClient, User, UserSession]:
 
 
 def test_all_16_templates_exposed_via_api() -> None:
-    assert len(REPORT_TEMPLATES) == 16
+    assert len(REPORT_TEMPLATES) == 17
     client, _, _ = _build_client("viewer")
     resp = client.get("/api/v1/reports/templates")
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data) == 16
+    assert len(data) == 17
     keys = {item["key"] for item in data}
     assert {
         "apt_assessment",
+        "plain_english_cti_briefing",
         "malware_analysis",
         "ransomware_intelligence",
         "phishing_fraud_campaign",

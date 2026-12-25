@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import io
+import re
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -30,6 +31,74 @@ from app.modules.reports.visuals import (
     render_process_flow_png,
     render_process_flow_svg,
 )
+
+_URL_OR_DOMAIN_RE = re.compile(r"(https?://[^\s<>\"')]+)", re.IGNORECASE)
+_BARE_IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+
+_TLP_BANNER_COLORS: dict[str, tuple[str, RGBColor]] = {
+    "TLP:RED": ("B91C1C", RGBColor(255, 255, 255)),
+    "TLP:AMBER:STRICT": ("D97706", RGBColor(255, 255, 255)),
+    "TLP:AMBER+STRICT": ("D97706", RGBColor(255, 255, 255)),
+    "TLP:AMBER": ("F59E0B", RGBColor(15, 23, 42)),
+    "TLP:GREEN": ("15803D", RGBColor(255, 255, 255)),
+    "TLP:CLEAR": ("E2E8F0", RGBColor(15, 23, 42)),
+    "UNCLASSIFIED": ("CBD5E1", RGBColor(15, 23, 42)),
+}
+
+
+def _format_tlp_label(raw: object) -> str:
+    val = str(raw or "tlp_amber").strip().lower()
+    if val == "tlp_amber_strict":
+        return "TLP:AMBER+STRICT"
+    if val == "unclassified":
+        return "UNCLASSIFIED"
+    return val.replace("_", ":").upper()
+
+
+def _defang_indicator(raw: str) -> str:
+    """Deterministically defang URLs and IPv4 literals so exports never carry clickable links."""
+    if not raw:
+        return ""
+    out = re.sub(r"https://", "hxxps://", raw, flags=re.IGNORECASE)
+    out = re.sub(r"http://", "hxxp://", out, flags=re.IGNORECASE)
+    if "://" in out or _BARE_IP_RE.fullmatch(out.strip()):
+        out = out.replace(".", "[.]")
+    else:
+        out = out.replace(".", "[.]")
+    return out
+
+
+def _defang_prose_urls(text: str) -> str:
+    """Defang inline http(s) URLs inside report prose/snapshots without altering ordinary dots."""
+    if not text:
+        return ""
+
+    def _repl(match: re.Match[str]) -> str:
+        token = match.group(0)
+        token = re.sub(r"^https://", "hxxps://", token, flags=re.IGNORECASE)
+        token = re.sub(r"^http://", "hxxp://", token, flags=re.IGNORECASE)
+        return token.replace(".", "[.]")
+
+    return _URL_OR_DOMAIN_RE.sub(_repl, text)
+
+
+def _set_cell_shading(cell: object, hex_color: str) -> None:
+    tc_pr = cell._tc.get_or_add_tcPr()  # type: ignore[attr-defined]
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), hex_color)
+    tc_pr.append(shd)
+
+
+def _mark_header_row(row: object) -> None:
+    tr_pr = row._tr.get_or_add_trPr()  # type: ignore[attr-defined]
+    tr_pr.append(OxmlElement("w:tblHeader"))
+
+
+def _prevent_row_split(row: object) -> None:
+    tr_pr = row._tr.get_or_add_trPr()  # type: ignore[attr-defined]
+    tr_pr.append(OxmlElement("w:cantSplit"))
 
 
 def _append_field(run: object, field_name: str) -> None:
@@ -61,10 +130,23 @@ def export_report_docx(
     section.left_margin = Mm(20)
     section.right_margin = Mm(20)
 
-    tlp = str(report.get("classification") or "tlp_amber").replace("_", ":").upper()
+    tlp = _format_tlp_label(report.get("classification"))
     rpt_num = str(report.get("report_number") or "TNX-RPT")
     status_str = str(report.get("workflow_status") or "draft").upper()
     ver = int(report.get("version_number") or 1)
+
+    # Shaded, color-coded TLP banner strip at top of Page 1 (unlocked & editable)
+    bg_hex, fg_rgb = _TLP_BANNER_COLORS.get(tlp, _TLP_BANNER_COLORS["TLP:AMBER"])
+    banner_tbl = doc.add_table(rows=1, cols=1)
+    banner_cell = banner_tbl.cell(0, 0)
+    _set_cell_shading(banner_cell, bg_hex)
+    _prevent_row_split(banner_tbl.rows[0])
+    banner_p = banner_cell.paragraphs[0]
+    banner_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    banner_r = banner_p.add_run(f"{tlp}  —  HANDLING NOTICE  |  {rpt_num} v{ver}")
+    banner_r.bold = True
+    banner_r.font.size = Pt(10)
+    banner_r.font.color.rgb = fg_rgb
 
     # Running Header
     header_p = section.header.paragraphs[0]
@@ -122,9 +204,10 @@ def export_report_docx(
     vis_cfg = dict(report.get("visuals_config") or {})
     vis = build_visuals_data(sections=sections, evidence_links=evidence, visuals_config=vis_cfg)
 
-    if vis_cfg.get("show_process_flow", True):
-        doc.add_heading("Linear Analysis Flow", level=2)
-        flow_png = render_process_flow_png(list(vis["process_flow_nodes"]), style=visual_style)
+    flow_nodes = list(vis["process_flow_nodes"])
+    if vis_cfg.get("show_process_flow", True) and flow_nodes:
+        doc.add_heading("Kill-Chain / Linear Process Flow", level=2)
+        flow_png = render_process_flow_png(flow_nodes, style=visual_style)
         doc.add_picture(io.BytesIO(flow_png), width=Mm(168))
 
     if vis_cfg.get("show_source_coverage", True):
@@ -164,20 +247,33 @@ def export_report_docx(
                 doc.add_paragraph(f"Notes: {art['notes']}")
 
     # Defanged IOC Annexure
-    ioc_rows = [e for e in evidence if e.get("defanged_indicator_snapshot")]
+    ioc_rows = [
+        e for e in evidence if e.get("defanged_indicator_snapshot") or e.get("entity_type") == "ioc"
+    ]
     doc.add_heading("Annexure A — Defanged Indicators of Compromise", level=1)
     if not ioc_rows:
         doc.add_paragraph("No defanged IOC indicators attached.")
     else:
         ioc_tbl = doc.add_table(rows=1, cols=4)
         ioc_tbl.style = "Table Grid"
+        _mark_header_row(ioc_tbl.rows[0])
+        _prevent_row_split(ioc_tbl.rows[0])
         for i, h in enumerate(["Citation", "Defanged Indicator", "Source", "Epistemic"]):
             ioc_tbl.rows[0].cells[i].text = h
         for e in ioc_rows:
-            row = ioc_tbl.add_row().cells
+            raw_ind = str(e.get("defanged_indicator_snapshot") or e.get("title_snapshot") or "")
+            safe_ind = (
+                _defang_indicator(raw_ind)
+                if not e.get("defanged_indicator_snapshot")
+                or re.search(r"https?://", raw_ind, flags=re.IGNORECASE)
+                else raw_ind
+            )
+            tr = ioc_tbl.add_row()
+            _prevent_row_split(tr)
+            row = tr.cells
             row[0].text = str(e.get("citation_key") or "")
-            row[1].text = str(e.get("defanged_indicator_snapshot") or "")
-            row[2].text = str(e.get("source_name_snapshot") or "")
+            row[1].text = safe_ind
+            row[2].text = _defang_prose_urls(str(e.get("source_name_snapshot") or ""))
             row[3].text = str(e.get("epistemic_label") or "")
 
     # Evidence & Provenance Appendix
@@ -187,14 +283,18 @@ def export_report_docx(
     else:
         ev_tbl = doc.add_table(rows=1, cols=5)
         ev_tbl.style = "Table Grid"
+        _mark_header_row(ev_tbl.rows[0])
+        _prevent_row_split(ev_tbl.rows[0])
         for i, h in enumerate(["Key", "Type", "Title / Snapshot", "Source", "Observed"]):
             ev_tbl.rows[0].cells[i].text = h
         for e in evidence:
-            row = ev_tbl.add_row().cells
+            tr = ev_tbl.add_row()
+            _prevent_row_split(tr)
+            row = tr.cells
             row[0].text = str(e.get("citation_key") or "")
             row[1].text = str(e.get("entity_type") or "")
-            row[2].text = str(e.get("title_snapshot") or "")
-            row[3].text = str(e.get("source_name_snapshot") or "")
+            row[2].text = _defang_prose_urls(str(e.get("title_snapshot") or ""))
+            row[3].text = _defang_prose_urls(str(e.get("source_name_snapshot") or ""))
             row[4].text = str(e.get("observed_at_snapshot") or "Not Provided")
 
     out = io.BytesIO()
@@ -317,8 +417,8 @@ def export_report_pdf(
                 [
                     str(e.get("citation_key") or ""),
                     str(e.get("entity_type") or ""),
-                    str(e.get("title_snapshot") or "")[:60],
-                    str(e.get("source_name_snapshot") or "")[:28],
+                    _defang_prose_urls(str(e.get("title_snapshot") or ""))[:60],
+                    _defang_prose_urls(str(e.get("source_name_snapshot") or ""))[:28],
                     str(e.get("observed_at_snapshot") or "Not Provided")[:20],
                 ]
             )
@@ -355,7 +455,7 @@ def export_report_html(
     accent = "#0F766E" if visual_style == "color_ops" else "#111827"
     title = html.escape(str(report.get("title") or "Threat Report"))
     rpt_num = html.escape(str(report.get("report_number") or "TNX-RPT"))
-    tlp = html.escape(str(report.get("classification") or "tlp_amber").replace("_", ":").upper())
+    tlp = html.escape(_format_tlp_label(report.get("classification")))
     status_str = html.escape(str(report.get("workflow_status") or "draft").upper())
     ver = int(report.get("version_number") or 1)
 
@@ -393,8 +493,8 @@ def export_report_html(
             "<tr>"
             f"<td>{html.escape(str(e.get('citation_key') or ''))}</td>"
             f"<td>{html.escape(str(e.get('entity_type') or ''))}</td>"
-            f"<td>{html.escape(str(e.get('title_snapshot') or ''))}</td>"
-            f"<td>{html.escape(str(e.get('source_name_snapshot') or ''))}</td>"
+            f"<td>{html.escape(_defang_prose_urls(str(e.get('title_snapshot') or '')))}</td>"
+            f"<td>{html.escape(_defang_prose_urls(str(e.get('source_name_snapshot') or '')))}</td>"
             f"<td>{html.escape(str(e.get('observed_at_snapshot') or 'Not Provided'))}</td>"
             "</tr>"
         )
