@@ -63,6 +63,33 @@ export function AssetsView({ currentUser, csrfToken }: ViewProps) {
     setMatchHits((res.matches ?? []).map((m) => `${m.asset_code}: ${m.matched_value}`));
   }
 
+  async function handleExportCsv() {
+    try {
+      setError(null);
+      const resp = await fetch("/api/v1/assets/export", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+        },
+        body: JSON.stringify({ export_format: "csv" }),
+      });
+      if (!resp.ok) throw new Error(`Asset export failed (HTTP ${resp.status}).`);
+      const text = await resp.text();
+      const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "threatnex-watchlist.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Asset export failed.");
+    }
+  }
+
   return (
     <section className="space-y-5">
       <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
@@ -101,6 +128,9 @@ export function AssetsView({ currentUser, csrfToken }: ViewProps) {
           <input value={matchInput} onChange={(e) => setMatchInput(e.target.value)} placeholder="Comma-separated IOCs to test match" className="min-w-48 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono-ioc text-xs text-slate-100" />
           <button type="button" onClick={() => void handleMatch()} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-medium text-amber-200 hover:bg-amber-500/25">
             <Search className="h-3.5 w-3.5" /> Test Match
+          </button>
+          <button type="button" onClick={() => void handleExportCsv()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700">
+            Export Offline CSV
           </button>
         </div>
       </div>

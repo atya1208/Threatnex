@@ -11,6 +11,28 @@ export default defineConfig({
           if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) {
             return "react-vendor";
           }
+          if (id.includes("node_modules/three/build/three.core")) {
+            return "vendor-three-core";
+          }
+          if (id.includes("node_modules/three")) {
+            return "vendor-three";
+          }
+          if (
+            id.includes("node_modules/recharts") ||
+            id.includes("node_modules/d3-") ||
+            id.includes("node_modules/victory-vendor") ||
+            id.includes("node_modules/decimal.js-light") ||
+            id.includes("node_modules/es-toolkit") ||
+            id.includes("node_modules/@reduxjs/toolkit")
+          ) {
+            return "vendor-charts";
+          }
+          if (id.includes("node_modules/lucide-react")) {
+            return "vendor-icons";
+          }
+          if (id.includes("node_modules/")) {
+            return "vendor-misc";
+          }
           if (
             id.includes("/features/vulnerabilities/") ||
             id.includes("/features/campaigns/") ||

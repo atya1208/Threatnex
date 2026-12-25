@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -35,6 +36,7 @@ from app.modules.assets.schemas import (
     WatchlistHitResponse,
 )
 from app.modules.auth.dependencies import get_auth_db_session
+from app.modules.reports.briefing_export import render_defanged_watchlist_csv
 from app.modules.users.audit import record_audit_event
 from app.modules.users.granular_rbac import can_access_record, has_module_action
 from app.modules.users.rbac import Permission, require_permission
@@ -694,3 +696,77 @@ def delete_asset(
     )
     db.commit()
     return Response(status_code=204)
+
+
+class AssetExportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    export_format: str = Field(default="csv", pattern="^(csv|json)$")
+
+
+@router.post("/export")
+def export_assets_offline(
+    payload: AssetExportRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> Response:
+    """Export org-scoped watchlist assets as air-gapped CSV (formula-safe) or JSON."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    if not has_module_action(db, user, "collection", "export"):
+        raise HTTPException(status_code=403, detail="Missing collection:export permission.")
+    _bind_context(db, user)
+
+    rows = (
+        db.execute(
+            select(OrgAsset)
+            .where(OrgAsset.organization_id == user.organization_id)
+            .order_by(OrgAsset.asset_code.asc())
+        )
+        .scalars()
+        .all()
+    )
+    serialized = [
+        {
+            "asset_code": r.asset_code,
+            "asset_type": r.asset_type,
+            "value": r.value,
+            "criticality": r.criticality,
+            "geo_tier": getattr(r, "geo_tier", "P3_GLOBAL"),
+            "owner_team": r.owner_team or "",
+        }
+        for r in rows
+    ]
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="assets.exported",
+        target_type="org_asset",
+        target_id=str(user.organization_id),
+        details={"format": payload.export_format, "row_count": len(serialized)},
+    )
+    db.commit()
+
+    if payload.export_format == "json":
+        import json
+
+        return Response(
+            content=json.dumps({"items": serialized}, indent=2),
+            media_type="application/json",
+            headers={
+                "Content-Disposition": 'attachment; filename="threatnex-watchlist.json"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    csv_text = render_defanged_watchlist_csv(serialized)
+    return Response(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="threatnex-watchlist.csv"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

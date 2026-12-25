@@ -4,6 +4,7 @@ from collections import Counter
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,11 @@ from app.db.models import (
 )
 from app.db.rls import set_tenant_context
 from app.modules.auth.dependencies import get_auth_db_session, require_csrf
+from app.modules.reports.briefing_export import (
+    DEFAULT_ATTRIBUTION_CAVEAT,
+    render_linear_bw_kill_chain_svg,
+    render_plain_english_briefing_docx,
+)
 from app.modules.reports.schemas import (
     Classification,
     ReportCounts,
@@ -49,6 +55,7 @@ from app.modules.reports.service import (
 from app.modules.reports.templates import REPORT_TEMPLATES
 from app.modules.reports.visuals import build_visuals_data
 from app.modules.users.audit import record_audit_event
+from app.modules.users.granular_rbac import can_access_record
 from app.modules.users.rbac import Permission, require_permission
 
 router = APIRouter(prefix="/reports", tags=["Report Studio & Export"])
@@ -504,3 +511,204 @@ def post_report_export(
             "default-src 'none'; style-src 'unsafe-inline'; img-src data:;"
         )
     return Response(content=content, media_type=media_type, headers=headers)
+
+
+class PlainEnglishDocxExportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    geo_tier: str = Field(default="P1_INDIA", pattern="^(P1_INDIA|P2_NEIGHBOURS|P3_GLOBAL)$")
+    include_amber: bool = False
+    include_red: bool = False
+
+
+class KillChainSvgExportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    steps: list[str] = Field(default_factory=list, max_length=8)
+
+
+@router.post("/{report_id}/export-docx")
+def post_report_plain_english_docx(
+    report_id: UUID,
+    payload: PlainEnglishDocxExportRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> Response:
+    """Export an unlocked, editable plain-English CTI briefing DOCX (read-only on approved)."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    if payload.include_red:
+        raise HTTPException(
+            status_code=403,
+            detail="TLP:RED records are hard-blocked from briefing DOCX export.",
+        )
+    _bind_context(db, user)
+    report = _get_org_report(db, user.organization_id, report_id)
+    if not can_access_record(
+        db,
+        user,
+        organization_id=user.organization_id,
+        entity_type="threat_report",
+        entity_id=report.id,
+        owner_user_id=getattr(report, "author_user_id", None),
+        visibility=str(getattr(report, "visibility", None) or "org_wide"),
+        require_edit=False,
+    ):
+        raise HTTPException(status_code=404, detail="Report not found.")
+
+    cls = str(getattr(report, "classification", "unclassified") or "unclassified").lower()
+    if cls == "tlp_red":
+        raise HTTPException(
+            status_code=403,
+            detail="TLP:RED reports are hard-blocked from briefing DOCX export.",
+        )
+    if cls in ("tlp_amber", "tlp_amber_strict") and not payload.include_amber:
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit consent (include_amber=true) is required for TLP:AMBER export.",
+        )
+
+    ev_rows = list(
+        db.execute(
+            select(ReportEvidenceLink)
+            .where(ReportEvidenceLink.report_id == report.id)
+            .order_by(ReportEvidenceLink.citation_key.asc())
+        )
+        .scalars()
+        .all()
+    )
+    sections = list(getattr(report, "sections", None) or [])
+    exec_summary = ""
+    findings: list[str] = []
+    gaps: list[str] = []
+    actions: list[str] = []
+    for sec in sections:
+        if not isinstance(sec, dict) or not sec.get("enabled", True):
+            continue
+        heading = str(sec.get("heading") or sec.get("title") or "").lower()
+        body = str(sec.get("body") or sec.get("content") or "").strip()
+        if not body:
+            continue
+        if "summary" in heading and not exec_summary:
+            exec_summary = body
+        elif "gap" in heading:
+            gaps.append(body)
+        elif "recommend" in heading or "action" in heading:
+            actions.append(body)
+        else:
+            findings.append(body)
+
+    excluded_tlp = 0
+    ev_refs: list[dict[str, object]] = []
+    ioc_rows: list[dict[str, object]] = []
+    for ev in ev_rows:
+        ev_cls = str(getattr(ev, "classification", None) or cls).lower()
+        if ev_cls == "tlp_red" or (
+            ev_cls in ("tlp_amber", "tlp_amber_strict") and not payload.include_amber
+        ):
+            excluded_tlp += 1
+            continue
+        ev_type = str(getattr(ev, "entity_type", None) or "record")
+        label = str(
+            getattr(ev, "title_snapshot", None)
+            or getattr(ev, "source_name_snapshot", None)
+            or ""
+        )
+        ev_refs.append(
+            {
+                "citation_key": ev.citation_key,
+                "source_type": ev_type,
+                "label": label,
+            }
+        )
+        if ev_type in ("ioc", "indicator"):
+            ioc_rows.append(
+                {
+                    "type": "indicator",
+                    "value": label,
+                    "tlp": ev_cls.replace("_", ":").upper(),
+                    "notes": f"Citation {ev.citation_key}",
+                }
+            )
+
+    conf_val = int(getattr(report, "confidence", 50) or 50)
+    conf_level = "high" if conf_val >= 75 else "medium" if conf_val >= 40 else "low"
+    docx_bytes = render_plain_english_briefing_docx(
+        title=report.title,
+        report_number=report.report_number,
+        classification=cls,
+        geo_tier=payload.geo_tier,
+        confidence_level=conf_level,
+        executive_summary=exec_summary,
+        key_findings=findings,
+        evidence_refs=ev_refs,
+        defanged_iocs=ioc_rows,
+        attribution_caveat=getattr(report, "attribution_caveat", None)
+        or DEFAULT_ATTRIBUTION_CAVEAT,
+        intelligence_gaps=gaps or None,
+        recommended_actions=actions or None,
+    )
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="report.briefing_docx_exported",
+        target_type="threat_report",
+        target_id=str(report.id),
+        details={
+            "report_number": report.report_number,
+            "geo_tier": payload.geo_tier,
+            "excluded_tlp_count": excluded_tlp,
+            "include_amber": payload.include_amber,
+        },
+    )
+    db.commit()
+    safe_num = "".join(c for c in report.report_number if c.isalnum() or c in "-_") or "briefing"
+    return Response(
+        content=docx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_num}-briefing.docx"',
+            "X-Threatnex-Excluded-TLP": str(excluded_tlp),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.post("/{report_id}/kill-chain-svg")
+def post_report_kill_chain_svg(
+    report_id: UUID,
+    payload: KillChainSvgExportRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> Response:
+    """Export a high-contrast B/W linear process SVG for offline briefings (zero CDN links)."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    report = _get_org_report(db, user.organization_id, report_id)
+    if not can_access_record(
+        db,
+        user,
+        organization_id=user.organization_id,
+        entity_type="threat_report",
+        entity_id=report.id,
+        owner_user_id=getattr(report, "author_user_id", None),
+        visibility=str(getattr(report, "visibility", None) or "org_wide"),
+        require_edit=False,
+    ):
+        raise HTTPException(status_code=404, detail="Report not found.")
+    svg = render_linear_bw_kill_chain_svg(title=report.title, steps=payload.steps)
+    safe_num = "".join(c for c in report.report_number if c.isalnum() or c in "-_") or "kill-chain"
+    return Response(
+        content=svg,
+        media_type="image/svg+xml",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_num}-kill-chain.svg"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

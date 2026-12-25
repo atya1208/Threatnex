@@ -546,6 +546,58 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
   };
 
   const isLocked = detail?.workflow_status === "approved" || detail?.workflow_status === "superseded";
+  const handleBriefingExport = async (kind: "docx" | "svg") => {
+    if (!detail || !csrfToken) return;
+    setBusy(true);
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const endpoint =
+        kind === "docx"
+          ? `${apiBaseUrl}/reports/${detail.id}/export-docx`
+          : `${apiBaseUrl}/reports/${detail.id}/kill-chain-svg`;
+      const resp = await globalThis.fetch(endpoint, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        body: JSON.stringify(
+          kind === "docx"
+            ? { geo_tier: "P1_INDIA", include_amber: false }
+            : { steps: ["1. Intake", "2. Triage", "3. Hunt", "4. Assess", "5. Report"] }
+        ),
+      });
+      if (!resp.ok) {
+        const body = (await resp.json().catch(() => null)) as { detail?: string } | null;
+        throw new Error(body?.detail || `Briefing export failed (HTTP ${resp.status}).`);
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        kind === "docx"
+          ? `${detail.report_number}-briefing.docx`
+          : `${detail.report_number}-kill-chain.svg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setNotice(
+        kind === "docx"
+          ? `Exported editable briefing ${detail.report_number}-briefing.docx.`
+          : `Exported B/W kill-chain ${detail.report_number}-kill-chain.svg.`
+      );
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Briefing export failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const canExportThis = detail
     ? canManage || detail.workflow_status === "approved"
     : false;
@@ -1139,6 +1191,26 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                           >
                             Export HTML
                           </button>
+                          {canManage && (
+                            <>
+                              <button
+                                type="button"
+                                className="action-btn action-btn-secondary action-btn-compact"
+                                onClick={() => void handleBriefingExport("docx")}
+                                disabled={busy}
+                              >
+                                Briefing DOCX
+                              </button>
+                              <button
+                                type="button"
+                                className="action-btn action-btn-secondary action-btn-compact"
+                                onClick={() => void handleBriefingExport("svg")}
+                                disabled={busy}
+                              >
+                                Kill-Chain SVG
+                              </button>
+                            </>
+                          )}
                         </>
                       ) : (
                         <span className="muted-line">
