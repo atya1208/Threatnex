@@ -190,6 +190,7 @@ class AIAssistantRunResponse(BaseModel):
     evidence_grounded: dict[str, object] | None = None
     cti_assessment: dict[str, object] | None = None
     copilot_output: dict[str, object] | None = None
+    hunting_output: dict[str, object] | None = None
     error_message: str | None
     created_at: datetime
     updated_at: datetime
@@ -233,6 +234,23 @@ class ApplyCopilotToReportResponse(BaseModel):
     workflow_status: str
     forked: bool
     sections_added: int
+
+
+class LinkToHuntRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hunt_case_id: UUID | None = None
+    title: str | None = Field(default=None, max_length=240)
+
+
+class LinkToHuntResponse(BaseModel):
+    run_id: UUID
+    hunt_case_id: UUID
+    case_code: str
+    status: str
+    created: bool
+    hypothesis_count: int
+    draft_rule_count: int
 
 
 class LocalRuntimeHealthItem(BaseModel):

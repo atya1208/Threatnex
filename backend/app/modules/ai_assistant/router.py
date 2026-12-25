@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.db.models import AIAssistantRun, AIModelRegistry, AIProviderConfig, User, UserSession
 from app.db.rls import set_tenant_context
 from app.modules.ai_assistant.copilot import apply_copilot_to_report
+from app.modules.ai_assistant.hunting_builder import link_run_to_hunt_case
 from app.modules.ai_assistant.providers import check_local_runtime_health
 from app.modules.ai_assistant.schemas import (
     AIAssistantRunResponse,
@@ -25,6 +26,8 @@ from app.modules.ai_assistant.schemas import (
     AIRunReviewRequest,
     ApplyCopilotToReportRequest,
     ApplyCopilotToReportResponse,
+    LinkToHuntRequest,
+    LinkToHuntResponse,
     LocalRuntimeHealthItem,
     SendToReportRequest,
     SendToReportResponse,
@@ -129,6 +132,12 @@ def _run_to_response(row: AIAssistantRun) -> AIAssistantRunResponse:
             row.structured_output.get("copilot_output")  # type: ignore[arg-type]
             if isinstance(row.structured_output, dict)
             and isinstance(row.structured_output.get("copilot_output"), dict)
+            else None
+        ),
+        hunting_output=(
+            row.structured_output.get("hunting_output")  # type: ignore[arg-type]
+            if isinstance(row.structured_output, dict)
+            and isinstance(row.structured_output.get("hunting_output"), dict)
             else None
         ),
         error_message=row.error_message,
@@ -365,6 +374,44 @@ def post_apply_copilot_to_report(
         workflow_status=report.workflow_status,
         forked=forked,
         sections_added=sections_added,
+    )
+
+
+@router.post("/runs/{run_id}/link-to-hunt", response_model=LinkToHuntResponse)
+def post_link_to_hunt(
+    run_id: UUID,
+    payload: LinkToHuntRequest,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> LinkToHuntResponse:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    run = db.execute(
+        select(AIAssistantRun)
+        .where(AIAssistantRun.id == run_id)
+        .where(AIAssistantRun.organization_id == user.organization_id)
+    ).scalar_one_or_none()
+    if run is None:
+        raise HTTPException(status_code=404, detail="AI assistant run not found.")
+    case, created, hyp_count, draft_count = link_run_to_hunt_case(
+        db,
+        org_id=user.organization_id,
+        actor_user=user,
+        run=run,
+        hunt_case_id=payload.hunt_case_id,
+        title=payload.title,
+    )
+    return LinkToHuntResponse(
+        run_id=run.id,
+        hunt_case_id=case.id,
+        case_code=case.case_code,
+        status=case.status,
+        created=created,
+        hypothesis_count=hyp_count,
+        draft_rule_count=draft_count,
     )
 
 

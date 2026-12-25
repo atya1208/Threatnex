@@ -200,7 +200,7 @@ def test_apply_to_mutable_draft_approved_409_and_fork_v2() -> None:
         ),
         transport=httpx.MockTransport(_down),
     )
-    assert run.prompt_version == "v1.2.5"
+    assert run.prompt_version == "v1.2.6"
     assert isinstance(run.structured_output.get("copilot_output"), dict)
 
     # Viewer denied (403)

@@ -7,6 +7,8 @@ import { CtiAssessmentPanel } from "./CtiAssessmentPanel";
 import type { CtiAssessmentData } from "./CtiAssessmentPanel";
 import { EvidenceGroundedPanel } from "./EvidenceGroundedPanel";
 import type { EvidenceGroundedData } from "./EvidenceGroundedPanel";
+import { HuntingHypothesisPanel } from "./HuntingHypothesisPanel";
+import type { HuntingHypothesisOutputData } from "./HuntingHypothesisPanel";
 import { ReportCopilotPanel } from "./ReportCopilotPanel";
 import type { CopilotOutputData } from "./ReportCopilotPanel";
 import { RuntimeHealthRegistryPanel } from "./RuntimeHealthRegistryPanel";
@@ -97,6 +99,7 @@ interface AIRunItem {
   evidence_grounded?: EvidenceGroundedData | null;
   cti_assessment?: CtiAssessmentData | null;
   copilot_output?: CopilotOutputData | null;
+  hunting_output?: HuntingHypothesisOutputData | null;
   error_message: string | null;
   created_at: string;
 }
@@ -971,6 +974,15 @@ export function AiAssistantView({ currentUser, csrfToken }: AiAssistantViewProps
                           runId={run.id}
                           data={run.copilot_output}
                           reports={draftReports}
+                          canMutate={canMutate}
+                          csrfToken={csrfToken}
+                        />
+                      )}
+
+                      {run.hunting_output && (
+                        <HuntingHypothesisPanel
+                          runId={run.id}
+                          data={run.hunting_output}
                           canMutate={canMutate}
                           csrfToken={csrfToken}
                         />
