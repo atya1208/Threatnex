@@ -123,6 +123,20 @@ def change_user_role(
     if old_role == new_role:
         return target, 0
 
+    # Section 17 anti-escalation guards
+    if actor.id == target.id and ROLE_RANK.get(new_role, 0) > ROLE_RANK.get(old_role, 0):
+        raise UserMgmtError(
+            403,
+            "SELF_ESCALATION_BLOCKED",
+            "Users cannot elevate their own role.",
+        )
+    if getattr(target, "is_super_admin", False) and not getattr(actor, "is_super_admin", False):
+        raise UserMgmtError(
+            403,
+            "SUPER_ADMIN_REQUIRED",
+            "Only the designated Super Admin can modify the Super Admin account.",
+        )
+
     if old_role == "admin" and target.is_active and new_role != "admin" and len(admin_ids) <= 1:
         raise UserMgmtError(
             409,
@@ -173,6 +187,17 @@ def change_user_status(
     if target.is_active == is_active:
         return target, 0
 
+    if (
+        not is_active
+        and getattr(target, "is_super_admin", False)
+        and not getattr(actor, "is_super_admin", False)
+    ):
+        raise UserMgmtError(
+            403,
+            "SUPER_ADMIN_REQUIRED",
+            "Only the designated Super Admin can deactivate the Super Admin account.",
+        )
+
     if not is_active and target.role == "admin" and target.is_active and len(admin_ids) <= 1:
         raise UserMgmtError(
             409,
@@ -193,6 +218,58 @@ def change_user_status(
         target_type="user",
         target_id=str(target.id),
         details={"is_active": is_active, "sessions_revoked": revoked_count},
+    )
+    db.commit()
+    return target, revoked_count
+
+
+def transfer_super_admin(
+    db: Session,
+    *,
+    actor: User,
+    target_user_id: UUID,
+) -> tuple[User, int]:
+    """Atomic, explicitly audited Super Admin transfer (FOR UPDATE, current SA only)."""
+    if actor.organization_id is None:
+        raise UserMgmtError(403, "TENANT_REQUIRED", "Organization context required.")
+    if not getattr(actor, "is_super_admin", False):
+        raise UserMgmtError(
+            403,
+            "SUPER_ADMIN_REQUIRED",
+            "Only the current Super Admin can transfer Super Admin ownership.",
+        )
+    if actor.id == target_user_id:
+        raise UserMgmtError(409, "SAME_TARGET", "Target is already the designated Super Admin.")
+
+    org_id = actor.organization_id
+    set_tenant_context(db, org_id, actor_user_id=actor.id, actor_role=actor.role)
+
+    current_sa = _get_org_user_for_update(db, org_id, actor.id)
+    target = _get_org_user_for_update(db, org_id, target_user_id)
+    if current_sa is None or not getattr(current_sa, "is_super_admin", False):
+        raise UserMgmtError(
+            403, "SUPER_ADMIN_REQUIRED", "Caller is no longer the designated Super Admin."
+        )
+    if target is None or not target.is_active:
+        raise UserMgmtError(404, "USER_NOT_FOUND", "Active target organization member not found.")
+
+    current_sa.is_super_admin = False
+    target.is_super_admin = True
+    target.role = "admin"
+    revoked_count = revoke_all_user_sessions(db, current_sa.id, revoked_at=_utcnow())
+
+    record_audit_event(
+        db,
+        organization_id=org_id,
+        actor_user_id=actor.id,
+        action="user.super_admin_transferred",
+        target_type="user",
+        target_id=str(target.id),
+        details={
+            "previous_super_admin_id": str(current_sa.id),
+            "new_super_admin_id": str(target.id),
+            "sessions_revoked": revoked_count,
+        },
     )
     db.commit()
     return target, revoked_count

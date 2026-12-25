@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { AuthUser } from "../auth/types";
-import type { OrgUser, UserRole } from "./types";
+import type { CustomRoleItem, OrgUser, TeamItem, UserRole } from "./types";
 import {
   UsersApiError,
+  createOrgTeam,
+  fetchOrgRoles,
+  fetchOrgTeams,
   fetchOrgUsers,
   inviteOrgUser,
+  setUserPermissionOverride,
   updateOrgUserRole,
   updateOrgUserStatus,
+  updateRolePermissions,
 } from "./usersApi";
 
 interface UsersManagementViewProps {
@@ -22,6 +27,15 @@ type PendingAction =
 export function UsersManagementView({ currentUser, csrfToken }: UsersManagementViewProps) {
   const isMountedRef = useRef(true);
   const [members, setMembers] = useState<OrgUser[]>([]);
+  const [roles, setRoles] = useState<CustomRoleItem[]>([]);
+  const [teams, setTeams] = useState<TeamItem[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>("");
+  const [ovrUserId, setOvrUserId] = useState<string>("");
+  const [ovrModule, setOvrModule] = useState<string>("reporting");
+  const [ovrAction, setOvrAction] = useState<string>("approve");
+  const [ovrEffect, setOvrEffect] = useState<"grant" | "revoke">("revoke");
+  const [ovrReason, setOvrReason] = useState<string>("");
+  const [newTeamName, setNewTeamName] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
@@ -43,25 +57,40 @@ export function UsersManagementView({ currentUser, csrfToken }: UsersManagementV
 
   const canRead = currentUser?.role === "admin" || currentUser?.role === "analyst";
   const isAdmin = currentUser?.role === "admin";
+  const isSuperAdmin = Boolean(
+    members.find((m) => m.id === currentUser?.id)?.is_super_admin
+  );
 
   const loadMembers = useCallback(async () => {
     if (!currentUser || !canRead) {
       setMembers([]);
+      setRoles([]);
+      setTeams([]);
       return;
     }
     setLoading(true);
     setErrorMessage(null);
     try {
-      const list = await fetchOrgUsers();
+      const [list, roleList, teamList] = await Promise.all([
+        fetchOrgUsers(),
+        fetchOrgRoles().catch(() => [] as CustomRoleItem[]),
+        fetchOrgTeams().catch(() => [] as TeamItem[]),
+      ]);
       if (!isMountedRef.current) return;
-      setMembers(list);
+      setMembers(Array.isArray(list) ? list : []);
+      const safeRoles = Array.isArray(roleList) ? roleList : [];
+      setRoles(safeRoles);
+      if (safeRoles.length > 0 && !selectedRoleId) {
+        setSelectedRoleId(safeRoles[0].id);
+      }
+      setTeams(Array.isArray(teamList) ? teamList : []);
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof UsersApiError ? err.message : "Failed to load members.");
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
-  }, [currentUser, canRead]);
+  }, [currentUser, canRead, selectedRoleId]);
 
   useEffect(() => {
     void loadMembers();
@@ -210,7 +239,17 @@ export function UsersManagementView({ currentUser, csrfToken }: UsersManagementV
                   members.map((member) => (
                     <tr key={member.id}>
                       <td>
-                        <div className="mono-strong">{member.display_name ?? member.email}</div>
+                        <div className="mono-strong">
+                          {member.display_name ?? member.email}{" "}
+                          {member.is_super_admin && (
+                            <span
+                              className="tiny-pill"
+                              style={{ border: "1px solid #14b8a6", marginLeft: "0.35rem" }}
+                            >
+                              Super Admin
+                            </span>
+                          )}
+                        </div>
                         <div className="muted-line">{member.email}</div>
                       </td>
                       <td>
@@ -272,6 +311,231 @@ export function UsersManagementView({ currentUser, csrfToken }: UsersManagementV
               </tbody>
             </table>
           </div>
+
+          {roles.length > 0 && (
+            <div className="sub-card" style={{ marginTop: "1rem" }}>
+              <div className="sub-card-header">
+                <h3 className="sub-card-title">Roles &amp; Permission Matrix (Section 17)</h3>
+                <select
+                  aria-label="Inspect role permissions"
+                  className="filter-input compact-select"
+                  value={selectedRoleId}
+                  onChange={(e) => setSelectedRoleId(e.target.value)}
+                >
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.display_name} ({r.role_key})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {(() => {
+                const activeRole = roles.find((r) => r.id === selectedRoleId) ?? roles[0];
+                if (!activeRole) return null;
+                return (
+                  <div className="action-row" style={{ flexWrap: "wrap", gap: "0.35rem" }}>
+                    {activeRole.permissions.map((cell) => (
+                      <button
+                        key={`${cell.module_key}:${cell.action_key}`}
+                        type="button"
+                        disabled={!isSuperAdmin || mutating || !csrfToken}
+                        className={cell.allowed ? "tiny-pill" : "tiny-pill tiny-pill-muted"}
+                        style={{
+                          cursor: isSuperAdmin ? "pointer" : "default",
+                          opacity: cell.allowed ? 1 : 0.55,
+                        }}
+                        onClick={() => {
+                          if (!isSuperAdmin || !csrfToken) return;
+                          setMutating(true);
+                          void updateRolePermissions(
+                            activeRole.id,
+                            [{ ...cell, allowed: !cell.allowed }],
+                            csrfToken
+                          )
+                            .then((updated) => {
+                              setRoles((prev) =>
+                                prev.map((r) => (r.id === updated.id ? updated : r))
+                              );
+                              setNoticeMessage(`Updated permission cell on ${updated.display_name}.`);
+                            })
+                            .catch((err: unknown) => {
+                              setErrorMessage(
+                                err instanceof UsersApiError
+                                  ? err.message
+                                  : "Permission update failed."
+                              );
+                            })
+                            .finally(() => setMutating(false));
+                        }}
+                      >
+                        {cell.module_key}:{cell.action_key} {cell.allowed ? "✓" : "✕"}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+              {!isSuperAdmin && (
+                <p className="muted-line" style={{ marginTop: "0.4rem" }}>
+                  Read-only: only the designated Super Admin can modify role permission matrices.
+                </p>
+              )}
+            </div>
+          )}
+
+          {isAdmin && (
+            <div className="sub-card" style={{ marginTop: "1rem" }}>
+              <h3 className="sub-card-title">Per-User Grant / Revoke Override</h3>
+              <div className="action-row" style={{ flexWrap: "wrap", gap: "0.45rem" }}>
+                <select
+                  aria-label="Override target user"
+                  className="filter-input compact-select"
+                  value={ovrUserId}
+                  onChange={(e) => setOvrUserId(e.target.value)}
+                >
+                  <option value="">Select user...</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.email}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Override module"
+                  className="filter-input compact-select"
+                  value={ovrModule}
+                  onChange={(e) => setOvrModule(e.target.value)}
+                >
+                  {["collection", "analysis", "hunting", "reporting", "ai_assistant", "system"].map(
+                    (mod) => (
+                      <option key={mod} value={mod}>
+                        {mod}
+                      </option>
+                    )
+                  )}
+                </select>
+                <select
+                  aria-label="Override action"
+                  className="filter-input compact-select"
+                  value={ovrAction}
+                  onChange={(e) => setOvrAction(e.target.value)}
+                >
+                  {[
+                    "view",
+                    "create",
+                    "edit",
+                    "delete",
+                    "approve",
+                    "export",
+                    "share",
+                    "manage_users",
+                    "manage_settings",
+                  ].map((act) => (
+                    <option key={act} value={act}>
+                      {act}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Override effect"
+                  className="filter-input compact-select"
+                  value={ovrEffect}
+                  onChange={(e) => setOvrEffect(e.target.value as "grant" | "revoke")}
+                >
+                  <option value="revoke">revoke</option>
+                  <option value="grant">grant</option>
+                </select>
+                <input
+                  type="text"
+                  className="filter-input"
+                  placeholder="Reason (optional)"
+                  value={ovrReason}
+                  onChange={(e) => setOvrReason(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary"
+                  disabled={mutating || !ovrUserId || !csrfToken}
+                  onClick={() => {
+                    if (!ovrUserId || !csrfToken) return;
+                    setMutating(true);
+                    void setUserPermissionOverride(
+                      ovrUserId,
+                      {
+                        module_key: ovrModule,
+                        action_key: ovrAction,
+                        effect: ovrEffect,
+                        reason: ovrReason.trim() || null,
+                      },
+                      csrfToken
+                    )
+                      .then(() => {
+                        setNoticeMessage(
+                          `Applied ${ovrEffect} override (${ovrModule}:${ovrAction}).`
+                        );
+                        setOvrReason("");
+                      })
+                      .catch((err: unknown) => {
+                        setErrorMessage(
+                          err instanceof UsersApiError ? err.message : "Override failed."
+                        );
+                      })
+                      .finally(() => setMutating(false));
+                  }}
+                >
+                  Apply Override
+                </button>
+              </div>
+            </div>
+          )}
+
+          {(teams.length > 0 || isAdmin) && (
+            <div className="sub-card" style={{ marginTop: "1rem" }}>
+              <h3 className="sub-card-title">Teams ({teams.length})</h3>
+              {isAdmin && (
+                <div className="action-row" style={{ marginBottom: "0.5rem" }}>
+                  <input
+                    type="text"
+                    className="filter-input"
+                    placeholder="New team name"
+                    value={newTeamName}
+                    onChange={(e) => setNewTeamName(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="action-btn action-btn-secondary"
+                    disabled={mutating || !newTeamName.trim() || !csrfToken}
+                    onClick={() => {
+                      if (!newTeamName.trim() || !csrfToken) return;
+                      setMutating(true);
+                      void createOrgTeam(newTeamName.trim(), null, csrfToken)
+                        .then((created) => {
+                          setTeams((prev) => [...prev, created]);
+                          setNewTeamName("");
+                          setNoticeMessage(`Created team "${created.name}".`);
+                        })
+                        .catch((err: unknown) => {
+                          setErrorMessage(
+                            err instanceof UsersApiError ? err.message : "Create team failed."
+                          );
+                        })
+                        .finally(() => setMutating(false));
+                    }}
+                  >
+                    Create Team
+                  </button>
+                </div>
+              )}
+              {teams.length > 0 && (
+                <div className="action-row" style={{ flexWrap: "wrap", gap: "0.35rem" }}>
+                  {teams.map((t) => (
+                    <span key={t.id} className="tiny-pill tiny-pill-muted">
+                      {t.name} ({t.members.length})
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {isAdmin && (
             <form className="auth-form invite-block" onSubmit={(e) => void handleInvite(e)}>

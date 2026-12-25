@@ -7,6 +7,17 @@ from fastapi import Depends, HTTPException
 
 from app.db.models import User, UserSession
 from app.modules.auth.dependencies import get_current_session, require_csrf
+from app.modules.users.granular_rbac import has_module_action, resolve_effective_permissions
+
+__all__ = [
+    "Permission",
+    "ROLE_PERMISSIONS",
+    "Role",
+    "has_module_action",
+    "has_permission",
+    "require_permission",
+    "resolve_effective_permissions",
+]
 
 
 class Role(StrEnum):

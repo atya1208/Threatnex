@@ -1,5 +1,14 @@
 import { getFrontendEnv } from "../../lib/env";
-import type { InviteUserPayload, OrgUser, UserMutationResponse, UserRole } from "./types";
+import type {
+  CustomRoleItem,
+  InviteUserPayload,
+  OrgUser,
+  PermissionOverridePayload,
+  RolePermissionCell,
+  TeamItem,
+  UserMutationResponse,
+  UserRole,
+} from "./types";
 
 export class UsersApiError extends Error {
   public readonly statusCode?: number;
@@ -92,5 +101,49 @@ export function updateOrgUserStatus(
     method: "PATCH",
     headers: { "X-CSRF-Token": csrfToken },
     body: JSON.stringify({ is_active: isActive }),
+  });
+}
+
+export function fetchOrgRoles(): Promise<CustomRoleItem[]> {
+  return usersFetch<CustomRoleItem[]>("/users/roles", { method: "GET" });
+}
+
+export function updateRolePermissions(
+  roleId: string,
+  permissions: RolePermissionCell[],
+  csrfToken: string
+): Promise<CustomRoleItem> {
+  return usersFetch<CustomRoleItem>(`/users/roles/${encodeURIComponent(roleId)}/permissions`, {
+    method: "PATCH",
+    headers: { "X-CSRF-Token": csrfToken },
+    body: JSON.stringify({ permissions }),
+  });
+}
+
+export function setUserPermissionOverride(
+  userId: string,
+  payload: PermissionOverridePayload,
+  csrfToken: string
+): Promise<unknown> {
+  return usersFetch<unknown>(`/users/${encodeURIComponent(userId)}/permissions`, {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchOrgTeams(): Promise<TeamItem[]> {
+  return usersFetch<TeamItem[]>("/users/teams", { method: "GET" });
+}
+
+export function createOrgTeam(
+  name: string,
+  description: string | null,
+  csrfToken: string
+): Promise<TeamItem> {
+  return usersFetch<TeamItem>("/users/teams", {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+    body: JSON.stringify({ name, description }),
   });
 }

@@ -76,14 +76,15 @@ describe("THREATNEX M04 UsersManagementView", () => {
       target: { value: "viewer" },
     });
     expect(screen.getByRole("dialog")).toHaveTextContent("Confirm Member Change");
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    // Initial mount loads /users, /users/roles, and /users/teams (zero PATCH yet)
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
 
     // Confirm triggers CSRF-bearing PATCH and reports revoked sessions
     fireEvent.click(screen.getByRole("button", { name: "Confirm Change" }));
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("Sessions revoked: 2");
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
   });
 
   it("supports cancelling deactivation confirmation dialog without mutating", async () => {
@@ -101,6 +102,7 @@ describe("THREATNEX M04 UsersManagementView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    // Only the 3 initial GET calls occurred; no mutating request sent
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
 });
