@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { IconClose } from "../../components/ui/Icons";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -48,6 +49,9 @@ interface FeedsViewProps {
   csrfToken: string | null;
 }
 
+type FeedTab = "items" | "runs" | "sources";
+const PAGE_SIZE = 20;
+
 function safeExternalUrl(raw: string): string | null {
   try {
     const parsed = new URL(raw);
@@ -60,7 +64,7 @@ function safeExternalUrl(raw: string): string | null {
   }
 }
 
-function statusBadgeClass(status: FeedFetchRun["status"]): string {
+function statusBadgeClass(status: string): string {
   if (status === "ok") return "epistemic-badge epistemic-fact";
   if (status === "rate_limited") return "epistemic-badge epistemic-assessment";
   return "epistemic-badge epistemic-hypothesis";
@@ -89,6 +93,8 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
   const isAdmin = currentUser?.role === "admin";
   const canManageOrg = currentUser?.role === "admin" || currentUser?.role === "analyst";
 
+  const [activeTab, setActiveTab] = useState<FeedTab>("items");
+  const [page, setPage] = useState(0);
   const [items, setItems] = useState<IntelligenceItem[]>([]);
   const [runs, setRuns] = useState<FeedFetchRun[]>([]);
   const [sources, setSources] = useState<SourceSummary[]>([]);
@@ -107,6 +113,19 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
       isMountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedItem) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedItem(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedItem]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [searchQuery, sourceFilter]);
 
   const loadFeeds = useCallback(async () => {
     if (!currentUser) {
@@ -262,7 +281,15 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
       item.source_name_snapshot.toLowerCase().includes(q)
     );
   });
+  const totalPages = Math.max(1, Math.ceil(visibleItems.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages - 1);
+  const pagedItems = visibleItems.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
   const visibleRuns = runs.filter((r) => !runStatusFilter || r.status === runStatusFilter);
+  const visibleSources = sources.filter((s) => {
+    if (sourceFilter && s.id !== sourceFilter) return false;
+    if (runStatusFilter && s.last_status !== runStatusFilter) return false;
+    return true;
+  });
 
   return (
     <section className="status-card" aria-labelledby="feeds-heading">
@@ -272,8 +299,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
             Threat Feed Ingestion (M12)
           </h2>
           <p className="panel-subtitle">
-            SSRF-guarded RSS, Atom, and JSON feed ingestion with plain-text sanitization,
-            SHA-256 deduplication, provenance snapshots, and source_claim labeling.
+            SSRF-guarded RSS, Atom, and JSON feeds with SHA-256 deduplication and provenance snapshots.
           </p>
         </div>
         {currentUser && (
@@ -281,7 +307,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
             {canManageOrg && (
               <button
                 type="button"
-                className="action-btn"
+                className="btn-neon btn-neon-emerald"
                 onClick={() => void handleFetchEnabled()}
                 disabled={fetching}
               >
@@ -290,7 +316,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
             )}
             <button
               type="button"
-              className="action-btn action-btn-secondary"
+              className="btn-neon btn-neon-cyan"
               onClick={() => void loadFeeds()}
               disabled={loading}
             >
@@ -324,20 +350,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
 
       {currentUser && (
         <>
-          <div
-            className="filter-row"
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "0.6rem",
-              alignItems: "flex-end",
-              padding: "0.75rem",
-              borderRadius: "var(--radius-md)",
-              background: "var(--bg-surface-alt)",
-              border: "1px solid var(--border-subtle)",
-              backdropFilter: "var(--glass-blur)",
-            }}
-          >
+          <div className="filter-row feeds-filter-bar">
             <label className="form-field" style={{ flex: "1 1 200px" }}>
               <span>Search Intelligence</span>
               <input
@@ -380,7 +393,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
             {canManageOrg && selectedSourceObj && (
               <button
                 type="button"
-                className="action-btn action-btn-secondary"
+                className="btn-neon btn-neon-emerald"
                 disabled={fetching || !canTriggerFetch(selectedSourceObj)}
                 onClick={() => void handleFetchSingle(selectedSourceObj)}
               >
@@ -389,147 +402,301 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
             )}
           </div>
 
-          <div className="sub-card" style={{ backdropFilter: "var(--glass-blur)" }}>
-            <div className="sub-card-header">
-              <h3 className="sub-card-title">
-                Ingested Intelligence Items ({visibleItems.length})
-              </h3>
-            </div>
-            {loading && visibleItems.length === 0 ? (
-              <p className="muted-line">Loading intelligence items...</p>
-            ) : visibleItems.length === 0 ? (
-              <p className="muted-line">No intelligence items collected yet.</p>
-            ) : (
-              <div className="table-scroll" style={{ maxHeight: "460px" }}>
-                <table className="schema-table" style={{ fontSize: "12.5px" }}>
-                  <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
-                    <tr>
-                      <th>Published / Collected</th>
-                      <th>Source</th>
-                      <th>Title &amp; Summary</th>
-                      <th>Label</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleItems.map((item) => {
-                      const href = safeExternalUrl(item.canonical_url);
-                      const active = selectedItem?.id === item.id;
-                      return (
-                        <tr
-                          key={item.id}
-                          onClick={() => setSelectedItem(item)}
-                          style={{
-                            cursor: "pointer",
-                            background: active ? "var(--accent-soft)" : undefined,
-                          }}
-                        >
-                          <td style={{ whiteSpace: "nowrap", fontFamily: "var(--font-mono)" }}>
-                            <div>Published: {item.published_at ?? "Not provided"}</div>
-                            <div className="muted-line" style={{ fontSize: "11px" }}>
-                              {item.collected_at}
-                            </div>
-                          </td>
-                          <td style={{ whiteSpace: "nowrap" }}>{item.source_name_snapshot}</td>
-                          <td>
-                            {href ? (
-                              <a
-                                href={href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="mono-strong"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {item.title}
-                              </a>
-                            ) : (
-                              <span className="mono-strong">{item.title}</span>
-                            )}
-                            {item.summary && (
-                              <div className="revision-desc" style={{ marginTop: "2px" }}>
-                                {item.summary.slice(0, 180)}
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            <span className="epistemic-badge epistemic-claim">
-                              {item.epistemic_label}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <div className="feeds-tabs" role="tablist" aria-label="Feed engine sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "items"}
+              className={`about-tab-btn ${activeTab === "items" ? "about-tab-btn-active" : ""}`}
+              onClick={() => setActiveTab("items")}
+            >
+              Ingested Items <span className="tiny-pill tiny-pill-muted">{visibleItems.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "runs"}
+              className={`about-tab-btn ${activeTab === "runs" ? "about-tab-btn-active" : ""}`}
+              onClick={() => setActiveTab("runs")}
+            >
+              Fetch Runs <span className="tiny-pill tiny-pill-muted">{visibleRuns.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "sources"}
+              className={`about-tab-btn ${activeTab === "sources" ? "about-tab-btn-active" : ""}`}
+              onClick={() => setActiveTab("sources")}
+            >
+              Sources Status <span className="tiny-pill tiny-pill-muted">{visibleSources.length}</span>
+            </button>
           </div>
 
-          {selectedItem && (
-            <aside
-              className="sub-card"
-              aria-label="Selected intelligence item detail"
-              style={{
-                borderColor: "var(--accent-border)",
-                backdropFilter: "var(--glass-blur)",
-              }}
-            >
+          {activeTab === "items" && (
+            <div className="sub-card">
               <div className="sub-card-header">
-                <h3 className="sub-card-title">{selectedItem.title}</h3>
-                <button
-                  type="button"
-                  className="action-btn action-btn-secondary action-btn-compact"
-                  onClick={() => setSelectedItem(null)}
-                >
-                  Close
-                </button>
+                <h3 className="sub-card-title">
+                  Ingested Intelligence Items ({visibleItems.length})
+                </h3>
+                {visibleItems.length > PAGE_SIZE && (
+                  <div className="feeds-pagination">
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary action-btn-compact"
+                      disabled={currentPage === 0}
+                      onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    >
+                      Previous
+                    </button>
+                    <span className="muted-line mono-strong">
+                      Page {currentPage + 1} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary action-btn-compact"
+                      disabled={currentPage >= totalPages - 1}
+                      onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
               </div>
-              {selectedItem.summary && <p className="revision-desc">{selectedItem.summary}</p>}
-              <div className="revision-meta" style={{ fontFamily: "var(--font-mono)" }}>
-                Source: {selectedItem.source_name_snapshot} · Hash:{" "}
-                {selectedItem.content_hash.slice(0, 16)}… · Published:{" "}
-                {selectedItem.published_at ?? "Not provided"}
-              </div>
-            </aside>
+              {loading && pagedItems.length === 0 ? (
+                <p className="muted-line">Loading intelligence items...</p>
+              ) : pagedItems.length === 0 ? (
+                <p className="muted-line">No intelligence items collected yet.</p>
+              ) : (
+                <div className="table-scroll">
+                  <table className="schema-table" style={{ fontSize: "12.5px" }}>
+                    <thead>
+                      <tr>
+                        <th>Published / Collected</th>
+                        <th>Source</th>
+                        <th>Title &amp; Summary</th>
+                        <th>Label</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedItems.map((item) => {
+                        const href = safeExternalUrl(item.canonical_url);
+                        const active = selectedItem?.id === item.id;
+                        return (
+                          <tr
+                            key={item.id}
+                            onClick={() => setSelectedItem(item)}
+                            style={{
+                              cursor: "pointer",
+                              background: active ? "var(--accent-soft)" : undefined,
+                            }}
+                          >
+                            <td style={{ whiteSpace: "nowrap", fontFamily: "var(--font-mono)" }}>
+                              <div>Published: {item.published_at ?? "Not provided"}</div>
+                              <div className="muted-line" style={{ fontSize: "11px" }}>
+                                {item.collected_at}
+                              </div>
+                            </td>
+                            <td style={{ whiteSpace: "nowrap" }}>{item.source_name_snapshot}</td>
+                            <td>
+                              {href ? (
+                                <a
+                                  href={href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="mono-strong"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {item.title}
+                                </a>
+                              ) : (
+                                <span className="mono-strong">{item.title}</span>
+                              )}
+                              {item.summary && (
+                                <div className="revision-desc" style={{ marginTop: "2px" }}>
+                                  {item.summary.slice(0, 180)}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <span className="epistemic-badge epistemic-claim">
+                                {item.epistemic_label}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           )}
 
-          <div className="sub-card" style={{ backdropFilter: "var(--glass-blur)" }}>
-            <h3 className="sub-card-title">Fetch Runs &amp; Source Health</h3>
-            {visibleRuns.length === 0 ? (
-              <p className="muted-line">No fetch runs recorded yet.</p>
-            ) : (
-              <div className="table-scroll">
-                <table className="schema-table" style={{ fontSize: "12.5px" }}>
-                  <thead>
-                    <tr>
-                      <th>Source</th>
-                      <th>Status</th>
-                      <th>HTTP</th>
-                      <th>Fetched / Created / Skipped</th>
-                      <th>Duration</th>
-                      <th>Error (Redacted)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleRuns.map((run) => (
-                      <tr key={run.id}>
-                        <td>{sourceNameById.get(run.source_id) ?? run.source_id}</td>
-                        <td>
-                          <span className={statusBadgeClass(run.status)}>{run.status}</span>
-                        </td>
-                        <td style={{ fontFamily: "var(--font-mono)" }}>{run.http_status ?? "—"}</td>
-                        <td style={{ fontFamily: "var(--font-mono)" }}>
-                          {run.items_fetched} / {run.items_created} / {run.items_skipped}
-                        </td>
-                        <td style={{ fontFamily: "var(--font-mono)" }}>{run.duration_ms} ms</td>
-                        <td>{run.error_message ?? "—"}</td>
+          {activeTab === "runs" && (
+            <div className="sub-card">
+              <h3 className="sub-card-title">Fetch Runs &amp; Health</h3>
+              {visibleRuns.length === 0 ? (
+                <p className="muted-line">No fetch runs recorded yet.</p>
+              ) : (
+                <div className="table-scroll">
+                  <table className="schema-table" style={{ fontSize: "12.5px" }}>
+                    <thead>
+                      <tr>
+                        <th>Source</th>
+                        <th>Status</th>
+                        <th>HTTP</th>
+                        <th>Fetched / Created / Skipped</th>
+                        <th>Duration</th>
+                        <th>Error (Redacted)</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                    </thead>
+                    <tbody>
+                      {visibleRuns.map((run) => (
+                        <tr key={run.id}>
+                          <td>{sourceNameById.get(run.source_id) ?? run.source_id}</td>
+                          <td>
+                            <span className={statusBadgeClass(run.status)}>{run.status}</span>
+                          </td>
+                          <td style={{ fontFamily: "var(--font-mono)" }}>{run.http_status ?? "—"}</td>
+                          <td style={{ fontFamily: "var(--font-mono)" }}>
+                            {run.items_fetched} / {run.items_created} / {run.items_skipped}
+                          </td>
+                          <td style={{ fontFamily: "var(--font-mono)" }}>{run.duration_ms} ms</td>
+                          <td>{run.error_message ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "sources" && (
+            <div className="sub-card">
+              <h3 className="sub-card-title">Sources Status</h3>
+              {visibleSources.length === 0 ? (
+                <p className="muted-line">No sources match the active filter.</p>
+              ) : (
+                <div className="table-scroll">
+                  <table className="schema-table" style={{ fontSize: "12.5px" }}>
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Scope</th>
+                        <th>Type</th>
+                        <th>Enabled</th>
+                        <th>Last Status</th>
+                        {canManageOrg && <th>Action</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleSources.map((src) => (
+                        <tr key={src.id}>
+                          <td className="mono-strong">{src.name}</td>
+                          <td>
+                            <span className="tiny-pill tiny-pill-muted">{src.scope}</span>
+                          </td>
+                          <td style={{ fontFamily: "var(--font-mono)" }}>{src.source_type}</td>
+                          <td>{src.is_enabled ? "Yes" : "No"}</td>
+                          <td>
+                            <span className={statusBadgeClass(src.last_status)}>
+                              {src.last_status}
+                            </span>
+                          </td>
+                          {canManageOrg && (
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-neon btn-neon-emerald"
+                                style={{ padding: "0.28rem 0.62rem", fontSize: "0.74rem" }}
+                                disabled={fetching || !canTriggerFetch(src)}
+                                onClick={() => void handleFetchSingle(src)}
+                              >
+                                Fetch
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </>
+      )}
+
+      {selectedItem && (
+        <div
+          className="slide-drawer-backdrop"
+          onClick={() => setSelectedItem(null)}
+          role="presentation"
+        >
+          <aside
+            className="slide-drawer-panel bento-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Intelligence item provenance drawer"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="status-header">
+              <h3 className="sub-card-title">{selectedItem.title}</h3>
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact"
+                onClick={() => setSelectedItem(null)}
+                aria-label="Close provenance drawer"
+              >
+                <IconClose size={14} />
+                Close
+              </button>
+            </div>
+            {selectedItem.summary && <p className="revision-desc">{selectedItem.summary}</p>}
+            <dl className="compact-dl">
+              <div>
+                <dt>Source Snapshot</dt>
+                <dd>{selectedItem.source_name_snapshot}</dd>
+              </div>
+              <div>
+                <dt>Epistemic Label</dt>
+                <dd>{selectedItem.epistemic_label}</dd>
+              </div>
+              <div>
+                <dt>Published</dt>
+                <dd>{selectedItem.published_at ?? "Not provided"}</dd>
+              </div>
+              <div>
+                <dt>Collected</dt>
+                <dd>{selectedItem.collected_at}</dd>
+              </div>
+              <div>
+                <dt>SHA-256 Hash</dt>
+                <dd className="mono-strong" style={{ wordBreak: "break-all" }}>
+                  {selectedItem.content_hash}
+                </dd>
+              </div>
+              {selectedItem.raw_categories.length > 0 && (
+                <div>
+                  <dt>Categories</dt>
+                  <dd>{selectedItem.raw_categories.join(", ")}</dd>
+                </div>
+              )}
+            </dl>
+            {safeExternalUrl(selectedItem.canonical_url) && (
+              <a
+                href={safeExternalUrl(selectedItem.canonical_url) ?? "#"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-neon btn-neon-cyan"
+                style={{ alignSelf: "flex-start" }}
+              >
+                Open Source URL ↗
+              </a>
+            )}
+          </aside>
+        </div>
       )}
     </section>
   );

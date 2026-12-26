@@ -1023,6 +1023,19 @@ export function App() {
           </nav>
 
           <div className="sidebar-footer">
+            {!sidebarCollapsed && (
+              <div className="sidebar-vault-card" aria-label="Workspace security status">
+                <div className="sidebar-vault-title">
+                  <span className="sidebar-vault-dot" aria-hidden="true" />
+                  <span>RLS Vault Active</span>
+                </div>
+                <div className="sidebar-vault-sub">
+                  {currentUser
+                    ? `${currentUser.display_name || currentUser.email} · ${currentUser.role ?? "user"}`
+                    : "Sign in to unlock tenant data"}
+                </div>
+              </div>
+            )}
             <button
               type="button"
               className="action-btn action-btn-secondary action-btn-compact desktop-only-btn"

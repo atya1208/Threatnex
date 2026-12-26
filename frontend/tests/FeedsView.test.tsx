@@ -128,8 +128,24 @@ describe("M12 FeedsView", () => {
     const link = screen.getByRole("link", { name: "Critical Vulnerability Alert" });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByText("source_claim")).toBeInTheDocument();
-    expect(screen.getByText("rate_limited")).toBeInTheDocument();
     expect(screen.getByText(/Published: Not provided/i)).toBeInTheDocument();
+
+    // Open provenance slide-over drawer on row click and close with Escape
+    fireEvent.click(screen.getByText("Plain text summary."));
+    expect(
+      screen.getByRole("dialog", { name: "Intelligence item provenance drawer" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("a".repeat(64))).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Switch to Fetch Runs tab
+    fireEvent.click(screen.getByRole("tab", { name: /Fetch Runs/i }));
+    expect(screen.getByText("rate_limited")).toBeInTheDocument();
+
+    // Switch to Sources Status tab
+    fireEvent.click(screen.getByRole("tab", { name: /Sources Status/i }));
+    expect(screen.getByRole("cell", { name: "CISA Advisories" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Fetch Enabled" }));
     await waitFor(() => {

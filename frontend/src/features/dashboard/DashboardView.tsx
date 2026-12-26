@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { IconClose, IconDatabase, IconShield } from "../../components/ui/Icons";
 import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
-import { DashboardHeroCharts } from "./DashboardHeroCharts";
 import type { AuthUser } from "../auth/types";
 
 interface DashboardSummary {
@@ -86,6 +98,22 @@ interface DashboardViewProps {
   onNavigate?: (route: string) => void;
 }
 
+type DrawerType = "audit" | "schema" | null;
+
+function clampPct(part: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((part / total) * 100)));
+}
+
+function heatLevel(val: number, max: number): number {
+  if (val <= 0 || max <= 0) return 0;
+  const ratio = val / max;
+  if (ratio < 0.25) return 1;
+  if (ratio < 0.5) return 2;
+  if (ratio < 0.78) return 3;
+  return 4;
+}
+
 function QuickJump({
   label,
   route,
@@ -115,6 +143,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   >([]);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState<DrawerType>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -122,6 +151,15 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
       isMountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!drawer) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawer(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawer]);
 
   const loadSummary = useCallback(async () => {
     if (!currentUser) {
@@ -188,414 +226,574 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
     void loadSummary();
   }, [loadSummary]);
 
+  const metrics = useMemo(() => {
+    if (!data) return null;
+    const k = data.kpis;
+    const healthySources = Math.max(0, k.enabled_sources - k.failing_sources);
+
+    const ringData = [
+      { name: "Processed", value: Math.max(0, k.processed_intel_items), color: "#34d399" },
+      { name: "Pending", value: Math.max(0, k.pending_processing_items), color: "#fbbf24" },
+      { name: "CERT-In", value: Math.max(0, k.total_certin_advisories), color: "#fb7185" },
+      { name: "IOCs", value: Math.max(0, k.total_iocs), color: "#a78bfa" },
+    ];
+    const ringTotal = ringData.reduce((acc, item) => acc + item.value, 0);
+    const chartRingData =
+      ringTotal > 0 ? ringData : [{ name: "No data", value: 1, color: "rgba(148,163,184,0.22)" }];
+
+    const trendData = [
+      { stage: "Sources", value: k.enabled_sources },
+      { stage: "Intel", value: k.total_intel_items },
+      { stage: "Processed", value: k.processed_intel_items },
+      { stage: "IOCs", value: k.total_iocs },
+      { stage: "Entities", value: k.total_threat_actors + k.total_malware_families + k.total_campaigns },
+      { stage: "Hunts", value: k.total_hunt_cases },
+      { stage: "Reports", value: k.total_reports },
+    ];
+    const peakPoint = trendData.reduce(
+      (best, cur) => (cur.value > best.value ? cur : best),
+      trendData[0]
+    );
+
+    const heatRows = [
+      {
+        label: "Feed",
+        cells: [k.enabled_sources, k.total_intel_items, k.processed_intel_items, k.global_feed_items],
+      },
+      {
+        label: "IOC",
+        cells: [k.total_iocs, k.enriched_iocs, k.high_critical_iocs, k.high_risk_iocs],
+      },
+      {
+        label: "Intel",
+        cells: [k.total_threat_actors, k.total_malware_families, k.total_campaigns, k.kev_vulnerabilities],
+      },
+      {
+        label: "Ops",
+        cells: [k.open_tasks, k.active_hunt_cases, k.total_reports, k.total_detection_rules],
+      },
+    ];
+    const heatMax = Math.max(1, ...heatRows.flatMap((row) => row.cells));
+
+    const allocationBars = [
+      {
+        label: "Source Health",
+        value: `${healthySources}/${k.enabled_sources}`,
+        pct: clampPct(healthySources, k.enabled_sources),
+        color: "#34d399",
+      },
+      {
+        label: "Processing Rate",
+        value: `${k.processed_intel_items}/${k.total_intel_items}`,
+        pct: clampPct(k.processed_intel_items, k.total_intel_items),
+        color: "#22d3ee",
+      },
+      {
+        label: "IOC Enrichment",
+        value: `${k.enriched_iocs}/${k.total_iocs}`,
+        pct: clampPct(k.enriched_iocs, k.total_iocs),
+        color: "#a78bfa",
+      },
+      {
+        label: "Report Approval",
+        value: `${k.approved_reports}/${k.total_reports}`,
+        pct: clampPct(k.approved_reports, k.total_reports),
+        color: "#fb7185",
+      },
+      {
+        label: "Active Hunts",
+        value: `${k.active_hunt_cases}/${k.total_hunt_cases}`,
+        pct: clampPct(k.active_hunt_cases, k.total_hunt_cases),
+        color: "#fbbf24",
+      },
+    ];
+
+    const milestones = [
+      {
+        label: "Threat Entities & CVEs",
+        total: k.total_threat_actors + k.total_malware_families + k.total_campaigns + k.total_vulnerabilities,
+        active: k.active_threat_actors + k.active_malware_families + k.active_campaigns + k.kev_vulnerabilities,
+        color: "#a78bfa",
+      },
+      {
+        label: "Correlations Confirmed",
+        total: k.total_entity_correlations,
+        active: k.confirmed_entity_correlations,
+        color: "#22d3ee",
+      },
+      {
+        label: "Topics Converted",
+        total: k.open_recommendations + k.converted_recommendations,
+        active: k.converted_recommendations,
+        color: "#34d399",
+      },
+      {
+        label: "Providers Healthy",
+        total: k.enabled_providers,
+        active: Math.max(0, k.enabled_providers - k.degraded_providers),
+        color: "#fbbf24",
+      },
+    ];
+
+    return {
+      healthySources,
+      chartRingData,
+      ringData,
+      trendData,
+      peakPoint,
+      heatRows,
+      heatMax,
+      allocationBars,
+      milestones,
+    };
+  }, [data]);
+
   return (
-    <section className="status-card" aria-labelledby="dashboard-heading">
-      <div className="status-header">
-        <div>
-          <h2 id="dashboard-heading" className="panel-title">
-            Analyst Dashboard (M06)
-          </h2>
-          <p className="panel-subtitle">
-            Live organization-scoped KPIs, recent security activity, and database/schema health.
-            Zero simulated demo data.
-          </p>
+    <section className="bento-dashboard" aria-labelledby="dashboard-heading">
+      <div className="bento-card bento-header-card">
+        <div className="status-header bento-header-inner">
+          <div>
+            <h2 id="dashboard-heading" className="panel-title">
+              Analyst Dashboard
+            </h2>
+            <p className="panel-subtitle">
+              Live org-scoped CTI flow, analytics, and operational timeline. Zero simulated data.
+            </p>
+          </div>
+          {currentUser && data && (
+            <div className="action-row">
+              <button
+                type="button"
+                className="btn-neon btn-neon-rose"
+                onClick={() => setDrawer("audit")}
+              >
+                <IconShield size={14} />
+                <span>Audit Events</span>
+                <span className="tiny-pill tiny-pill-muted">
+                  {data.audit_restricted ? "Restricted" : data.kpis.audit_events_last_7d}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="btn-neon btn-neon-indigo"
+                onClick={() => setDrawer("schema")}
+              >
+                <IconDatabase size={14} />
+                <span>Schema Status</span>
+                <span className="tiny-pill tiny-pill-muted">
+                  {data.system.database_status}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="btn-neon btn-neon-cyan"
+                onClick={() => void loadSummary()}
+                disabled={loading}
+              >
+                {loading ? "Loading..." : "Refresh Dashboard"}
+              </button>
+            </div>
+          )}
+          {currentUser && !data && (
+            <button
+              type="button"
+              className="btn-neon btn-neon-cyan"
+              onClick={() => void loadSummary()}
+              disabled={loading}
+            >
+              {loading ? "Loading..." : "Refresh Dashboard"}
+            </button>
+          )}
         </div>
-        {currentUser && (
-          <button
-            type="button"
-            className="action-btn action-btn-secondary"
-            onClick={() => void loadSummary()}
-            disabled={loading}
-          >
-            {loading ? "Loading..." : "Refresh Dashboard"}
-          </button>
-        )}
       </div>
 
       {!currentUser && (
-        <EmptyState
-          title="Sign in required"
-          description="Sign in to view organization KPIs and recent activity."
-        />
+        <div className="bento-card">
+          <EmptyState
+            title="Sign in required"
+            description="Sign in to view organization KPIs and recent activity."
+          />
+        </div>
       )}
 
       {errorMessage && (
-        <ErrorBanner
-          title="Dashboard Error"
-          message={errorMessage}
-          onRetry={() => void loadSummary()}
-        />
+        <div className="bento-card">
+          <ErrorBanner
+            title="Dashboard Error"
+            message={errorMessage}
+            onRetry={() => void loadSummary()}
+          />
+        </div>
       )}
 
-      {loading && !data && <LoadingSkeleton rows={4} label="Loading dashboard metrics..." />}
+      {loading && !data && (
+        <div className="bento-card">
+          <LoadingSkeleton rows={4} label="Loading dashboard metrics..." />
+        </div>
+      )}
 
-      {data && (
+      {data && metrics && (
         <>
-          <DashboardHeroCharts kpis={data.kpis} onNavigate={onNavigate} />
-          <div
-            aria-label="SOC Pipeline Telemetry"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-              gap: "0.75rem",
-              marginBottom: "1rem",
-            }}
-          >
-            {[
-              { label: "Active Sources", value: data.kpis.enabled_sources, color: "#38bdf8" },
-              { label: "Ingested Intel", value: data.kpis.total_intel_items, color: "#14b8a6" },
-              { label: "High/Crit IOCs", value: data.kpis.high_critical_iocs, color: "#f97316" },
-              { label: "Live Hunts", value: data.kpis.active_hunt_cases, color: "#a78bfa" },
-            ].map((tile) => (
-              <div
-                key={tile.label}
-                style={{
-                  background: "var(--bg-surface)",
-                  backdropFilter: "var(--glass-blur)",
-                  border: "1px solid var(--border-subtle)",
-                  borderTop: `2px solid ${tile.color}`,
-                  borderRadius: "var(--radius-md)",
-                  padding: "0.7rem 0.9rem",
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: "11px",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.05em",
-                    color: "var(--text-muted)",
-                  }}
-                >
-                  {tile.label}
-                </div>
-                <div
-                  style={{
-                    fontSize: "1.45rem",
-                    fontWeight: 700,
-                    fontFamily: "var(--font-mono)",
-                    fontVariantNumeric: "tabular-nums",
-                    color: "var(--text-primary)",
-                    marginTop: "2px",
-                  }}
-                >
-                  {tile.value}
-                </div>
+          {/* Row 1: Flow & Allocation */}
+          <div className="bento-row-1" aria-label="Flow and Allocation">
+            <div className="bento-card bento-glow-emerald">
+              <div className="bento-card-head">
+                <h3 className="sub-card-title">Sources &amp; Feeds</h3>
+                <span className="tiny-pill tiny-pill-muted">M11–M14</span>
               </div>
-            ))}
-          </div>
-
-          <div className="kpi-band">
-            <div className="kpi-band-header">
-              <h3 className="kpi-band-title">Collection &amp; Freshness</h3>
+              <ul className="bento-source-list">
+                <li>
+                  <span>Enabled Sources</span>
+                  <strong className="mono-strong">{data.kpis.enabled_sources}</strong>
+                </li>
+                <li>
+                  <span>Failing Sources</span>
+                  <strong className="mono-strong text-rose-400">{data.kpis.failing_sources}</strong>
+                </li>
+                <li>
+                  <span>Stale Sources</span>
+                  <strong className="mono-strong text-amber-400">{data.kpis.stale_sources}</strong>
+                </li>
+                <li>
+                  <span>Global Feed Items</span>
+                  <strong className="mono-strong">{data.kpis.global_feed_items}</strong>
+                </li>
+                <li>
+                  <span>CERT-In Advisories</span>
+                  <strong className="mono-strong">{data.kpis.total_certin_advisories}</strong>
+                </li>
+              </ul>
               <div className="action-row">
                 <QuickJump label="Sources" route="sources" onNavigate={onNavigate} />
                 <QuickJump label="Feeds" route="feeds" onNavigate={onNavigate} />
                 <QuickJump label="CERT-In" route="certin" onNavigate={onNavigate} />
-                <QuickJump label="Global Feed" route="global-feed" onNavigate={onNavigate} />
               </div>
             </div>
-            <div className="meta-grid">
-              <div className="meta-item">
-                <dt>Total Sources</dt>
-                <dd>{data.kpis.total_sources}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Enabled Sources</dt>
-                <dd>{data.kpis.enabled_sources}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Failing Sources</dt>
-                <dd>{data.kpis.failing_sources}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Stale Sources</dt>
-                <dd>{data.kpis.stale_sources}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Intel Items</dt>
-                <dd>{data.kpis.total_intel_items}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Global Feed Items</dt>
-                <dd>{data.kpis.global_feed_items}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>CERT-In Advisories</dt>
-                <dd>{data.kpis.total_certin_advisories}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>CERT-In Crit/High</dt>
-                <dd>{data.kpis.critical_high_certin_advisories}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Processed Items</dt>
-                <dd>{data.kpis.processed_intel_items}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Pending Processing</dt>
-                <dd>{data.kpis.pending_processing_items}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Correlations</dt>
-                <dd>{data.kpis.total_correlations}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Duplicate Links</dt>
-                <dd>{data.kpis.duplicate_links}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Bookmarks</dt>
-                <dd>{data.kpis.total_bookmarks}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Archived Bookmarks</dt>
-                <dd>{data.kpis.archived_bookmarks}</dd>
-              </div>
-            </div>
-          </div>
 
-          <div className="kpi-band">
-            <div className="kpi-band-header">
-              <h3 className="kpi-band-title">IOC &amp; Risk Pipeline</h3>
-              <div className="action-row">
-                <QuickJump label="IOC Manager" route="iocs" onNavigate={onNavigate} />
-                <QuickJump label="Enrichment" route="enrichment" onNavigate={onNavigate} />
-                <QuickJump
-                  label="Risk Assessment"
-                  route="risk-assessment"
-                  onNavigate={onNavigate}
-                />
+            <div className="bento-card bento-ring-card bento-glow-cyan">
+              <div className="bento-card-head">
+                <h3 className="sub-card-title">Intelligence Allocation</h3>
+                <span className="tiny-pill">Live Ring</span>
+              </div>
+              <div className="bento-chart-box bento-ring-wrap">
+                <ResponsiveContainer width="100%" height={240} minWidth={200} minHeight={240}>
+                  <PieChart>
+                    <Pie
+                      data={metrics.chartRingData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={64}
+                      outerRadius={92}
+                      paddingAngle={3}
+                      stroke="none"
+                    >
+                      {metrics.chartRingData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "rgba(15, 23, 42, 0.92)",
+                        borderColor: "rgba(148, 163, 184, 0.3)",
+                        borderRadius: 10,
+                        fontSize: 12,
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="bento-ring-center">
+                  <span className="bento-ring-num">{data.kpis.total_intel_items}</span>
+                  <span className="bento-ring-label">Intel Items</span>
+                </div>
+              </div>
+              <div className="bento-ring-legend">
+                {metrics.ringData.map((item) => (
+                  <span key={item.name} className="bento-legend-chip">
+                    <i style={{ backgroundColor: item.color }} aria-hidden="true" />
+                    {item.name}: <strong>{item.value}</strong>
+                  </span>
+                ))}
               </div>
             </div>
-            <div className="meta-grid">
-              <div className="meta-item">
-                <dt>Total IOCs</dt>
-                <dd>{data.kpis.total_iocs}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>High/Critical IOCs</dt>
-                <dd>{data.kpis.high_critical_iocs}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Import Batches</dt>
-                <dd>{data.kpis.total_import_batches}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Warning IOCs</dt>
-                <dd>{data.kpis.warning_iocs}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Non-Routable IOCs</dt>
-                <dd>{data.kpis.non_routable_iocs}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Enriched IOCs</dt>
-                <dd>{data.kpis.enriched_iocs}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Enrichment Failures</dt>
-                <dd>{data.kpis.enrichment_failures}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>High-Risk IOCs</dt>
-                <dd>{data.kpis.high_risk_iocs}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Unknown-Risk IOCs</dt>
-                <dd>{data.kpis.unknown_risk_iocs}</dd>
-              </div>
-            </div>
-          </div>
 
-          <div className="kpi-band">
-            <div className="kpi-band-header">
-              <h3 className="kpi-band-title">Threat Entities &amp; CVEs</h3>
-              <div className="action-row">
-                <QuickJump label="Threat Actors" route="threat-actors" onNavigate={onNavigate} />
-                <QuickJump label="Malware" route="malware" onNavigate={onNavigate} />
-                <QuickJump label="Campaigns" route="campaigns" onNavigate={onNavigate} />
-                <QuickJump label="CVEs" route="vulnerabilities" onNavigate={onNavigate} />
+            <div className="bento-card bento-glow-violet">
+              <div className="bento-card-head">
+                <h3 className="sub-card-title">Pipeline Coverage</h3>
+                <span className="tiny-pill tiny-pill-muted">Progress</span>
               </div>
-            </div>
-            <div className="meta-grid">
-              <div className="meta-item">
-                <dt>Threat Actors</dt>
-                <dd>{data.kpis.total_threat_actors}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Active Threat Actors</dt>
-                <dd>{data.kpis.active_threat_actors}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Malware Families</dt>
-                <dd>{data.kpis.total_malware_families}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Active Malware</dt>
-                <dd>{data.kpis.active_malware_families}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Campaigns</dt>
-                <dd>{data.kpis.total_campaigns}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Active Campaigns</dt>
-                <dd>{data.kpis.active_campaigns}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Vulnerabilities</dt>
-                <dd>{data.kpis.total_vulnerabilities}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>KEV CVEs</dt>
-                <dd>{data.kpis.kev_vulnerabilities}</dd>
-              </div>
-            </div>
-          </div>
-
-          <div className="kpi-band">
-            <div className="kpi-band-header">
-              <h3 className="kpi-band-title">Workspace &amp; Organization</h3>
-              <div className="action-row">
-                <QuickJump label="Workspace" route="workspace" onNavigate={onNavigate} />
-                <QuickJump label="Reports" route="reports" onNavigate={onNavigate} />
-                <QuickJump label="Hunting Room" route="hunting-room" onNavigate={onNavigate} />
-                <QuickJump label="Audit Log" route="audit" onNavigate={onNavigate} />
-              </div>
-            </div>
-            <div className="meta-grid">
-              <div className="meta-item">
-                <dt>Total Users</dt>
-                <dd>{data.kpis.total_users}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Active Users</dt>
-                <dd>{data.kpis.active_users}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Active Sessions</dt>
-                <dd>{data.kpis.active_sessions}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Audit Events (7d)</dt>
-                <dd>{data.audit_restricted ? "Restricted" : data.kpis.audit_events_last_7d}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Open Tasks</dt>
-                <dd>{data.kpis.open_tasks}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>High-Priority Tasks</dt>
-                <dd>{data.kpis.high_priority_tasks}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Analyst Notes</dt>
-                <dd>{data.kpis.total_notes}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Reports</dt>
-                <dd>{data.kpis.total_reports}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Approved Reports</dt>
-                <dd>{data.kpis.approved_reports}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Hunt Cases</dt>
-                <dd>{data.kpis.total_hunt_cases}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Active Hunts</dt>
-                <dd>{data.kpis.active_hunt_cases}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Open Topics</dt>
-                <dd>{data.kpis.open_recommendations}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Converted Topics</dt>
-                <dd>{data.kpis.converted_recommendations}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Enabled Providers</dt>
-                <dd>{data.kpis.enabled_providers}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Degraded Providers</dt>
-                <dd>{data.kpis.degraded_providers}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>ATT&amp;CK Mapped</dt>
-                <dd>{data.kpis.mapped_mitre_techniques}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Entity Correlations</dt>
-                <dd>{data.kpis.total_entity_correlations}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Confirmed Correlations</dt>
-                <dd>{data.kpis.confirmed_entity_correlations}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>AI Drafts Pending</dt>
-                <dd>{data.kpis.ai_drafts_pending_review}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Local AI Status</dt>
-                <dd>
-                  <span className="tiny-pill tiny-pill-muted">{data.kpis.local_ai_status}</span>
-                </dd>
-              </div>
-              <div className="meta-item">
-                <dt>STIX/TAXII Runs</dt>
-                <dd>{data.kpis.stix_exchange_runs_total}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Unread Alerts</dt>
-                <dd>{data.kpis.unread_notifications}</dd>
-              </div>
-              <div className="meta-item">
-                <dt>Detection Rules</dt>
-                <dd>{data.kpis.total_detection_rules}</dd>
-              </div>
-            </div>
-          </div>
-
-          <div className="sub-card">
-            <div className="sub-card-header">
-              <h3 className="sub-card-title">Top Recommended Topics</h3>
-              <a
-                href="#/recommendations"
-                className="action-btn action-btn-secondary action-btn-compact"
-              >
-                View All
-              </a>
-            </div>
-            {topRecs.length === 0 ? (
-              <p className="muted-line">
-                No active topic recommendations yet. Open Topic Recommender to generate leads from
-                local intelligence.
-              </p>
-            ) : (
-              <ul className="revision-list">
-                {topRecs.map((rec) => (
-                  <li key={rec.id} className="revision-item">
-                    <div className="revision-top">
-                      <span className="tiny-pill">{rec.category}</span>
-                      <span className="tiny-pill tiny-pill-muted">
-                        Score {rec.relevance_score} · Conf {rec.confidence}%
+              <div className="bento-progress-list">
+                {metrics.allocationBars.map((bar) => (
+                  <div key={bar.label} className="bento-progress-item">
+                    <div className="bento-progress-top">
+                      <span>{bar.label}</span>
+                      <span className="mono-strong">
+                        {bar.value} ({bar.pct}%)
                       </span>
                     </div>
-                    <div className="revision-desc">{rec.title}</div>
-                  </li>
+                    <div className="bento-progress-track">
+                      <div
+                        className="bento-progress-fill"
+                        style={{ width: `${bar.pct}%`, backgroundColor: bar.color }}
+                      />
+                    </div>
+                  </div>
                 ))}
-              </ul>
-            )}
+              </div>
+            </div>
           </div>
 
-          <div className="summary-split">
-            <div className="sub-card">
-              <h3 className="sub-card-title">System &amp; Schema Status</h3>
+          {/* Row 2: 3-Column Analytics */}
+          <div className="bento-row-2" aria-label="Analytics Row">
+            <div className="bento-card">
+              <div className="bento-card-head">
+                <h3 className="sub-card-title">Pipeline Trend</h3>
+                <span className="tiny-pill">
+                  Peak: {metrics.peakPoint.stage} ({metrics.peakPoint.value})
+                </span>
+              </div>
+              <div className="bento-chart-box">
+                <ResponsiveContainer width="100%" height={240} minWidth={200} minHeight={240}>
+                  <AreaChart data={metrics.trendData} margin={{ top: 12, right: 12, left: -16, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="bentoTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#34d399" stopOpacity={0.42} />
+                        <stop offset="95%" stopColor="#22d3ee" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.14)" />
+                    <XAxis dataKey="stage" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "rgba(15, 23, 42, 0.92)",
+                        borderColor: "rgba(52, 211, 153, 0.35)",
+                        borderRadius: 10,
+                        fontSize: 12,
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="value"
+                      stroke="#34d399"
+                      strokeWidth={2.2}
+                      fill="url(#bentoTrendGrad)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="bento-card">
+              <div className="bento-card-head">
+                <h3 className="sub-card-title">Activity Heatmap Matrix</h3>
+                <span className="tiny-pill tiny-pill-muted">Live Intensity</span>
+              </div>
+              <div className="bento-heatmap">
+                {metrics.heatRows.map((row) => (
+                  <div key={row.label} className="bento-heat-row">
+                    <span className="bento-heat-label">{row.label}</span>
+                    <div className="bento-heat-cells">
+                      {row.cells.map((val, idx) => (
+                        <span
+                          key={`${row.label}-${idx}`}
+                          className={`bento-heat-cell bento-heat-${heatLevel(val, metrics.heatMax)}`}
+                          title={`${row.label}: ${val}`}
+                        >
+                          {val}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bento-card">
+              <div className="bento-card-head">
+                <h3 className="sub-card-title">Milestones &amp; Readiness</h3>
+                <span className="tiny-pill tiny-pill-muted">Stacked</span>
+              </div>
+              <div className="bento-progress-list">
+                {metrics.milestones.map((m) => {
+                  const pct = clampPct(m.active, m.total);
+                  return (
+                    <div key={m.label} className="bento-progress-item">
+                      <div className="bento-progress-top">
+                        <span>{m.label}</span>
+                        <span className="mono-strong">
+                          {m.active}/{m.total}
+                        </span>
+                      </div>
+                      <div className="bento-progress-track">
+                        <div
+                          className="bento-progress-fill"
+                          style={{ width: `${pct}%`, backgroundColor: m.color }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Row 3: Timeline Swimlane */}
+          <div className="bento-card" aria-label="Operational Timeline">
+            <div className="bento-card-head">
+              <h3 className="sub-card-title">Operational Timeline &amp; Sync Swimlane</h3>
+              <span className="tiny-pill tiny-pill-muted">Live Queue</span>
+            </div>
+            <div className="bento-timeline">
+              {[
+                {
+                  title: "Feed Syncs",
+                  detail: `${metrics.healthySources} healthy · ${data.kpis.failing_sources} failing · ${data.kpis.stale_sources} stale`,
+                  route: "sources",
+                  color: "#34d399",
+                },
+                {
+                  title: "CERT-In Alerts",
+                  detail: `${data.kpis.critical_high_certin_advisories} critical/high of ${data.kpis.total_certin_advisories}`,
+                  route: "certin",
+                  color: "#fb7185",
+                },
+                {
+                  title: "Open Hunts & Tasks",
+                  detail: `${data.kpis.active_hunt_cases} active hunts · ${data.kpis.open_tasks} open tasks`,
+                  route: "hunting-room",
+                  color: "#fbbf24",
+                },
+                {
+                  title: "AI Drafts & Topics",
+                  detail: `${data.kpis.ai_drafts_pending_review} AI drafts · ${data.kpis.open_recommendations} topics`,
+                  route: "ai-assistant",
+                  color: "#22d3ee",
+                },
+                {
+                  title: "Handovers & Rules",
+                  detail: `${data.kpis.total_detection_rules} rules · Local AI: ${data.kpis.local_ai_status}`,
+                  route: "handovers",
+                  color: "#a78bfa",
+                },
+              ].map((lane) => (
+                <button
+                  key={lane.title}
+                  type="button"
+                  className="bento-timeline-item"
+                  style={{ borderTopColor: lane.color }}
+                  onClick={() => onNavigate?.(lane.route)}
+                >
+                  <span className="bento-timeline-title" style={{ color: lane.color }}>
+                    {lane.title}
+                  </span>
+                  <span className="bento-timeline-detail">{lane.detail}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Collapsible Complete KPI Index & Top Recommended Topics */}
+          <details className="bento-card bento-details">
+            <summary className="bento-details-summary">
+              <span>Full KPI Telemetry Index &amp; Top Recommended Topics</span>
+              <span className="tiny-pill tiny-pill-muted">Expand</span>
+            </summary>
+            <div className="bento-details-body">
+              <div className="meta-grid">
+                <div className="meta-item"><dt>Total Users</dt><dd>{data.kpis.total_users}</dd></div>
+                <div className="meta-item"><dt>Active Users</dt><dd>{data.kpis.active_users}</dd></div>
+                <div className="meta-item"><dt>Active Sessions</dt><dd>{data.kpis.active_sessions}</dd></div>
+                <div className="meta-item"><dt>Audit Events (7d)</dt><dd>{data.audit_restricted ? "Restricted" : data.kpis.audit_events_last_7d}</dd></div>
+                <div className="meta-item"><dt>Open Tasks</dt><dd>{data.kpis.open_tasks}</dd></div>
+                <div className="meta-item"><dt>High-Priority Tasks</dt><dd>{data.kpis.high_priority_tasks}</dd></div>
+                <div className="meta-item"><dt>Analyst Notes</dt><dd>{data.kpis.total_notes}</dd></div>
+                <div className="meta-item"><dt>Total Sources</dt><dd>{data.kpis.total_sources}</dd></div>
+                <div className="meta-item"><dt>Intel Items</dt><dd>{data.kpis.total_intel_items}</dd></div>
+                <div className="meta-item"><dt>Processed Items</dt><dd>{data.kpis.processed_intel_items}</dd></div>
+                <div className="meta-item"><dt>Pending Processing</dt><dd>{data.kpis.pending_processing_items}</dd></div>
+                <div className="meta-item"><dt>Correlations</dt><dd>{data.kpis.total_correlations}</dd></div>
+                <div className="meta-item"><dt>Duplicate Links</dt><dd>{data.kpis.duplicate_links}</dd></div>
+                <div className="meta-item"><dt>Bookmarks</dt><dd>{data.kpis.total_bookmarks}</dd></div>
+                <div className="meta-item"><dt>Archived Bookmarks</dt><dd>{data.kpis.archived_bookmarks}</dd></div>
+                <div className="meta-item"><dt>Total IOCs</dt><dd>{data.kpis.total_iocs}</dd></div>
+                <div className="meta-item"><dt>High/Critical IOCs</dt><dd>{data.kpis.high_critical_iocs}</dd></div>
+                <div className="meta-item"><dt>Threat Actors</dt><dd>{data.kpis.total_threat_actors}</dd></div>
+                <div className="meta-item"><dt>Malware Families</dt><dd>{data.kpis.total_malware_families}</dd></div>
+                <div className="meta-item"><dt>Campaigns</dt><dd>{data.kpis.total_campaigns}</dd></div>
+                <div className="meta-item"><dt>Vulnerabilities</dt><dd>{data.kpis.total_vulnerabilities}</dd></div>
+                <div className="meta-item"><dt>KEV CVEs</dt><dd>{data.kpis.kev_vulnerabilities}</dd></div>
+                <div className="meta-item"><dt>Reports</dt><dd>{data.kpis.total_reports}</dd></div>
+                <div className="meta-item"><dt>Approved Reports</dt><dd>{data.kpis.approved_reports}</dd></div>
+                <div className="meta-item"><dt>Hunt Cases</dt><dd>{data.kpis.total_hunt_cases}</dd></div>
+                <div className="meta-item"><dt>ATT&amp;CK Mapped</dt><dd>{data.kpis.mapped_mitre_techniques}</dd></div>
+                <div className="meta-item"><dt>AI Drafts Pending</dt><dd>{data.kpis.ai_drafts_pending_review}</dd></div>
+                <div className="meta-item"><dt>STIX/TAXII Runs</dt><dd>{data.kpis.stix_exchange_runs_total}</dd></div>
+              </div>
+
+              <div className="sub-card">
+                <div className="sub-card-header">
+                  <h3 className="sub-card-title">Top Recommended Topics</h3>
+                  <a href="#/recommendations" className="action-btn action-btn-secondary action-btn-compact">
+                    View All
+                  </a>
+                </div>
+                {topRecs.length === 0 ? (
+                  <p className="muted-line">
+                    No active topic recommendations yet. Open Topic Recommender to generate leads.
+                  </p>
+                ) : (
+                  <ul className="revision-list">
+                    {topRecs.map((rec) => (
+                      <li key={rec.id} className="revision-item">
+                        <div className="revision-top">
+                          <span className="tiny-pill">{rec.category}</span>
+                          <span className="tiny-pill tiny-pill-muted">
+                            Score {rec.relevance_score} · Conf {rec.confidence}%
+                          </span>
+                        </div>
+                        <div className="revision-desc">{rec.title}</div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </details>
+        </>
+      )}
+
+      {/* On-Demand Slide-Over Drawer: Audit Events & System Schema Status */}
+      {drawer && data && (
+        <div
+          className="slide-drawer-backdrop"
+          onClick={() => setDrawer(null)}
+          role="presentation"
+        >
+          <aside
+            className="slide-drawer-panel bento-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label={drawer === "audit" ? "Recent Audit Events" : "System Schema Status"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="status-header">
+              <h3 className="sub-card-title">
+                {drawer === "audit" ? "Recent Audit Events" : "System & Schema Status"}
+              </h3>
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact"
+                onClick={() => setDrawer(null)}
+                aria-label="Close drawer"
+              >
+                <IconClose size={14} />
+                Close
+              </button>
+            </div>
+
+            {drawer === "schema" && (
               <dl className="compact-dl">
                 <div>
                   <dt>Database</dt>
@@ -617,12 +815,15 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
                   <dt>Migrations</dt>
                   <dd>{data.system.total_migrations}</dd>
                 </div>
+                <div>
+                  <dt>Version</dt>
+                  <dd>{data.system.version}</dd>
+                </div>
               </dl>
-            </div>
+            )}
 
-            <div className="sub-card">
-              <h3 className="sub-card-title">Recent Audit Events</h3>
-              {data.audit_restricted ? (
+            {drawer === "audit" &&
+              (data.audit_restricted ? (
                 <p className="muted-line">
                   Admin role required to inspect organization audit events.
                 </p>
@@ -643,10 +844,9 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
-          </div>
-        </>
+              ))}
+          </aside>
+        </div>
       )}
     </section>
   );

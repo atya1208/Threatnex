@@ -5,12 +5,20 @@
 
   /* Obsidian Glassmorphic SOC Dark (Default) */
   --bg-canvas: #070b12;
-  --bg-surface: rgba(15, 23, 42, 0.58);
-  --bg-surface-alt: rgba(11, 18, 32, 0.52);
-  --bg-elevated: rgba(30, 41, 59, 0.72);
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(148, 163, 184, 0.26);
-  --glass-blur: blur(14px);
+  --bg-surface: rgba(15, 23, 42, 0.34);
+  --bg-surface-alt: rgba(11, 18, 32, 0.3);
+  --bg-elevated: rgba(30, 41, 59, 0.48);
+  --border-subtle: rgba(148, 163, 184, 0.18);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --glass-blur: blur(10px);
+
+  /* Balanced Semantic Neon Accent Tokens */
+  --neon-cyan: #22d3ee;
+  --neon-emerald: #34d399;
+  --neon-violet: #a78bfa;
+  --neon-amber: #fbbf24;
+  --neon-rose: #fb7185;
+  --neon-indigo: #818cf8;
 
   --text-primary: #e2e8f0;
   --text-muted: #94a3b8;
@@ -93,9 +101,9 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg-canvas: #f8fafc;
-  --bg-surface: #ffffff;
-  --bg-surface-alt: #f8fafc;
-  --bg-elevated: #f1f5f9;
+  --bg-surface: rgba(255, 255, 255, 0.72);
+  --bg-surface-alt: rgba(248, 250, 252, 0.62);
+  --bg-elevated: rgba(241, 245, 249, 0.78);
   --border-subtle: #cbd5e1;
   --border-strong: #94a3b8;
 
