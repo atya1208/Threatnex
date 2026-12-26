@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getFrontendEnv } from "../../lib/env";
+import { formatAnalystTimestamp } from "../../lib/timeFormat";
 import type { AuthUser } from "../auth/types";
 
 type CampaignType =
@@ -999,8 +1000,11 @@ export function CampaignsView({ currentUser, csrfToken }: CampaignsViewProps) {
                           <span className="tiny-pill">{lnk.kill_chain_phase}</span>
                           <span className="tiny-pill tiny-pill-muted">{lnk.link_type}</span>
                           <span className="tiny-pill tiny-pill-muted">{lnk.source_name}</span>
-                          <span className="tiny-pill tiny-pill-muted">
-                            {lnk.event_at ?? "Undated"}
+                          <span
+                            className="tiny-pill tiny-pill-muted"
+                            title={lnk.event_at ?? undefined}
+                          >
+                            {lnk.event_at ? formatAnalystTimestamp(lnk.event_at) : "Undated"}
                           </span>
                           <span className="tiny-pill tiny-pill-muted">
                             {lnk.organization_id ? "Org-Private" : "Shared"}

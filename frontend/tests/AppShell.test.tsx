@@ -2,6 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app/App";
 
+vi.mock("../src/features/auth/CyberIris3D", () => ({
+  CyberIris3D: () => <div data-testid="cyber-iris-mock" />,
+}));
+
 function mockJsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,

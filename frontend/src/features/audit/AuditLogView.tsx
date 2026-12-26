@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { AuthUser } from "../auth/types";
+import { formatAnalystTimestamp } from "../../lib/timeFormat";
 import { AuditApiError, fetchAuditLogs } from "./auditApi";
 import type { AuditLogFilters, AuditLogPage } from "./types";
 
@@ -230,7 +231,9 @@ export function AuditLogView({ currentUser }: AuditLogViewProps) {
                       page.items.map((item) => (
                         <tr key={item.id}>
                           <td>
-                            <code>{item.created_at}</code>
+                            <span title={item.created_at}>
+                              {formatAnalystTimestamp(item.created_at)}
+                            </span>
                           </td>
                           <td>
                             <span className="tiny-pill">{item.action}</span>
