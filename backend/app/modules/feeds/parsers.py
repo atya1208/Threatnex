@@ -124,8 +124,36 @@ def _find_child_text(elem: ET.Element, name: str) -> str | None:
     return None
 
 
+def _extract_xml_prolog(text: str) -> str:
+    """Return XML content before the first root element so CDATA HTML isn't falsely flagged."""
+    match = re.search(r"<(?:\?|\!|[A-Za-z_])", text)
+    if not match:
+        return text
+    idx = 0
+    while idx < len(text):
+        next_open = text.find("<", idx)
+        if next_open == -1:
+            return text
+        if text.startswith("<?", next_open):
+            end_pi = text.find("?>", next_open + 2)
+            idx = end_pi + 2 if end_pi != -1 else len(text)
+            continue
+        if text.startswith("<!--", next_open):
+            end_cmt = text.find("-->", next_open + 4)
+            idx = end_cmt + 3 if end_cmt != -1 else len(text)
+            continue
+        if text.startswith("<!", next_open):
+            return text[: min(len(text), next_open + 512)]
+        return text[:next_open]
+    return text
+
+
 def _parse_xml_feed(text: str, source_url: str) -> list[ParsedFeedItem]:
-    if _FORBIDDEN_XML_DECL_RE.search(text):
+    if text[:256].lstrip().lower().startswith(("<!doctype html", "<html")):
+        raise FeedParseError("Endpoint returned HTML instead of RSS/Atom XML.")
+
+    prolog = _extract_xml_prolog(text)
+    if _FORBIDDEN_XML_DECL_RE.search(prolog):
         raise FeedParseError("Unsafe XML rejected: DOCTYPE and ENTITY declarations are forbidden.")
 
     try:
@@ -323,6 +351,8 @@ def parse_feed_payload(
         raise FeedParseError("Feed response body is empty.")
 
     ct = (content_type or "").lower()
+    if "text/html" in ct or "application/xhtml+xml" in ct:
+        raise FeedParseError("Endpoint returned HTML instead of RSS/Atom XML.")
     if source_type == "json_api" or "json" in ct or text.startswith("{"):
         return _parse_json_feed(text, source_url)
     return _parse_xml_feed(text, source_url)

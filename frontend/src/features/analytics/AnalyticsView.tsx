@@ -64,7 +64,38 @@ export function AnalyticsView() {
     return Math.max(1, ...Object.values(data.source_reliability_distribution));
   }, [data]);
 
-  const csvUrl = `${apiBase}/analytics/export.csv?window_days=${windowDays}`;
+  const [exporting, setExporting] = useState(false);
+
+  const handleExport = async (format: "csv" | "txt") => {
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await fetch(`${apiBase}/analytics/export.${format}?window_days=${windowDays}`, {
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { detail?: string } | null;
+        throw new Error(
+          body?.detail ?? `Analytics ${format.toUpperCase()} export failed (HTTP ${res.status}).`
+        );
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `threatnex-analytics-${windowDays}d.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : `Analytics ${format.toUpperCase()} export failed.`
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <section className="panel" aria-label="Advanced Analytics">
@@ -72,28 +103,37 @@ export function AnalyticsView() {
         <div>
           <h2 className="panel-title">Advanced Analytics (M42)</h2>
           <p className="panel-subtitle">
-            Real organization-scoped aggregations across intake, reliability, ATT&amp;CK, reports,
-            hunts, and AI drafts.
+            Organization-scoped trends across intake, reliability, ATT&amp;CK, reports, hunts, and
+            AI reviews.
           </p>
         </div>
         <div className="action-row">
-          {([7, 30, 90] as const).map((w) => (
-            <button
-              key={w}
-              type="button"
-              className={`action-btn action-btn-compact ${windowDays === w ? "" : "action-btn-secondary"}`}
-              onClick={() => setWindowDays(w)}
-            >
-              {w}d
-            </button>
-          ))}
-          <a
-            href={csvUrl}
+          <select
+            aria-label="Analytics timeframe"
+            value={windowDays}
+            onChange={(e) => setWindowDays(Number(e.target.value) as 7 | 30 | 90)}
+            className="filter-input"
+          >
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+          </select>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => void handleExport("csv")}
             className="action-btn action-btn-secondary action-btn-compact"
-            download={`threatnex-analytics-${windowDays}d.csv`}
           >
             Export CSV
-          </a>
+          </button>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => void handleExport("txt")}
+            className="action-btn action-btn-secondary action-btn-compact"
+          >
+            Export TXT
+          </button>
         </div>
       </div>
 

@@ -79,14 +79,16 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     // Default route is System Status
     expect(screen.getByRole("heading", { name: "System & Database Status" })).toBeInTheDocument();
 
-    // Protected route Users & Roles prompts sign-in when unauthenticated
-    fireEvent.click(screen.getByRole("button", { name: /Users & Roles/i }));
+    // Protected route Users & Roles (inside System flyout) prompts sign-in when unauthenticated
+    fireEvent.click(screen.getByRole("button", { name: /^System$/i }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Users & Roles/i }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Authentication Required" })).toBeInTheDocument();
     });
 
-    // Protected route Audit Log prompts sign-in when unauthenticated
-    fireEvent.click(screen.getByRole("button", { name: /Audit Log/i }));
+    // Protected route Audit Log (inside System flyout) prompts sign-in when unauthenticated
+    fireEvent.click(screen.getByRole("button", { name: /^System$/i }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Audit Log/i }));
     expect(screen.getByRole("alert")).toHaveTextContent("Audit Log is a protected route");
 
     // Go to Sign In button opens AuthPanel
@@ -98,5 +100,17 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     // Verify zero auth tokens stored in localStorage
     expect(globalThis.localStorage.length).toBe(1);
     expect(globalThis.localStorage.key(0)).toBe("threatnex-theme");
+
+    // Verify hover keeps flyout open, click-pin stays open on mouseLeave, and Escape closes it
+    const analysisTrigger = screen.getByRole("button", { name: /^Analysis$/i });
+    fireEvent.mouseEnter(analysisTrigger.parentElement!);
+    expect(screen.getByRole("menu", { name: /Analysis submenu/i })).toBeInTheDocument();
+
+    fireEvent.click(analysisTrigger);
+    fireEvent.mouseLeave(analysisTrigger.parentElement!);
+    expect(screen.getByRole("menu", { name: /Analysis submenu/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("menu", { name: /Analysis submenu/i })).toBeNull();
   });
 });

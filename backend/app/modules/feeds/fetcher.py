@@ -15,6 +15,7 @@ from app.modules.security.ssrf import (
 USER_AGENT = "THREATNEX/0.2"
 TIMEOUT_SECONDS = 10.0
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB hard cap
+MAX_GOV_ADVISORY_BYTES = 6 * 1024 * 1024  # 6 MiB cap for trusted cert_advisory/gov feeds
 MAX_REDIRECTS = 3
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 

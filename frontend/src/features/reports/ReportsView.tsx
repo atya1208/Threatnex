@@ -638,27 +638,29 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
 
       {currentUser && (
         <>
-          <div className="meta-grid">
-            <div className="meta-item">
-              <dt>Total Reports</dt>
-              <dd>{counts.total}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Drafts</dt>
-              <dd>{counts.draft}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>In Review</dt>
-              <dd>{counts.reviewed}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Approved</dt>
-              <dd>{counts.approved}</dd>
-            </div>
-            <div className="meta-item">
-              <dt>Exports</dt>
-              <dd>{counts.total_exports}</dd>
-            </div>
+          <div
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-slate-950/45 px-3.5 py-2 text-xs backdrop-blur-md"
+            aria-label="Report Studio summary"
+          >
+            <span className="text-slate-300">
+              Total: <strong className="text-cyan-300">{counts.total}</strong>
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="text-slate-300">
+              Draft: <strong className="text-slate-100">{counts.draft}</strong>
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="text-slate-300">
+              In Review: <strong className="text-amber-300">{counts.reviewed}</strong>
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="text-slate-300">
+              Approved: <strong className="text-emerald-300">{counts.approved}</strong>
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="text-slate-300">
+              Exports: <strong className="text-violet-300">{counts.total_exports}</strong>
+            </span>
           </div>
 
           {canManage && (

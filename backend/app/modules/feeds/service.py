@@ -10,7 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.core.logging import redact_sensitive
 from app.db.models import FeedFetchRun, IntelligenceItem, IntelligenceSource
-from app.modules.feeds.fetcher import FeedFetchError, fetch_feed_safely
+from app.modules.feeds.fetcher import (
+    MAX_GOV_ADVISORY_BYTES,
+    MAX_RESPONSE_BYTES,
+    FeedFetchError,
+    fetch_feed_safely,
+)
 from app.modules.feeds.parsers import FeedParseError, parse_feed_payload
 from app.modules.global_feed.classifier import classify_intel_item
 from app.modules.processing.normalizer import process_content
@@ -47,10 +52,14 @@ def ingest_source(
     error_message: str | None = None
 
     try:
+        byte_cap = (
+            MAX_GOV_ADVISORY_BYTES if source.category == "cert_advisory" else MAX_RESPONSE_BYTES
+        )
         fetched = fetch_feed_safely(
             source.url,
             transport=transport,
             resolver=resolver,
+            max_bytes=byte_cap,
         )
         http_status = fetched.http_status
         parsed = parse_feed_payload(

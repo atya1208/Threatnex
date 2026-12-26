@@ -238,3 +238,65 @@ def export_analytics_csv(
             "Content-Disposition": f'attachment; filename="threatnex-analytics-{safe_window}d.csv"'
         },
     )
+
+
+@router.get("/export.txt")
+def export_analytics_txt(
+    window_days: int = Query(default=30),
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.INTEL_READ)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> Response:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    safe_window = window_days if window_days in _ALLOWED_WINDOWS else 30
+    data = build_analytics_overview(db, org_id=user.organization_id, window_days=safe_window)
+
+    lines = [
+        f"THREATNEX Analytics Summary ({safe_window} days)",
+        f"Generated (UTC): {data['generated_at_utc']}",
+        "",
+        "== Daily Intake Trend ==",
+    ]
+    if data["daily_intake_trend"]:
+        for pt in data["daily_intake_trend"]:
+            lines.append(
+                f"  {pt['date']}: intel={pt['intel_items']}, "
+                f"iocs={pt['iocs']}, advisories={pt['advisories']}"
+            )
+    else:
+        lines.append("  No intake records in this window.")
+
+    lines.extend(["", "== Source Reliability (Admiralty A-F) =="])
+    for tier, count in data["source_reliability_distribution"].items():
+        lines.append(f"  {tier}: {count}")
+
+    lines.extend(["", "== Top MITRE ATT&CK Techniques =="])
+    if data["top_mitre_techniques"]:
+        for item in data["top_mitre_techniques"]:
+            lines.append(f"  {item['technique_id']}: {item['count']}")
+    else:
+        lines.append("  None mapped yet.")
+
+    lines.extend(["", "== Report Workflow Breakdown =="])
+    for k, v in data["report_workflow_breakdown"].items():
+        lines.append(f"  {k}: {v}")
+
+    lines.extend(["", "== Hunt Case Status Breakdown =="])
+    for k, v in data["hunt_case_status_breakdown"].items():
+        lines.append(f"  {k}: {v}")
+
+    lines.extend(["", "== AI Review Breakdown =="])
+    for k, v in data["ai_review_breakdown"].items():
+        lines.append(f"  {k}: {v}")
+
+    return Response(
+        content="\n".join(lines) + "\n",
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="threatnex-analytics-{safe_window}d.txt"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

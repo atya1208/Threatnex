@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import CertInAdvisory, IntelligenceItem, IntelligenceSource
@@ -101,9 +102,14 @@ def sync_certin_from_ingested_items(
             triage_status="new",
             created_by_user_id=actor_user_id,
         )
-        db.add(advisory)
-        db.flush()
-        created += 1
+        try:
+            with db.begin_nested():
+                db.add(advisory)
+                db.flush()
+            created += 1
+        except IntegrityError:
+            skipped += 1
+            continue
 
     record_audit_event(
         db,
