@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconClose } from "../../components/ui/Icons";
+import {
+  formatTimestamp,
+  isTimestampInDateRange,
+  type DisplayTimezone,
+} from "../../lib/dateTime";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -101,6 +106,11 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
   const [sourceFilter, setSourceFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [runStatusFilter, setRunStatusFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [timezone, setTimezone] = useState<DisplayTimezone>("IST");
+  const [compactDates, setCompactDates] = useState(false);
+  const [savingBookmark, setSavingBookmark] = useState(false);
   const [selectedItem, setSelectedItem] = useState<IntelligenceItem | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -125,7 +135,55 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
 
   useEffect(() => {
     setPage(0);
-  }, [searchQuery, sourceFilter]);
+  }, [searchQuery, sourceFilter, fromDate, toDate]);
+
+  const handleSaveBookmark = async (item: IntelligenceItem) => {
+    if (!csrfToken) {
+      setErrorMessage("Missing CSRF token. Sign in again to save bookmarks.");
+      return;
+    }
+    setSavingBookmark(true);
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/bookmarks`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          record_type: "intel_item",
+          intel_item_id: item.id,
+        }),
+      });
+      if (resp.status === 409) {
+        if (isMountedRef.current) setNotice(`Already bookmarked: ${item.title}`);
+        return;
+      }
+      const body = await resp.json().catch(() => null);
+      if (!resp.ok) throw new Error(extractApiError(body, resp.status));
+      if (isMountedRef.current) setNotice(`Saved to Bookmarks: ${item.title}`);
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setErrorMessage(err instanceof Error ? err.message : "Failed to save bookmark.");
+      }
+    } finally {
+      if (isMountedRef.current) setSavingBookmark(false);
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setSourceFilter("");
+    setRunStatusFilter("");
+    setFromDate("");
+    setToDate("");
+    setPage(0);
+  };
 
   const loadFeeds = useCallback(async () => {
     if (!currentUser) {
@@ -273,6 +331,8 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
   const sourceNameById = new Map(sources.map((s) => [s.id, s.name]));
   const selectedSourceObj = sources.find((s) => s.id === sourceFilter) ?? null;
   const visibleItems = items.filter((item) => {
+    const refTs = item.published_at ?? item.collected_at;
+    if (!isTimestampInDateRange(refTs, fromDate, toDate)) return false;
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -390,6 +450,51 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 <option value="ssrf_blocked">SSRF Blocked</option>
               </select>
             </label>
+            <label className="form-field" style={{ flex: "0 1 148px" }}>
+              <span>From Date</span>
+              <input
+                type="date"
+                className="filter-input"
+                aria-label="From date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+            </label>
+            <label className="form-field" style={{ flex: "0 1 148px" }}>
+              <span>To Date</span>
+              <input
+                type="date"
+                className="filter-input"
+                aria-label="To date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => setTimezone((tz) => (tz === "IST" ? "UTC" : "IST"))}
+              aria-label="Toggle display timezone"
+            >
+              {timezone}
+            </button>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => setCompactDates((c) => !c)}
+              aria-pressed={compactDates}
+            >
+              {compactDates ? "Compact Time" : "Full Time"}
+            </button>
+            {(searchQuery || sourceFilter || runStatusFilter || fromDate || toDate) && (
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact"
+                onClick={handleResetFilters}
+              >
+                Reset Filters
+              </button>
+            )}
             {canManageOrg && selectedSourceObj && (
               <button
                 type="button"
@@ -491,9 +596,18 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                             }}
                           >
                             <td style={{ whiteSpace: "nowrap", fontFamily: "var(--font-mono)" }}>
-                              <div>Published: {item.published_at ?? "Not provided"}</div>
+                              <div>
+                                Published:{" "}
+                                {formatTimestamp(item.published_at, timezone, {
+                                  compact: compactDates,
+                                  fallback: "Not provided",
+                                })}
+                              </div>
                               <div className="muted-line" style={{ fontSize: "11px" }}>
-                                {item.collected_at}
+                                {formatTimestamp(item.collected_at, timezone, {
+                                  compact: compactDates,
+                                  fallback: "—",
+                                })}
                               </div>
                             </td>
                             <td style={{ whiteSpace: "nowrap" }}>{item.source_name_snapshot}</td>
@@ -665,11 +779,21 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
               </div>
               <div>
                 <dt>Published</dt>
-                <dd>{selectedItem.published_at ?? "Not provided"}</dd>
+                <dd>
+                  {formatTimestamp(selectedItem.published_at, timezone, {
+                    compact: false,
+                    fallback: "Not provided",
+                  })}
+                </dd>
               </div>
               <div>
                 <dt>Collected</dt>
-                <dd>{selectedItem.collected_at}</dd>
+                <dd>
+                  {formatTimestamp(selectedItem.collected_at, timezone, {
+                    compact: false,
+                    fallback: "—",
+                  })}
+                </dd>
               </div>
               <div>
                 <dt>SHA-256 Hash</dt>
@@ -684,17 +808,38 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 </div>
               )}
             </dl>
-            {safeExternalUrl(selectedItem.canonical_url) && (
-              <a
-                href={safeExternalUrl(selectedItem.canonical_url) ?? "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-neon btn-neon-cyan"
-                style={{ alignSelf: "flex-start" }}
+            <div className="action-row" style={{ flexWrap: "wrap" }}>
+              {canManageOrg && (
+                <button
+                  type="button"
+                  className="btn-neon btn-neon-emerald"
+                  disabled={savingBookmark}
+                  onClick={() => void handleSaveBookmark(selectedItem)}
+                >
+                  {savingBookmark ? "Saving..." : "Save to Bookmarks"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-neon btn-neon-violet"
+                onClick={() => {
+                  setSelectedItem(null);
+                  window.location.hash = "#/hunting-room";
+                }}
               >
-                Open Source URL ↗
-              </a>
-            )}
+                Investigate in Hunting Room
+              </button>
+              {safeExternalUrl(selectedItem.canonical_url) && (
+                <a
+                  href={safeExternalUrl(selectedItem.canonical_url) ?? "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-neon btn-neon-cyan"
+                >
+                  Open Source URL ↗
+                </a>
+              )}
+            </div>
           </aside>
         </div>
       )}

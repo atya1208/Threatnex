@@ -130,14 +130,27 @@ describe("M12 FeedsView", () => {
     expect(screen.getByText("source_claim")).toBeInTheDocument();
     expect(screen.getByText(/Published: Not provided/i)).toBeInTheDocument();
 
-    // Open provenance slide-over drawer on row click and close with Escape
+    // Open provenance slide-over drawer on row click and verify Save / Investigate / Escape close
     fireEvent.click(screen.getByText("Plain text summary."));
     expect(
       screen.getByRole("dialog", { name: "Intelligence item provenance drawer" })
     ).toBeInTheDocument();
     expect(screen.getByText("a".repeat(64))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Save to Bookmarks/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Investigate in Hunting Room/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/IST/i).length).toBeGreaterThanOrEqual(1);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Toggle IST -> UTC and verify calendar filter + Reset Filters
+    fireEvent.click(screen.getByRole("button", { name: "Toggle display timezone" }));
+    expect(screen.getByRole("button", { name: "Toggle display timezone" })).toHaveTextContent(
+      "UTC"
+    );
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2027-01-01" } });
+    expect(screen.getByText("No intelligence items collected yet.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reset Filters" }));
+    expect(screen.getByText("Critical Vulnerability Alert")).toBeInTheDocument();
 
     // Switch to Fetch Runs tab
     fireEvent.click(screen.getByRole("tab", { name: /Fetch Runs/i }));
