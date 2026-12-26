@@ -42,6 +42,9 @@ import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
 import { getFrontendEnv } from "../lib/env";
 
 // Route-level code splitting for secondary feature modules
+const AboutUsView = lazy(() =>
+  import("../features/about/AboutUsView").then((m) => ({ default: m.AboutUsView }))
+);
 const AuditLogView = lazy(() =>
   import("../features/audit/AuditLogView").then((m) => ({ default: m.AuditLogView }))
 );
@@ -223,7 +226,8 @@ type RouteId =
   | "auth"
   | "users"
   | "audit"
-  | "settings";
+  | "settings"
+  | "about";
 
 interface NavItem {
   id: RouteId;
@@ -538,7 +542,7 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-const ROUTE_IDS = new Set<string>(NAV_ITEMS.map((item) => item.id));
+const ROUTE_IDS = new Set<string>([...NAV_ITEMS.map((item) => item.id), "about"]);
 
 function getInitialTheme(): ThemeMode {
   try {
@@ -787,16 +791,35 @@ export function App() {
     }
   };
 
-  const activeNav = NAV_ITEMS.find((item) => item.id === route) ?? NAV_ITEMS[0];
+  const activeNav =
+    route === "about"
+      ? {
+          id: "about" as RouteId,
+          group: "Info" as const,
+          label: "About Us",
+          protected: false,
+          subtitle: "Workflow, disclaimer & News/Media hub",
+          icon: IconShield,
+        }
+      : (NAV_ITEMS.find((item) => item.id === route) ?? NAV_ITEMS[0]);
 
   const paletteCommands = useMemo<PaletteCommand[]>(() => {
-    const routeCmds: PaletteCommand[] = NAV_ITEMS.map((item) => ({
-      id: `route-${item.id}`,
-      label: item.label,
-      subtitle: item.subtitle,
-      group: item.group,
-      onSelect: () => navigate(item.id),
-    }));
+    const routeCmds: PaletteCommand[] = [
+      ...NAV_ITEMS.map((item) => ({
+        id: `route-${item.id}`,
+        label: item.label,
+        subtitle: item.subtitle,
+        group: item.group,
+        onSelect: () => navigate(item.id),
+      })),
+      {
+        id: "route-about",
+        label: "About Us & News/Media",
+        subtitle: "CTI workflow, platform support, disclaimer & media hub",
+        group: "Info",
+        onSelect: () => navigate("about"),
+      },
+    ];
     const actionCmds: PaletteCommand[] = [
       {
         id: "action-toggle-theme",
@@ -892,6 +915,7 @@ export function App() {
               return (
                 <button
                   type="button"
+                  data-nav-accent="dashboard"
                   className={`nav-flyout-trigger ${isDashActive ? "nav-flyout-trigger-active" : ""}`}
                   aria-current={isDashActive ? "page" : undefined}
                   title="Dashboard"
@@ -920,6 +944,7 @@ export function App() {
               return (
                 <div
                   key={groupName}
+                  data-nav-accent={displayLabel.toLowerCase()}
                   className="nav-flyout-group"
                   onMouseEnter={(e) => {
                     cancelFlyoutClose();
@@ -1034,6 +1059,17 @@ export function App() {
             <div className="topbar-right">
               <button
                 type="button"
+                className={`action-btn action-btn-secondary action-btn-compact ${
+                  route === "about" ? "action-btn-active" : ""
+                }`}
+                onClick={() => navigate("about")}
+                aria-current={route === "about" ? "page" : undefined}
+              >
+                <span>About Us</span>
+              </button>
+
+              <button
+                type="button"
                 className="action-btn action-btn-secondary action-btn-compact"
                 onClick={() => setPaletteOpen(true)}
                 aria-label="Open command palette"
@@ -1070,9 +1106,32 @@ export function App() {
               </button>
 
               {currentUser && (
-                <div className="topbar-user">
-                  <span className="mono-strong">{currentUser.email}</span>
-                  {currentUser.role && <span className="tiny-pill">{currentUser.role}</span>}
+                <div className="topbar-user-wrap">
+                  <div
+                    className="topbar-user"
+                    tabIndex={0}
+                    aria-label={`Signed in as ${currentUser.display_name || currentUser.email}${currentUser.role ? `, ${currentUser.role}` : ""}`}
+                  >
+                    <span className="mono-strong">{currentUser.email}</span>
+                    {currentUser.role && <span className="tiny-pill">{currentUser.role}</span>}
+                  </div>
+                  <div className="topbar-user-tooltip" role="tooltip">
+                    <div className="tooltip-name">
+                      {currentUser.display_name || currentUser.email}
+                    </div>
+                    <div className="tooltip-meta">
+                      <span>{currentUser.email}</span>
+                      <span className="tooltip-role">
+                        {currentUser.role === "admin"
+                          ? "Administrator"
+                          : currentUser.role === "analyst"
+                            ? "CTI Analyst"
+                            : currentUser.role === "viewer"
+                              ? "Read-Only Viewer"
+                              : "Authenticated User"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1092,6 +1151,7 @@ export function App() {
           <main className="shell-content">
             <Suspense fallback={<LoadingSkeleton rows={4} label="Loading module view..." />}>
               {route === "status" && <SystemStatusPanel />}
+              {route === "about" && <AboutUsView />}
               {route === "dashboard" &&
                 (currentUser ? (
                   <DashboardView
