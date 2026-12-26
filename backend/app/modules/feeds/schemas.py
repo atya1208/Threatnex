@@ -56,3 +56,10 @@ class FeedFetchRunListResponse(BaseModel):
 class BatchFetchResponse(BaseModel):
     runs: list[FeedFetchRunResponse]
     total_sources_attempted: int
+
+
+class FeedRetentionResponse(BaseModel):
+    items_pruned: int
+    iocs_pruned: int
+    runs_pruned: int
+    dry_run: bool

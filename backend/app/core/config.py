@@ -177,6 +177,66 @@ class Settings(BaseSettings):
         ),
     )
 
+    # P0 Feed Retention / 48-hour auto-pruning configuration (0 days disables pruning)
+    feed_retention_enabled: bool = Field(
+        default=True,
+        validation_alias=AliasChoices(
+            "FEED_RETENTION_ENABLED",
+            "THREATNEX_FEED_RETENTION_ENABLED",
+            "feed_retention_enabled",
+        ),
+    )
+    feed_retention_days: int = Field(
+        default=2,
+        ge=0,
+        le=3650,
+        validation_alias=AliasChoices(
+            "FEED_RETENTION_DAYS",
+            "THREATNEX_FEED_RETENTION_DAYS",
+            "feed_retention_days",
+        ),
+    )
+    feed_retention_batch_size: int = Field(
+        default=500,
+        ge=1,
+        le=5000,
+        validation_alias=AliasChoices(
+            "FEED_RETENTION_BATCH_SIZE",
+            "THREATNEX_FEED_RETENTION_BATCH_SIZE",
+            "feed_retention_batch_size",
+        ),
+    )
+
+    # P1 Real OSINT & Shodan enrichment configuration (API keys are server-side SecretStr only)
+    shodan_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "SHODAN_API_KEY",
+            "THREATNEX_SHODAN_API_KEY",
+            "shodan_api_key",
+        ),
+    )
+    enrichment_timeout_seconds: float = Field(
+        default=10.0,
+        ge=0.5,
+        le=60.0,
+        validation_alias=AliasChoices(
+            "ENRICHMENT_TIMEOUT_SECONDS",
+            "THREATNEX_ENRICHMENT_TIMEOUT_SECONDS",
+            "enrichment_timeout_seconds",
+        ),
+    )
+    enrichment_max_retries: int = Field(
+        default=1,
+        ge=0,
+        le=5,
+        validation_alias=AliasChoices(
+            "ENRICHMENT_MAX_RETRIES",
+            "THREATNEX_ENRICHMENT_MAX_RETRIES",
+            "enrichment_max_retries",
+        ),
+    )
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         try:
             super().__init__(*args, **kwargs)

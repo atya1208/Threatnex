@@ -210,7 +210,7 @@ def upgrade() -> None:
     )
     op.execute(
         "CREATE INDEX ix_mitre_techniques_fts ON mitre_techniques USING gin ("
-        "to_tsvector('english', coalesce(external_id, '') || ' ' || "
+        "to_tsvector('english', coalesce(technique_id, '') || ' ' || "
         "coalesce(name, '') || ' ' || coalesce(description, '')))"
     )
 

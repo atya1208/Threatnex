@@ -13,12 +13,14 @@ from app.modules.feeds.schemas import (
     BatchFetchResponse,
     FeedFetchRunListResponse,
     FeedFetchRunResponse,
+    FeedRetentionResponse,
     FetchRunStatus,
     IntelligenceItemListResponse,
     IntelligenceItemResponse,
 )
 from app.modules.feeds.service import ingest_source
 from app.modules.users.rbac import Permission, Role, require_permission
+from app.services.feed_retention import prune_feed_data
 
 router = APIRouter(prefix="/feeds", tags=["Feed Ingestion"])
 
@@ -244,3 +246,19 @@ def trigger_fetch_enabled(
         runs.append(_run_to_response(run))
 
     return BatchFetchResponse(runs=runs, total_sources_attempted=len(runs))
+
+
+@router.post("/retention/prune", response_model=FeedRetentionResponse)
+def prune_expired_feed_data(
+    dry_run: bool = Query(default=False),  # noqa: B008
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.USERS_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> FeedRetentionResponse:
+    """Admin-only retention prune for expired unreferenced items, stale IOCs, and fetch runs."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    result = prune_feed_data(db, organization_id=user.organization_id, dry_run=dry_run)
+    return FeedRetentionResponse(**result)
