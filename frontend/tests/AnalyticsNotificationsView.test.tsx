@@ -43,7 +43,7 @@ describe("AnalyticsView & NotificationsView", () => {
     expect(await screen.findByText("T1059")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Daily intelligence intake/i })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Source reliability/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Export CSV" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
   });
 
   it("renders notifications, evaluates, and hides admin rule form for viewers", async () => {

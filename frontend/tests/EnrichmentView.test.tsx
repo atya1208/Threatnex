@@ -59,14 +59,17 @@ describe("M22 EnrichmentView", () => {
 
   it("prompts sign-in when unauthenticated", () => {
     render(<EnrichmentView currentUser={null} csrfToken={null} />);
-    expect(screen.getByText(/Sign in to run passive IOC enrichment/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sign in to run IOC enrichment\./i)).toBeInTheDocument();
   });
 
-  it("runs enrichment with CSRF header, shows Data Integrity Notice, and renders non-clickable indicators", async () => {
+  it("runs enrichment with CSRF header and renders non-clickable defanged indicators", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.endsWith("/enrichment/providers")) {
         return mockJsonResponse({ providers: PROVIDERS });
+      }
+      if (url.endsWith("/enrichment/osint-engines")) {
+        return mockJsonResponse({ engines: [] });
       }
       if (url.includes("/iocs?limit=100")) {
         return mockJsonResponse({
@@ -83,6 +86,21 @@ describe("M22 EnrichmentView", () => {
       }
       if (url.includes("/enrichment/runs")) {
         return mockJsonResponse({ items: [], total: 0, limit: 20, offset: 0 });
+      }
+      if (url.endsWith("/enrichment/osint-search") && init?.method === "POST") {
+        return mockJsonResponse({
+          indicator: "10.0.0.5",
+          defanged_value: "10[.]0[.]0[.]5",
+          ioc_type: "ipv4",
+          tlp: "tlp_amber",
+          results: [
+            {
+              provider: "reverse_dns",
+              status: "unsupported",
+              summary: "Enrichment skipped for non-routable internal IP address.",
+            },
+          ],
+        });
       }
       if (url.endsWith("/enrichment/iocs/ioc-1") && init?.method === "POST") {
         return mockJsonResponse({
@@ -140,18 +158,26 @@ describe("M22 EnrichmentView", () => {
       });
     });
 
-    const { container } = render(<EnrichmentView currentUser={ANALYST_USER} csrfToken="csrf-22" />);
+    render(<EnrichmentView currentUser={ANALYST_USER} csrfToken="csrf-22" />);
 
+    const select = await screen.findByLabelText("Pick Saved IOC");
     await waitFor(() => {
-      expect(screen.getByText(/Reverse DNS PTR/i)).toBeInTheDocument();
-      expect(screen.getByLabelText("Data Integrity Notice")).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: /10\[\.\]0\[\.\]0\[\.\]5/ })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Run Enrichment" }));
+    fireEvent.change(select, { target: { value: "ioc-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enrich & Search" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Enrichment run finished/i)).toBeInTheDocument();
+      expect(screen.getByText(/Completed lookup for 10\.0\.0\.5/i)).toBeInTheDocument();
     });
+
+    const osintCall = fetchSpy.mock.calls.find(
+      ([u, init]) => String(u).endsWith("/enrichment/osint-search") && init?.method === "POST"
+    );
+    expect(osintCall).toBeTruthy();
+    const osintHeaders = osintCall?.[1]?.headers as Record<string, string>;
+    expect(osintHeaders["X-CSRF-Token"]).toBe("csrf-22");
 
     const postCall = fetchSpy.mock.calls.find(
       ([u, init]) => String(u).endsWith("/enrichment/iocs/ioc-1") && init?.method === "POST"
@@ -159,14 +185,18 @@ describe("M22 EnrichmentView", () => {
     expect(postCall).toBeTruthy();
     const headers = postCall?.[1]?.headers as Record<string, string>;
     expect(headers["X-CSRF-Token"]).toBe("csrf-22");
-    expect(container.querySelectorAll("a").length).toBe(0);
+    expect(screen.queryByRole("link", { name: /10\[\.\]0\[\.\]0\[\.\]5/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save to IOC Manager" })).toBeInTheDocument();
   });
 
-  it("renders P5 health telemetry, adapter registry without API key inputs, and privacy confirmation modal", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+  it("renders P5 health telemetry and adapter registry without API key inputs, and blocks TLP:RED lookups", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url.endsWith("/enrichment/providers")) {
         return mockJsonResponse({ providers: PROVIDERS });
+      }
+      if (url.endsWith("/enrichment/osint-engines")) {
+        return mockJsonResponse({ engines: [] });
       }
       if (url.endsWith("/enrichment/catalog")) {
         return mockJsonResponse({
@@ -213,43 +243,6 @@ describe("M22 EnrichmentView", () => {
           total: 1,
         });
       }
-      if (url.endsWith("/enrichment/iocs/ioc-red") && init?.method === "POST") {
-        const parsed = JSON.parse(String(init.body || "{}"));
-        if (!parsed.confirm_public_lookup) {
-          return mockJsonResponse(
-            {
-              detail: {
-                code: "PRIVACY_CONFIRMATION_REQUIRED",
-                classification: "tlp_red",
-                providers: ["dns_doh"],
-                message: "IOC is marked TLP_RED. Confirm before external lookup.",
-              },
-            },
-            409
-          );
-        }
-        return mockJsonResponse({
-          ioc_id: "ioc-red",
-          ioc_type: "domain",
-          defanged_value: "secret[.]test",
-          run: {
-            id: "r-2",
-            ioc_id: "ioc-red",
-            providers_requested: ["dns_doh"],
-            status: "ok",
-            succeeded_count: 1,
-            no_data_count: 0,
-            unsupported_count: 0,
-            failed_count: 0,
-            duration_ms: 5,
-            started_at: "2026-12-19T12:00:00Z",
-            finished_at: "2026-12-19T12:00:00Z",
-          },
-          results: [],
-          has_unavailable_data: false,
-          data_integrity_notice: null,
-        });
-      }
       if (url.includes("/enrichment/runs")) {
         return mockJsonResponse({ items: [], total: 0, limit: 20, offset: 0 });
       }
@@ -266,33 +259,32 @@ describe("M22 EnrichmentView", () => {
 
     const { container } = render(<EnrichmentView currentUser={ANALYST_USER} csrfToken="csrf-p5" />);
 
+    fireEvent.click(await screen.findByRole("tab", { name: /Providers & Keys/i }));
+
     await waitFor(() => {
-      expect(screen.getByText(/ABUSECH_AUTH_KEY: Missing/i)).toBeInTheDocument();
       expect(screen.getByLabelText("Provider health telemetry")).toBeInTheDocument();
+      expect(screen.getByText("Provider-Adapter Registry (P5)")).toBeInTheDocument();
+      expect(screen.getByText("abuse.ch ThreatFox")).toBeInTheDocument();
     });
+    expect(screen.getByText("health: disabled")).toBeInTheDocument();
     // Zero password / API-key text inputs exist in the browser UI
     expect(container.querySelector('input[type="password"]')).toBeNull();
 
-    // Trigger 409 privacy gate -> modal opens -> confirm retries with confirm_public_lookup: true
-    fireEvent.click(screen.getByRole("button", { name: "Run Enrichment" }));
-    await waitFor(() => {
-      expect(screen.getByRole("dialog", { name: /Confidential IOC privacy confirmation/i })).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Confirm & Send Public Lookup/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/Enrichment run finished \(ok\)/i)).toBeInTheDocument();
-    });
-    const confirmedCall = fetchSpy.mock.calls.filter(
-      ([u, init]) => String(u).endsWith("/enrichment/iocs/ioc-red") && init?.method === "POST"
-    )[1];
-    expect(JSON.parse(String(confirmedCall?.[1]?.body)).confirm_public_lookup).toBe(true);
+    // Switch back to Enrich & Search and confirm TLP:RED blocks external lookups client-side
+    fireEvent.click(screen.getByRole("tab", { name: /Enrich & Search/i }));
+    fireEvent.change(screen.getByLabelText("TLP classification"), { target: { value: "tlp_red" } });
+    expect(screen.getByText(/TLP:RED — External lookups & pivots blocked/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enrich & Search" })).toBeDisabled();
   });
 
-  it("hides Run Enrichment button for viewer role", async () => {
+  it("hides Save to IOC Manager and provider toggle buttons for viewer role", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url.endsWith("/enrichment/providers")) {
         return mockJsonResponse({ providers: PROVIDERS });
+      }
+      if (url.endsWith("/enrichment/osint-engines")) {
+        return mockJsonResponse({ engines: [] });
       }
       if (url.includes("/iocs?limit=100")) {
         return mockJsonResponse({ items: [], total: 0 });
@@ -302,9 +294,13 @@ describe("M22 EnrichmentView", () => {
 
     render(<EnrichmentView currentUser={VIEWER_USER} csrfToken="csrf-v" />);
 
+    fireEvent.click(await screen.findByRole("tab", { name: /Providers & Keys/i }));
+
     await waitFor(() => {
-      expect(screen.getByText(/Free Zero-Key Provider Catalog/i)).toBeInTheDocument();
+      expect(screen.getByText(/Zero-Key Passive Catalog/i)).toBeInTheDocument();
     });
-    expect(screen.queryByRole("button", { name: "Run Enrichment" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save to IOC Manager" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Enable" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
   });
 });

@@ -177,7 +177,8 @@ describe("THREATNEX M02 SchemaInspectorPanel & Theme Toggle", () => {
     });
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Schema & Migrations/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^System$/i }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Schema & Migrations/i }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Schema & Migration Inspector" })).toBeInTheDocument();
       expect(screen.getAllByText("20261217_0001").length).toBeGreaterThanOrEqual(1);

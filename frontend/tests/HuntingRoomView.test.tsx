@@ -164,8 +164,11 @@ describe("P3 HuntingRoomView", () => {
     render(<HuntingRoomView currentUser={ANALYST_USER} csrfToken="csrf-123" />);
 
     await waitFor(() => {
-      expect(screen.getByText("TNX-HUNT-2026-0001")).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: /TNX-HUNT-2026-0001/ })).toBeInTheDocument();
     });
+
+    // Open Node Inspector drawer by clicking the IOC node in the graph
+    fireEvent.click(await screen.findByRole("button", { name: /beacon/i }));
 
     // Inspector shows non-clickable defanged IOC (no anchor wrapping the indicator)
     await waitFor(() => {
@@ -179,7 +182,7 @@ describe("P3 HuntingRoomView", () => {
     expect(dashedLine).not.toBeNull();
 
     // Replay tab steps deterministically through persisted events
-    fireEvent.click(screen.getByRole("tab", { name: "REPLAY" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Replay" }));
     expect(screen.getByText("Step 2 / 2")).toBeInTheDocument();
     expect(screen.getByText("Manual pivot: 198[.]51[.]100[.]9")).toBeInTheDocument();
 
@@ -188,6 +191,7 @@ describe("P3 HuntingRoomView", () => {
     expect(screen.getByText("Case opened: TNX-HUNT-2026-0001")).toBeInTheDocument();
 
     // Manual pivot form submits offline hypothesis node
+    fireEvent.click(screen.getAllByRole("button", { name: "+ Add Pivot" })[0]);
     fireEvent.change(screen.getByPlaceholderText("Entity label / value"), {
       target: { value: "pivot2.example" },
     });
@@ -202,7 +206,7 @@ describe("P3 HuntingRoomView", () => {
     render(<HuntingRoomView currentUser={VIEWER_USER} csrfToken="csrf-123" />);
 
     await waitFor(() => {
-      expect(screen.getByText("TNX-HUNT-2026-0001")).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: /TNX-HUNT-2026-0001/ })).toBeInTheDocument();
     });
     expect(screen.queryByRole("button", { name: "Open Hunt Case" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add Hypothesis Node" })).not.toBeInTheDocument();
