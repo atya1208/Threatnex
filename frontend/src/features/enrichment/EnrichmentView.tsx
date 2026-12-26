@@ -1,9 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IconClose } from "../../components/ui/Icons";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
-import { UnifiedOsintSearchPanel } from "./UnifiedOsintSearchPanel";
+import {
+  getSupportedEngines,
+  type ProviderRegistryEntry,
+} from "./engineMatrix";
 
 type ProviderId = "dns_doh" | "reverse_dns" | "rdap" | "asn_geo_cymru" | "tls_ct_crtsh";
+type EnrichmentTab = "search" | "history" | "providers";
+type TlpLevel = "tlp_clear" | "tlp_green" | "tlp_amber" | "tlp_red";
+
 type EnrichmentStatus =
   | "ok"
   | "no_data"
@@ -47,10 +54,35 @@ interface ProviderHealthSummary {
   missing_key_count: number;
 }
 
-interface PrivacyGatePrompt {
-  classification: string;
-  providers: string[];
-  message: string;
+interface OsintEngineMeta {
+  id: string;
+  display_name: string;
+  configured: boolean;
+  supported_types: string[];
+}
+
+interface OsintEngineResult {
+  provider: string;
+  display_name: string;
+  configured: boolean;
+  status: string;
+  verdict: string;
+  malicious_count: number | null;
+  summary: string;
+  pivot_url: string | null;
+  cached: boolean;
+  observed_at: string;
+  tags: string[];
+}
+
+interface OsintSearchResponse {
+  ioc_type: string;
+  defanged_value: string;
+  normalized_value: string;
+  tlp: string;
+  opsec_blocked: boolean;
+  opsec_reason: string | null;
+  results: OsintEngineResult[];
 }
 
 interface ProviderCatalogItem {
@@ -157,26 +189,94 @@ function renderNormalizedValue(value: unknown): string {
   return String(value);
 }
 
+function statusLabel(status: "configured" | "pivot_only" | "disabled"): string {
+  if (status === "configured") return "Configured";
+  if (status === "disabled") return "Disabled";
+  return "Pivot Only";
+}
+
 export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) {
   const isMountedRef = useRef(true);
   const canEnrich = currentUser?.role === "admin" || currentUser?.role === "analyst";
   const isAdmin = currentUser?.role === "admin";
 
-  const [providers, setProviders] = useState<ProviderCatalogItem[]>([]);
-  const [catalogConfigs, setCatalogConfigs] = useState<ProviderConfigItem[]>([]);
-  const [healthSummary, setHealthSummary] = useState<ProviderHealthSummary | null>(null);
-  const [privacyPrompt, setPrivacyPrompt] = useState<PrivacyGatePrompt | null>(null);
-  const [iocs, setIocs] = useState<IOCSummaryOption[]>([]);
-  const [selectedIocId, setSelectedIocId] = useState<string>(readInitialIocIdFromHash);
-  const [selectedProviders, setSelectedProviders] = useState<ProviderId[]>([]);
+  const [activeTab, setActiveTab] = useState<EnrichmentTab>("search");
+  const [indicator, setIndicator] = useState("");
+  const [tlp, setTlp] = useState<TlpLevel>("tlp_amber");
   const [forceRefresh, setForceRefresh] = useState(false);
 
+  const [providers, setProviders] = useState<ProviderCatalogItem[]>([]);
+  const [osintEngines, setOsintEngines] = useState<OsintEngineMeta[]>([]);
+  const [catalogConfigs, setCatalogConfigs] = useState<ProviderConfigItem[]>([]);
+  const [healthSummary, setHealthSummary] = useState<ProviderHealthSummary | null>(null);
+  const [iocs, setIocs] = useState<IOCSummaryOption[]>([]);
+  const [selectedIocId, setSelectedIocId] = useState<string>(readInitialIocIdFromHash);
+
+  const [osintResult, setOsintResult] = useState<OsintSearchResponse | null>(null);
   const [detail, setDetail] = useState<IOCEnrichmentDetail | null>(null);
   const [runs, setRuns] = useState<EnrichmentRun[]>([]);
+  const [selectedRun, setSelectedRun] = useState<EnrichmentRun | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const isTlpRed = tlp === "tlp_red";
+
+  const registryEntries = useMemo<ProviderRegistryEntry[]>(() => {
+    const map = new Map<string, ProviderRegistryEntry>();
+    for (const eng of osintEngines) {
+      map.set(eng.id.toLowerCase(), {
+        id: eng.id,
+        name: eng.display_name,
+        tier: "free_key_community",
+        enabled: true,
+        configured: eng.configured,
+      });
+    }
+    for (const cfg of catalogConfigs) {
+      const existing = map.get(cfg.adapter_key.toLowerCase());
+      map.set(cfg.adapter_key.toLowerCase(), {
+        id: cfg.adapter_key,
+        name: cfg.display_name,
+        tier: cfg.auth_mode === "none" ? "zero_key_active" : "free_key_community",
+        enabled: cfg.is_enabled,
+        configured: existing?.configured ?? (cfg.secret_configured || cfg.auth_mode === "none"),
+        health: cfg.last_health_status,
+      });
+    }
+    return Array.from(map.values());
+  }, [osintEngines, catalogConfigs]);
+
+  const supported = useMemo(
+    () =>
+      getSupportedEngines(
+        indicator,
+        registryEntries,
+        (osintResult?.results ?? []).map((r) => ({
+          engine: r.provider,
+          status: r.status,
+          verdict: r.verdict,
+          matches: r.malicious_count ?? undefined,
+          summary: r.summary,
+          pivotUrl: r.pivot_url ?? undefined,
+        }))
+      ),
+    [indicator, registryEntries, osintResult]
+  );
+
+  const normalizedInput = supported.normalizedIoc;
+  const detectedType = supported.iocType;
+  const allSupportedEngines = useMemo(
+    () => [
+      ...supported.engines.passive,
+      ...supported.engines.configuredApis,
+      ...supported.engines.externalPivots,
+    ],
+    [supported]
+  );
+  const filteredEngines = allSupportedEngines;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -184,6 +284,15 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
       isMountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedRun) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedRun(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedRun]);
 
   useEffect(() => {
     const onHash = () => {
@@ -197,6 +306,7 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
   const loadBootstrap = useCallback(async () => {
     if (!currentUser) {
       setProviders([]);
+      setOsintEngines([]);
       setIocs([]);
       setRuns([]);
       setDetail(null);
@@ -206,12 +316,13 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
     setErrorMessage(null);
     const { apiBaseUrl } = getFrontendEnv();
     try {
-      const [provResp, iocResp, runsResp, catResp, healthResp] = await Promise.all([
+      const [provResp, iocResp, runsResp, catResp, healthResp, osintResp] = await Promise.all([
         globalThis.fetch(`${apiBaseUrl}/enrichment/providers`, { credentials: "include" }),
         globalThis.fetch(`${apiBaseUrl}/iocs?limit=100`, { credentials: "include" }),
         globalThis.fetch(`${apiBaseUrl}/enrichment/runs?limit=20`, { credentials: "include" }),
         globalThis.fetch(`${apiBaseUrl}/enrichment/catalog`, { credentials: "include" }),
         globalThis.fetch(`${apiBaseUrl}/enrichment/health`, { credentials: "include" }),
+        globalThis.fetch(`${apiBaseUrl}/enrichment/osint-engines`, { credentials: "include" }),
       ]);
       if (!provResp.ok) {
         throw new Error(extractApiError(await provResp.json().catch(() => null), provResp.status));
@@ -229,21 +340,21 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
       const healthData = healthResp.ok
         ? ((await healthResp.json()) as Partial<ProviderHealthSummary>)
         : null;
+      const osintData = osintResp.ok
+        ? ((await osintResp.json()) as { engines?: OsintEngineMeta[] })
+        : { engines: [] };
 
       if (!isMountedRef.current) return;
-      setProviders(provData.providers);
-      setIocs(iocData.items);
-      setRuns(runsData.items);
+      setProviders(provData.providers ?? []);
+      setIocs(iocData.items ?? []);
+      setRuns(runsData.items ?? []);
       setCatalogConfigs(Array.isArray(catData.items) ? catData.items : []);
+      setOsintEngines(Array.isArray(osintData.engines) ? osintData.engines : []);
       setHealthSummary(
         healthData && typeof healthData.total_providers === "number"
           ? (healthData as ProviderHealthSummary)
           : null
       );
-      setSelectedIocId((prev) => {
-        if (prev && iocData.items.some((i) => i.id === prev)) return prev;
-        return iocData.items[0]?.id ?? prev;
-      });
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       setErrorMessage(err instanceof Error ? err.message : "Unable to load enrichment data.");
@@ -264,9 +375,7 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
           credentials: "include",
         });
         const body = await resp.json().catch(() => null);
-        if (!resp.ok) {
-          throw new Error(extractApiError(body, resp.status));
-        }
+        if (!resp.ok) throw new Error(extractApiError(body, resp.status));
         if (!isMountedRef.current) return;
         setDetail(body as IOCEnrichmentDetail);
       } catch (err: unknown) {
@@ -286,18 +395,26 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
   useEffect(() => {
     if (selectedIocId) {
       void loadIocDetail(selectedIocId);
+    } else {
+      setDetail(null);
     }
   }, [selectedIocId, loadIocDetail]);
 
-  const toggleProvider = (id: ProviderId) => {
-    setSelectedProviders((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  const handlePickSavedIoc = (iocId: string) => {
+    setSelectedIocId(iocId);
+    const chosen = iocs.find((item) => item.id === iocId);
+    if (chosen) {
+      setIndicator(chosen.defanged_value);
+    }
   };
 
-  const handleRunEnrichment = async (confirmPublicLookup = false) => {
-    if (!selectedIocId) {
-      setErrorMessage("Select an organization IOC first.");
+  const handleUnifiedEnrich = async () => {
+    if (isTlpRed) {
+      setErrorMessage("TLP:RED active — external lookups and pivots are blocked.");
+      return;
+    }
+    if (!normalizedInput) {
+      setErrorMessage("Enter an indicator or pick a saved IOC first.");
       return;
     }
     if (!csrfToken) {
@@ -309,72 +426,84 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
     setNotice(null);
     const { apiBaseUrl } = getFrontendEnv();
     try {
-      const payload: {
-        providers?: ProviderId[];
-        force_refresh: boolean;
-        confirm_public_lookup: boolean;
-      } = {
-        force_refresh: forceRefresh,
-        confirm_public_lookup: confirmPublicLookup,
-      };
-      if (selectedProviders.length > 0) {
-        payload.providers = selectedProviders;
-      }
-      const resp = await globalThis.fetch(`${apiBaseUrl}/enrichment/iocs/${selectedIocId}`, {
+      const osintResp = await globalThis.fetch(`${apiBaseUrl}/enrichment/osint-search`, {
         method: "POST",
+        credentials: "include",
         headers: {
-          Accept: "application/json",
           "Content-Type": "application/json",
           "X-CSRF-Token": csrfToken,
         },
-        credentials: "include",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          indicator: normalizedInput,
+          tlp,
+          force_refresh: forceRefresh,
+        }),
       });
-      const body = await resp.json().catch(() => null);
-      if (
-        resp.status === 409 &&
-        body &&
-        typeof body === "object" &&
-        "detail" in body &&
-        body.detail &&
-        typeof body.detail === "object" &&
-        (body.detail as { code?: string }).code === "PRIVACY_CONFIRMATION_REQUIRED"
-      ) {
-        const gate = body.detail as {
-          classification?: string;
-          providers?: string[];
-          message?: string;
-        };
-        if (isMountedRef.current) {
-          setPrivacyPrompt({
-            classification: gate.classification || "tlp_red",
-            providers: Array.isArray(gate.providers) ? gate.providers : [],
-            message: gate.message || "Confirm before sending confidential IOC externally.",
-          });
-        }
-        return;
-      }
-      if (!resp.ok) {
-        throw new Error(extractApiError(body, resp.status));
-      }
-      setPrivacyPrompt(null);
-      const data = body as {
-        run: EnrichmentRun;
-        results: EnrichmentRecord[];
-        has_unavailable_data: boolean;
-        data_integrity_notice: string | null;
-      };
+      const osintBody = await osintResp.json().catch(() => null);
+      if (!osintResp.ok) throw new Error(extractApiError(osintBody, osintResp.status));
       if (!isMountedRef.current) return;
-      const cacheCount = data.results.filter((r) => r.served_from_cache).length;
-      setNotice(
-        `Enrichment run finished (${data.run.status}): ${data.run.succeeded_count} ok ` +
-          `(${cacheCount} cached), ${data.run.no_data_count} no_data, ` +
-          `${data.run.unsupported_count} unsupported, ${data.run.failed_count} failed.`
-      );
-      await Promise.all([loadIocDetail(selectedIocId), loadBootstrap()]);
+      setOsintResult(osintBody as OsintSearchResponse);
+
+      if (selectedIocId && canEnrich) {
+        const passResp = await globalThis.fetch(`${apiBaseUrl}/enrichment/iocs/${selectedIocId}`, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrfToken,
+          },
+          body: JSON.stringify({
+            force_refresh: forceRefresh,
+            confirm_public_lookup: false,
+          }),
+        });
+        if (passResp.ok) {
+          await loadIocDetail(selectedIocId);
+        }
+      }
+      setNotice(`Completed lookup for ${normalizedInput}.`);
+      await loadBootstrap();
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
-      setErrorMessage(err instanceof Error ? err.message : "Enrichment run failed.");
+      setErrorMessage(err instanceof Error ? err.message : "Enrichment request failed.");
+    } finally {
+      if (isMountedRef.current) setBusy(false);
+    }
+  };
+
+  const handleSaveToIocManager = async () => {
+    if (!normalizedInput || !csrfToken || !canEnrich) return;
+    setBusy(true);
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const iocType = osintResult?.ioc_type ?? detectedType;
+      const resp = await globalThis.fetch(`${apiBaseUrl}/iocs`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        body: JSON.stringify({
+          ioc_type: iocType,
+          value: osintResult?.normalized_value ?? normalizedInput,
+          source_name: "enrichment-workspace",
+          classification: tlp,
+          on_duplicate: "merge_sighting",
+        }),
+      });
+      if (!resp.ok) {
+        const b = await resp.json().catch(() => null);
+        throw new Error(extractApiError(b, resp.status));
+      }
+      if (isMountedRef.current) setNotice(`Saved ${normalizedInput} to IOC Manager.`);
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setErrorMessage(err instanceof Error ? err.message : "Failed to save IOC.");
+      }
     } finally {
       if (isMountedRef.current) setBusy(false);
     }
@@ -402,9 +531,7 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
       const body = await resp.json().catch(() => null);
       if (!resp.ok) throw new Error(extractApiError(body, resp.status));
       if (!isMountedRef.current) return;
-      setNotice(
-        `${cfg.display_name} ${!cfg.is_enabled ? "enabled" : "disabled"}.`
-      );
+      setNotice(`${cfg.display_name} ${!cfg.is_enabled ? "enabled" : "disabled"}.`);
       await loadBootstrap();
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
@@ -414,25 +541,33 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
     }
   };
 
-  const selectedIoc = iocs.find((i) => i.id === selectedIocId) ?? null;
+  const visibleOsintResults = useMemo(() => {
+    if (!osintResult) return [];
+    const allowedIds = new Set(filteredEngines.map((e) => e.id));
+    return osintResult.results.filter(
+      (r) =>
+        r.status !== "unsupported" &&
+        r.status !== "optional_stub" &&
+        (detectedType === "unknown" || allowedIds.has(r.provider))
+    );
+  }, [osintResult, filteredEngines, detectedType]);
 
   return (
     <section className="status-card" aria-labelledby="enrichment-heading">
       <div className="status-header">
         <div>
           <h2 id="enrichment-heading" className="panel-title">
-            IOC Enrichment Engine (M22)
+            IOC Enrichment Workbench (M22)
           </h2>
           <p className="panel-subtitle">
-            Free zero-API-key passive enrichment (DoH DNS/PTR, RDAP, Team Cymru BGP/ASN, crt.sh
-            CT). Non-routable internal IPs are never transmitted externally.
+            Investigate indicators across supported OSINT and passive providers.
           </p>
         </div>
         {currentUser && (
           <div className="action-row">
             <button
               type="button"
-              className="action-btn action-btn-secondary"
+              className="btn-neon btn-neon-cyan"
               onClick={() => void loadBootstrap()}
               disabled={loading || busy}
             >
@@ -442,7 +577,7 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
         )}
       </div>
 
-      {!currentUser && <p className="muted-line">Sign in to run passive IOC enrichment.</p>}
+      {!currentUser && <p className="muted-line">Sign in to run IOC enrichment.</p>}
 
       {errorMessage && (
         <div className="error-box" role="alert">
@@ -458,293 +593,428 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
 
       {currentUser && (
         <>
-          <UnifiedOsintSearchPanel currentUser={currentUser} csrfToken={csrfToken} />
-          {healthSummary && (
-            <div className="meta-grid" aria-label="Provider health telemetry">
-              <div className="meta-item"><dt>Enabled</dt><dd>{healthSummary.enabled_count}</dd></div>
-              <div className="meta-item"><dt>Healthy</dt><dd>{healthSummary.healthy_count}</dd></div>
-              <div className="meta-item"><dt>Degraded / Rate-Limited</dt><dd>{healthSummary.degraded_or_rate_limited}</dd></div>
-              <div className="meta-item"><dt>Missing Key</dt><dd>{healthSummary.missing_key_count}</dd></div>
-              <div className="meta-item"><dt>Disabled</dt><dd>{healthSummary.disabled_count}</dd></div>
-            </div>
-          )}
+          <div className="feeds-tabs" role="tablist" aria-label="Enrichment workspace tabs">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "search"}
+              className={`about-tab-btn ${activeTab === "search" ? "about-tab-btn-active" : ""}`}
+              onClick={() => setActiveTab("search")}
+            >
+              Enrich &amp; Search
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "history"}
+              className={`about-tab-btn ${activeTab === "history" ? "about-tab-btn-active" : ""}`}
+              onClick={() => setActiveTab("history")}
+            >
+              Run History <span className="tiny-pill tiny-pill-muted">{runs.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "providers"}
+              className={`about-tab-btn ${activeTab === "providers" ? "about-tab-btn-active" : ""}`}
+              onClick={() => setActiveTab("providers")}
+            >
+              Providers &amp; Keys{" "}
+              <span className="tiny-pill tiny-pill-muted">
+                {catalogConfigs.length || providers.length}
+              </span>
+            </button>
+          </div>
 
-          {privacyPrompt && (
-            <div className="error-box" role="dialog" aria-label="Confidential IOC privacy confirmation">
-              <strong>Confidential Indicator Confirmation ({privacyPrompt.classification.toUpperCase()})</strong>
-              <p className="revision-desc">{privacyPrompt.message}</p>
-              <p className="revision-meta">
-                External public lookup providers: {privacyPrompt.providers.join(", ")}
-              </p>
-              <div className="action-row">
-                <button
-                  type="button"
-                  className="action-btn action-btn-compact"
-                  disabled={busy}
-                  onClick={() => void handleRunEnrichment(true)}
-                >
-                  Confirm &amp; Send Public Lookup
-                </button>
-                <button
-                  type="button"
-                  className="action-btn action-btn-secondary action-btn-compact"
-                  onClick={() => setPrivacyPrompt(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="sub-card">
-            <h3 className="sub-card-title">Free Zero-Key Provider Catalog</h3>
-            <div className="meta-grid" aria-label="Configured enrichment providers">
-              {providers.map((p) => (
-                <div key={p.id} className="meta-item">
-                  <dt>
-                    {p.display_name}{" "}
-                    <span className="tiny-pill tiny-pill-muted">₹0 / Zero-API-Key</span>
-                  </dt>
-                  <dd className="revision-meta">
-                    <div>
-                      <strong>Types:</strong> {p.supported_ioc_types.join(", ")} ·{" "}
-                      <strong>TTL:</strong> {p.ttl_hours}h
-                    </div>
-                    <div>
-                      <strong>OPSEC:</strong> {p.opsec_mode}
-                    </div>
-                    <div>
-                      <strong>Limits:</strong> {p.limitations}
-                    </div>
-                  </dd>
+          {/* TAB 1: Enrich & Search (Default) */}
+          {activeTab === "search" && (
+            <div className="about-stack">
+              <div className="sub-card">
+                <div className="feeds-filter-bar" style={{ border: "none", padding: 0, background: "transparent" }}>
+                  <label className="form-field" style={{ flex: "1 1 240px" }}>
+                    <span>Indicator (IP, Domain, URL, Hash, Email)</span>
+                    <input
+                      type="text"
+                      className="filter-input"
+                      placeholder="e.g. 93[.]184[.]216[.]34 or SHA-256..."
+                      value={indicator}
+                      onChange={(e) => setIndicator(e.target.value)}
+                    />
+                  </label>
+                  <label className="form-field" style={{ flex: "0 1 220px" }}>
+                    <span>Pick Saved IOC</span>
+                    <select
+                      className="filter-input"
+                      aria-label="Pick Saved IOC"
+                      value={selectedIocId}
+                      onChange={(e) => handlePickSavedIoc(e.target.value)}
+                    >
+                      <option value="">Select saved IOC...</option>
+                      {iocs.map((ioc) => (
+                        <option key={ioc.id} value={ioc.id}>
+                          [{ioc.ioc_type}] {ioc.defanged_value}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="form-field" style={{ flex: "0 1 150px" }}>
+                    <span>TLP</span>
+                    <select
+                      className="filter-input"
+                      aria-label="TLP classification"
+                      value={tlp}
+                      onChange={(e) => setTlp(e.target.value as TlpLevel)}
+                    >
+                      <option value="tlp_clear">CLEAR</option>
+                      <option value="tlp_green">GREEN</option>
+                      <option value="tlp_amber">AMBER</option>
+                      <option value="tlp_red">RED</option>
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn-neon btn-neon-violet"
+                    disabled={busy || !normalizedInput || isTlpRed}
+                    onClick={() => void handleUnifiedEnrich()}
+                  >
+                    {busy ? "Enriching..." : "Enrich & Search"}
+                  </button>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          <div className="sub-card auth-form">
-            <h3 className="sub-card-title">Run Passive Enrichment</h3>
-            <div className="filter-row">
-              <label className="form-field">
-                <span>Organization IOC</span>
-                <select
-                  className="filter-input"
-                  value={selectedIocId}
-                  onChange={(e) => setSelectedIocId(e.target.value)}
-                >
-                  <option value="">Select an IOC...</option>
-                  {iocs.map((ioc) => (
-                    <option key={ioc.id} value={ioc.id}>
-                      [{ioc.ioc_type}] {ioc.defanged_value}
-                    </option>
+                <div className="flag-row" style={{ alignItems: "center" }}>
+                  <span className="tiny-pill" aria-label="Detected IOC type">
+                    Type: {detectedType}
+                  </span>
+                  <label className="tiny-pill tiny-pill-muted">
+                    <input
+                      type="checkbox"
+                      checked={forceRefresh}
+                      onChange={(e) => setForceRefresh(e.target.checked)}
+                    />{" "}
+                    Force refresh
+                  </label>
+                  {isTlpRed && (
+                    <span className="cti-badge tlp-red">
+                      TLP:RED — External lookups &amp; pivots blocked
+                    </span>
+                  )}
+                </div>
+
+                <div className="flag-row" aria-label="Supported engine chips">
+                  {filteredEngines.map((eng) => (
+                    <span
+                      key={eng.id}
+                      className={`tiny-pill ${eng.status === "configured" ? "" : "tiny-pill-muted"}`}
+                    >
+                      {eng.label}: {statusLabel(eng.status)}
+                    </span>
                   ))}
-                </select>
-              </label>
-            </div>
-
-            {selectedIoc && (
-              <div className="revision-meta">
-                Selected target: <span className="tiny-pill">{selectedIoc.ioc_type}</span>{" "}
-                <code className="mono-strong">{selectedIoc.defanged_value}</code>
-                {selectedIoc.network_scope && (
-                  <>
-                    {" "}
-                    <span className="tiny-pill tiny-pill-muted">{selectedIoc.network_scope}</span>
-                  </>
-                )}
+                </div>
               </div>
-            )}
 
-            <div className="flag-row" role="group" aria-label="Provider selection">
-              {providers.map((p) => (
-                <label key={p.id} className="tiny-pill tiny-pill-muted">
-                  <input
-                    type="checkbox"
-                    checked={selectedProviders.includes(p.id)}
-                    onChange={() => toggleProvider(p.id)}
-                  />{" "}
-                  {p.id}
-                </label>
-              ))}
-            </div>
-
-            <div className="action-row">
-              <label className="tiny-pill tiny-pill-muted">
-                <input
-                  type="checkbox"
-                  checked={forceRefresh}
-                  onChange={(e) => setForceRefresh(e.target.checked)}
-                />{" "}
-                Force refresh (bypass 24h TTL cache)
-              </label>
-              {canEnrich && (
-                <button
-                  type="button"
-                  className="action-btn"
-                  onClick={() => void handleRunEnrichment()}
-                  disabled={busy || !selectedIocId}
-                >
-                  {busy ? "Enriching..." : "Run Enrichment"}
-                </button>
-              )}
-              {selectedIocId && (
-                <button
-                  type="button"
-                  className="action-btn action-btn-secondary"
-                  onClick={() => {
-                    globalThis.location.hash = `#/risk-assessment?ioc=${encodeURIComponent(selectedIocId)}`;
-                  }}
-                >
-                  Assess Risk
-                </button>
-              )}
-            </div>
-          </div>
-
-          {detail && detail.has_unavailable_data && detail.data_integrity_notice && (
-            <div className="error-box" role="status" aria-label="Data Integrity Notice">
-              <strong>Data Integrity Notice:</strong> {detail.data_integrity_notice}
-            </div>
-          )}
-
-          {detail && (
-            <div className="sub-card">
-              <h3 className="sub-card-title">
-                Latest Results for <code className="mono-strong">{detail.defanged_value}</code>
-              </h3>
-              {detail.latest_by_provider.length === 0 ? (
-                <p className="muted-line">No enrichment records stored yet for this IOC.</p>
-              ) : (
-                <ul className="revision-list">
-                  {detail.latest_by_provider.map((rec) => (
-                    <li key={rec.id} className="revision-item">
-                      <div className="revision-top">
-                        <span className="tiny-pill">{rec.provider}</span>
-                        <span className="tiny-pill tiny-pill-muted">{rec.status}</span>
-                        <span className="epistemic-badge epistemic-claim">
-                          {rec.epistemic_label}
-                        </span>
-                        <span className="tiny-pill tiny-pill-muted">
-                          {rec.is_stale ? "Stale" : "Fresh"}
-                        </span>
-                        {rec.served_from_cache && (
-                          <span className="tiny-pill tiny-pill-muted">Cached</span>
-                        )}
-                        <span className="revision-meta">{rec.queried_at}</span>
-                      </div>
-                      <div className="revision-meta">
-                        Target: <code className="mono-strong">{rec.lookup_target}</code>
-                        {rec.http_status !== null ? ` · HTTP ${rec.http_status}` : ""} ·{" "}
-                        {rec.duration_ms} ms
-                      </div>
-                      {rec.summary && <p className="revision-desc">{rec.summary}</p>}
-                      {Object.keys(rec.normalized_data).length > 0 && (
-                        <dl className="compact-dl">
-                          {Object.entries(rec.normalized_data).map(([key, val]) => (
-                            <div key={key}>
-                              <dt>{key}</dt>
-                              <dd>
-                                <code className="mono-strong">{renderNormalizedValue(val)}</code>
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                      )}
-                      {rec.limitations && (
-                        <div className="revision-meta">
-                          <strong>Limitations:</strong> {rec.limitations}
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          {catalogConfigs.length > 0 && (
-            <div className="sub-card" aria-label="Adapter registry catalog">
-              <h3 className="sub-card-title">
-                Provider-Adapter Registry (P5 — Server Env Vars Only, Zero Browser Keys)
-              </h3>
-              <ul className="revision-list">
-                {catalogConfigs.map((cfg) => (
-                  <li key={cfg.adapter_key} className="revision-item">
-                    <div className="revision-top">
-                      <strong>{cfg.display_name}</strong>
-                      <span className="tiny-pill">{cfg.group}</span>
-                      <span className="tiny-pill tiny-pill-muted">{cfg.auth_mode}</span>
-                      {cfg.secret_env_var_name && (
-                        <span className="tiny-pill tiny-pill-muted">
-                          {cfg.secret_env_var_name}: {cfg.secret_configured ? "Configured" : "Missing"}
-                        </span>
-                      )}
-                      <span className="tiny-pill tiny-pill-muted">{cfg.privacy_classification}</span>
+              {(normalizedInput || osintResult) && (
+                <div className="sub-card">
+                  <div className="sub-card-header">
+                    <div className="flag-row" style={{ alignItems: "center" }}>
+                      <code className="mono-strong">
+                        {osintResult?.defanged_value ?? indicator}
+                      </code>
                       <span className="tiny-pill tiny-pill-muted">
-                        health: {cfg.last_health_status}
+                        {detectedType.toUpperCase()}
                       </span>
-                      {cfg.quota_per_day !== null && (
-                        <span className="tiny-pill tiny-pill-muted">
-                          quota: {cfg.daily_requests_used}/{cfg.quota_per_day}
-                        </span>
-                      )}
-                      {isAdmin && (
+                    </div>
+                    <div className="action-row">
+                      {canEnrich && (
                         <button
                           type="button"
-                          className="action-btn action-btn-secondary action-btn-compact"
-                          disabled={busy}
-                          onClick={() => void handleToggleCatalogProvider(cfg)}
+                          className="btn-neon btn-neon-emerald"
+                          disabled={busy || !normalizedInput}
+                          onClick={() => void handleSaveToIocManager()}
                         >
-                          {cfg.is_enabled ? "Disable" : "Enable"}
+                          Save to IOC Manager
                         </button>
                       )}
+                      <button
+                        type="button"
+                        className="btn-neon btn-neon-amber"
+                        onClick={() => {
+                          globalThis.location.hash = "#/hunting-room";
+                        }}
+                      >
+                        Send to Hunt
+                      </button>
                     </div>
-                    <div className="revision-meta">
-                      {cfg.limitations}{" "}
-                      {cfg.terms_url && (
-                        <a href={cfg.terms_url} target="_blank" rel="noopener noreferrer">
-                          Terms
-                        </a>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                  </div>
+
+                  {/* Compact external pivot buttons (blocked when TLP:RED) */}
+                  <div className="flag-row" aria-label="External pivot links">
+                    {filteredEngines
+                      .filter((eng) => eng.buildPivotUrl)
+                      .map((eng) => {
+                        const url = isTlpRed ? null : eng.pivotUrl;
+                        if (!url) {
+                          return (
+                            <button
+                              key={eng.id}
+                              type="button"
+                              className="action-btn action-btn-secondary action-btn-compact"
+                              disabled
+                              title={isTlpRed ? "Blocked under TLP:RED" : "Unsupported for IOC type"}
+                            >
+                              {eng.shortLabel}
+                            </button>
+                          );
+                        }
+                        return (
+                          <a
+                            key={eng.id}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="action-btn action-btn-secondary action-btn-compact"
+                          >
+                            {eng.shortLabel} ↗
+                          </a>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
+              {visibleOsintResults.length > 0 && (
+                <div className="sub-card">
+                  <h3 className="sub-card-title">OSINT Search Results</h3>
+                  <div className="table-scroll">
+                    <table className="schema-table" style={{ fontSize: "12.5px" }}>
+                      <thead>
+                        <tr>
+                          <th>Engine</th>
+                          <th>Status</th>
+                          <th>Verdict</th>
+                          <th>Matches</th>
+                          <th>Summary</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleOsintResults.map((r) => (
+                          <tr key={r.provider}>
+                            <td>
+                              {r.display_name}
+                              {r.cached && (
+                                <span
+                                  className="tiny-pill tiny-pill-muted"
+                                  style={{ marginLeft: "6px" }}
+                                >
+                                  Cached
+                                </span>
+                              )}
+                            </td>
+                            <td>{r.status}</td>
+                            <td>{r.verdict}</td>
+                            <td className="mono-strong">{r.malicious_count ?? "—"}</td>
+                            <td>{r.summary}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {detail && detail.latest_by_provider.length > 0 && (
+                <div className="sub-card">
+                  <h3 className="sub-card-title">
+                    Passive Results for{" "}
+                    <code className="mono-strong">{detail.defanged_value}</code>
+                  </h3>
+                  <ul className="revision-list">
+                    {detail.latest_by_provider.map((rec) => (
+                      <li key={rec.id} className="revision-item">
+                        <div className="revision-top">
+                          <span className="tiny-pill">{rec.provider}</span>
+                          <span className="tiny-pill tiny-pill-muted">{rec.status}</span>
+                          <span className="tiny-pill tiny-pill-muted">
+                            {rec.is_stale ? "Stale" : "Fresh"}
+                          </span>
+                          <span className="revision-meta">{rec.queried_at}</span>
+                        </div>
+                        {rec.summary && <p className="revision-desc">{rec.summary}</p>}
+                        {Object.keys(rec.normalized_data).length > 0 && (
+                          <dl className="compact-dl">
+                            {Object.entries(rec.normalized_data).map(([key, val]) => (
+                              <div key={key}>
+                                <dt>{key}</dt>
+                                <dd>
+                                  <code className="mono-strong">{renderNormalizedValue(val)}</code>
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 
-          <div className="sub-card">
-            <h3 className="sub-card-title">Recent Enrichment Runs</h3>
-            {runs.length === 0 ? (
-              <p className="muted-line">No enrichment runs recorded yet.</p>
-            ) : (
-              <ul className="revision-list">
-                {runs.map((run) => (
-                  <li key={run.id} className="revision-item">
-                    <div className="revision-top">
-                      <span className="tiny-pill">{run.status}</span>
-                      {run.ioc_defanged_value && (
-                        <code className="mono-strong">{run.ioc_defanged_value}</code>
-                      )}
-                      <span className="tiny-pill tiny-pill-muted">ok: {run.succeeded_count}</span>
-                      <span className="tiny-pill tiny-pill-muted">
-                        no_data: {run.no_data_count}
-                      </span>
-                      <span className="tiny-pill tiny-pill-muted">
-                        unsupported: {run.unsupported_count}
-                      </span>
-                      <span className="tiny-pill tiny-pill-muted">failed: {run.failed_count}</span>
+          {/* TAB 2: Run History */}
+          {activeTab === "history" && (
+            <div className="sub-card">
+              <h3 className="sub-card-title">Recent Enrichment Runs</h3>
+              {runs.length === 0 ? (
+                <p className="muted-line">No enrichment runs recorded yet.</p>
+              ) : (
+                <div className="table-scroll">
+                  <table className="schema-table" style={{ fontSize: "12.5px" }}>
+                    <thead>
+                      <tr>
+                        <th>Status</th>
+                        <th>IOC</th>
+                        <th>Providers</th>
+                        <th>Counts</th>
+                        <th>Duration</th>
+                        <th>Started</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {runs.map((run) => (
+                        <tr
+                          key={run.id}
+                          style={{ cursor: "pointer" }}
+                          onClick={() => setSelectedRun(run)}
+                        >
+                          <td>
+                            <span className="tiny-pill">{run.status}</span>
+                          </td>
+                          <td>
+                            <code className="mono-strong">{run.ioc_defanged_value ?? run.ioc_id}</code>
+                          </td>
+                          <td>{run.providers_requested.join(", ")}</td>
+                          <td className="mono-strong">
+                            ok:{run.succeeded_count} / nd:{run.no_data_count} / fail:{run.failed_count}
+                          </td>
+                          <td className="mono-strong">{run.duration_ms} ms</td>
+                          <td className="revision-meta">{run.started_at}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: Providers & Keys */}
+          {activeTab === "providers" && (
+            <div className="about-stack">
+              {healthSummary && (
+                <div className="meta-grid" aria-label="Provider health telemetry">
+                  <div className="meta-item"><dt>Enabled</dt><dd>{healthSummary.enabled_count}</dd></div>
+                  <div className="meta-item"><dt>Healthy</dt><dd>{healthSummary.healthy_count}</dd></div>
+                  <div className="meta-item"><dt>Degraded</dt><dd>{healthSummary.degraded_or_rate_limited}</dd></div>
+                  <div className="meta-item"><dt>Missing Key</dt><dd>{healthSummary.missing_key_count}</dd></div>
+                  <div className="meta-item"><dt>Disabled</dt><dd>{healthSummary.disabled_count}</dd></div>
+                </div>
+              )}
+
+              <div className="sub-card">
+                <h3 className="sub-card-title">Zero-Key Passive Catalog</h3>
+                <div className="meta-grid" aria-label="Configured enrichment providers">
+                  {providers.map((p) => (
+                    <div key={p.id} className="meta-item">
+                      <dt>
+                        {p.display_name}{" "}
+                        <span className="tiny-pill tiny-pill-muted">Zero-Key</span>
+                      </dt>
+                      <dd className="revision-meta">
+                        Types: {p.supported_ioc_types.join(", ")} · TTL: {p.ttl_hours}h
+                      </dd>
                     </div>
-                    <div className="revision-meta">
-                      Providers: {run.providers_requested.join(", ")} · {run.duration_ms} ms ·{" "}
-                      {run.started_at}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                  ))}
+                </div>
+              </div>
+
+              {catalogConfigs.length > 0 && (
+                <div className="sub-card" aria-label="Provider-Adapter Registry">
+                  <h3 className="sub-card-title">Provider-Adapter Registry (P5)</h3>
+                  <ul className="revision-list">
+                    {catalogConfigs.map((cfg) => (
+                      <li key={cfg.adapter_key} className="revision-item">
+                        <div className="revision-top">
+                          <strong>{cfg.display_name}</strong>
+                          <span className="tiny-pill">{cfg.group}</span>
+                          <span className="tiny-pill tiny-pill-muted">
+                            {cfg.is_enabled
+                              ? cfg.secret_configured || cfg.auth_mode === "none"
+                                ? "Configured"
+                                : "Pivot Only"
+                              : "Disabled"}
+                          </span>
+                          <span className="tiny-pill tiny-pill-muted">
+                            health: {cfg.last_health_status}
+                          </span>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              className="action-btn action-btn-secondary action-btn-compact"
+                              disabled={busy}
+                              onClick={() => void handleToggleCatalogProvider(cfg)}
+                            >
+                              {cfg.is_enabled ? "Disable" : "Enable"}
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
         </>
+      )}
+
+      {selectedRun && (
+        <div
+          className="slide-drawer-backdrop"
+          onClick={() => setSelectedRun(null)}
+          role="presentation"
+        >
+          <aside
+            className="slide-drawer-panel bento-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Enrichment run payload drawer"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="status-header">
+              <h3 className="sub-card-title">Run Details</h3>
+              <button
+                type="button"
+                className="action-btn action-btn-secondary action-btn-compact"
+                onClick={() => setSelectedRun(null)}
+                aria-label="Close run drawer"
+              >
+                <IconClose size={14} />
+                Close
+              </button>
+            </div>
+            <dl className="compact-dl">
+              <div><dt>Status</dt><dd>{selectedRun.status}</dd></div>
+              <div><dt>IOC</dt><dd>{selectedRun.ioc_defanged_value ?? selectedRun.ioc_id}</dd></div>
+              <div><dt>Providers</dt><dd>{selectedRun.providers_requested.join(", ")}</dd></div>
+              <div><dt>Succeeded</dt><dd>{selectedRun.succeeded_count}</dd></div>
+              <div><dt>No Data</dt><dd>{selectedRun.no_data_count}</dd></div>
+              <div><dt>Unsupported</dt><dd>{selectedRun.unsupported_count}</dd></div>
+              <div><dt>Failed</dt><dd>{selectedRun.failed_count}</dd></div>
+              <div><dt>Duration</dt><dd>{selectedRun.duration_ms} ms</dd></div>
+              <div><dt>Started</dt><dd>{selectedRun.started_at}</dd></div>
+              <div><dt>Finished</dt><dd>{selectedRun.finished_at ?? "—"}</dd></div>
+            </dl>
+          </aside>
+        </div>
       )}
     </section>
   );

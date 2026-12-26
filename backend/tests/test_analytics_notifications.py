@@ -313,3 +313,87 @@ def test_notification_rules_evaluate_idempotency_webhook_hmac_and_rbac(
         == 403
     )
     assert analyst_client.post("/api/v1/notifications/evaluate").status_code == 403
+
+
+def test_export_analytics_txt_rbac_tenant_and_headers(monkeypatch: pytest.MonkeyPatch) -> None:
+    org_id = uuid4()
+    other_org_id = uuid4()
+    now = datetime.now(UTC)
+
+    db = _InMemoryDB()
+    db.intel = [
+        IntelligenceItem(
+            id=uuid4(),
+            organization_id=org_id,
+            source_id=uuid4(),
+            source_name_snapshot="CERT-In",
+            canonical_url="https://example.org/a",
+            title="Org Alert",
+            content_hash="a" * 64,
+            collected_at=now,
+        ),
+        IntelligenceItem(
+            id=uuid4(),
+            organization_id=other_org_id,
+            source_id=uuid4(),
+            source_name_snapshot="Other Org",
+            canonical_url="https://example.org/b",
+            title="Secret Other Tenant Alert",
+            content_hash="b" * 64,
+            collected_at=now,
+        ),
+    ]
+
+    user = User(
+        id=uuid4(),
+        organization_id=org_id,
+        email="analyst@example.local",
+        display_name="Analyst",
+        role="analyst",
+        password_hash="x",
+        is_active=True,
+    )
+    sess = UserSession(
+        id=uuid4(),
+        user_id=user.id,
+        organization_id=org_id,
+        token_hash=hash_token_sha256("tok"),
+        csrf_token_hash=hash_token_sha256("csrf"),
+        expires_at=now + timedelta(hours=1),
+    )
+
+    bound_orgs: list[UUID] = []
+    monkeypatch.setattr(
+        analytics_router,
+        "set_tenant_context",
+        lambda _db, oid, **_kw: bound_orgs.append(oid),
+    )
+
+    settings = Settings(env="test")
+    app = create_app(settings=settings, db_manager=DatabaseManager(settings))
+    app.dependency_overrides[get_auth_db_session] = lambda: db
+    app.dependency_overrides[get_current_session] = lambda: (sess, user)
+
+    client = TestClient(app)
+    resp = client.get("/api/v1/analytics/export.txt?window_days=999")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/plain; charset=utf-8")
+    assert (
+        resp.headers["content-disposition"] == 'attachment; filename="threatnex-analytics-30d.txt"'
+    )
+    assert resp.headers["x-content-type-options"] == "nosniff"
+    assert "THREATNEX Analytics Summary (30 days)" in resp.text
+    assert bound_orgs == [org_id]
+
+    no_org_user = User(
+        id=uuid4(),
+        organization_id=None,
+        email="noorg@example.local",
+        display_name="NoOrg",
+        role="viewer",
+        password_hash="x",
+        is_active=True,
+    )
+    app.dependency_overrides[get_current_session] = lambda: (sess, no_org_user)
+    resp_403 = client.get("/api/v1/analytics/export.txt")
+    assert resp_403.status_code == 403
