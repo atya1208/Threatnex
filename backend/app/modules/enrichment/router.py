@@ -51,6 +51,7 @@ from app.modules.enrichment.service import (
     enrich_org_ioc,
     is_record_stale,
 )
+from app.modules.enrichment.shodan_service import lookup_shodan_indicator
 from app.modules.enrichment.vuln_adapters import enrich_vulnerability_epss_and_kev
 from app.modules.users.audit import record_audit_event
 from app.modules.users.rbac import Permission, require_permission
@@ -508,6 +509,61 @@ def post_osint_search(
             "opsec_blocked": out["opsec_blocked"],
             "force_refresh": payload.force_refresh,
             "engine_count": len(out["results"]),  # type: ignore[arg-type]
+        },
+    )
+    db.commit()
+    return out
+
+
+class ShodanLookupBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    indicator: str = Field(min_length=1, max_length=255)
+    ioc_id: UUID | None = None
+    allow_private: bool = False
+
+
+@router.post("/shodan")
+async def post_shodan_lookup(
+    payload: ShodanLookupBody,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> dict[str, object]:
+    """Run async SSRF-guarded Shodan host/DNS lookup and optionally persist under FORCE RLS."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    try:
+        out = await lookup_shodan_indicator(
+            indicator=payload.indicator,
+            organization_id=user.organization_id,
+            actor_user_id=user.id,
+            ioc_id=payload.ioc_id,
+            db=db,
+            allow_private=payload.allow_private,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from None
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from None
+
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="enrichment.shodan_lookup",
+        target_type="shodan_lookup",
+        target_id=str(out["indicator_type"]),
+        details={
+            "indicator_type": out["indicator_type"],
+            "status": out["status"],
+            "http_status": out["http_status"],
+            "persisted": out["record_id"] is not None,
         },
     )
     db.commit()

@@ -12,6 +12,12 @@ from uuid import UUID
 import httpx
 
 from app.modules.enrichment.adapter_base import resolve_secret_from_env
+from app.modules.enrichment.shodan_service import (
+    build_shodan_url,
+    is_blocked_shodan_ip,
+    parse_shodan_host_payload,
+    redact_shodan_secret,
+)
 from app.modules.ioc_imports.parser import infer_ioc_type
 from app.modules.iocs.validator import (
     IOCValidationError,
@@ -420,17 +426,29 @@ def _query_single_engine(
                     _CACHE[cache_key] = (now_mono + spec.ttl_seconds, res)
                 return res
         elif spec.id == "shodan":
-            enc_ip = quote(normalized, safe="")
-            enc_key = quote(api_key or "", safe="")
-            url = f"https://api.shodan.io/shodan/host/{enc_ip}?key={enc_key}"
+            if is_blocked_shodan_ip(normalized, ioc_type):
+                return OsintEngineResult(
+                    provider=spec.id,
+                    display_name=spec.display_name,
+                    configured=True,
+                    status="blocked_opsec",
+                    verdict="unknown",
+                    malicious_count=None,
+                    summary="Blocked private, loopback, link-local, or non-routable IP target.",
+                    pivot_url=pivot,
+                    cached=False,
+                    observed_at=now_iso,
+                )
+            url, _kind = build_shodan_url(normalized, ioc_type, api_key or "")
             status_code, body, err = _safe_http_get_json(
                 url,
                 transport=transport,
                 timeout_seconds=timeout_seconds,
             )
             if err is None and body:
-                ports = body.get("ports") if isinstance(body.get("ports"), list) else []
-                org = str(body.get("org") or "Unknown org")
+                ports, _hostnames, _vulns, tags, summary = parse_shodan_host_payload(
+                    body, api_key or ""
+                )
                 res = OsintEngineResult(
                     provider=spec.id,
                     display_name=spec.display_name,
@@ -438,15 +456,17 @@ def _query_single_engine(
                     status="ok",
                     verdict="unknown",
                     malicious_count=None,
-                    summary=f"Org: {org} · Open ports: {len(ports)}",
+                    summary=summary,
                     pivot_url=pivot,
                     cached=False,
                     observed_at=now_iso,
-                    tags=[str(p) for p in ports[:8]],
+                    tags=tags or [str(p) for p in ports[:8]],
                 )
                 with _CACHE_LOCK:
                     _CACHE[cache_key] = (now_mono + spec.ttl_seconds, res)
                 return res
+            if err is not None:
+                err = redact_shodan_secret(err, api_key or "")
         else:
             # MalwareBazaar / ThreatFox POST-style APIs: return safe pivot URL unless configured.
             return OsintEngineResult(
