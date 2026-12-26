@@ -34,6 +34,9 @@ def _build_client(role: str = "analyst") -> tuple[TestClient, SimpleNamespace, S
         organization_id=uuid4(),
         email=f"{role}@threatnex.local",
         role=role,
+        is_active=True,
+        is_super_admin=False,
+        custom_role_id=None,
     )
     sess = SimpleNamespace(id=uuid4(), user_id=user.id, csrf_token_hash="hash")
     app.dependency_overrides[get_current_session] = lambda: (sess, user)
@@ -114,6 +117,7 @@ def test_create_and_match_watchlist_endpoint(monkeypatch: pytest.MonkeyPatch) ->
     client, user, _s = _build_client("analyst")
     monkeypatch.setattr(assets_router_mod, "set_tenant_context", lambda *_a, **_kw: None)
     monkeypatch.setattr(assets_router_mod, "record_audit_event", lambda *_a, **_kw: None)
+    monkeypatch.setattr(assets_router_mod, "has_module_action", lambda *_a, **_kw: True)
 
     fake_db = MagicMock()
     now = datetime.now(UTC)
