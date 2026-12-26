@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AuthUser } from "../auth/types";
-import { EnrichmentView } from "./EnrichmentView";
+import type { AuthUser } from "../../auth/types";
+import { EnrichmentView } from "../EnrichmentView";
 
 function mockJson(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export interface GraphNode {
   id: string;
@@ -26,6 +26,7 @@ interface HuntGraphCanvasProps {
   truncated: boolean;
   selectedNodeId: string;
   onSelectNode: (nodeId: string) => void;
+  onSeedFirstNode?: () => void;
 }
 
 const NODE_STYLE: Record<string, { color: string; short: string }> = {
@@ -56,11 +57,22 @@ export function HuntGraphCanvas({
   truncated,
   selectedNodeId,
   onSelectNode,
+  onSeedFirstNode,
 }: HuntGraphCanvasProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [edgeFilter, setEdgeFilter] = useState("");
+  const [fullscreen, setFullscreen] = useState(false);
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen]);
 
   const relationTypes = useMemo(
     () => Array.from(new Set(edges.map((e) => e.relation_type))).sort(),
@@ -81,7 +93,6 @@ export function HuntGraphCanvas({
     return map;
   }, [visibleEdges]);
 
-  // Deterministic radial layout centered at (360, 200)
   const positions = useMemo(() => {
     const map = new Map<string, { x: number; y: number }>();
     if (nodes.length === 1) {
@@ -123,8 +134,8 @@ export function HuntGraphCanvas({
     dragRef.current = null;
   };
 
-  return (
-    <div className="sub-card">
+  const renderGraphSurface = (isFull: boolean) => (
+    <div className="sub-card" style={isFull ? { height: "100%", display: "flex", flexDirection: "column" } : undefined}>
       <div className="sub-card-header">
         <div>
           <h3 className="sub-card-title">Relationship Graph ({nodes.length} nodes)</h3>
@@ -161,6 +172,15 @@ export function HuntGraphCanvas({
           >
             Reset
           </button>
+          <button
+            type="button"
+            className="btn-neon btn-neon-cyan"
+            style={{ padding: "0.32rem 0.68rem", fontSize: "0.75rem" }}
+            onClick={() => setFullscreen((prev) => !prev)}
+            aria-pressed={fullscreen}
+          >
+            {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
+          </button>
         </div>
       </div>
 
@@ -186,152 +206,234 @@ export function HuntGraphCanvas({
         </div>
       )}
 
-      <div
-        className="table-scroll"
-        style={{
-          padding: "0.25rem",
-          backgroundColor: "var(--bg-canvas)",
-          backgroundImage: "radial-gradient(rgba(148,163,184,0.18) 1px, transparent 1px)",
-          backgroundSize: "18px 18px",
-          borderRadius: "var(--radius-md)",
-          border: "1px solid var(--border-subtle)",
-        }}
-      >
-        <svg
-          viewBox="0 0 720 400"
-          width="100%"
-          height="320"
-          role="img"
-          aria-label="Threat hunt relationship graph"
-          style={{ cursor: "grab", display: "block" }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
+      {nodes.length === 0 ? (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "0.75rem",
+            minHeight: isFull ? "55vh" : "280px",
+            borderRadius: "var(--radius-md)",
+            border: "1px dashed rgba(148,163,184,0.3)",
+            background: "rgba(15, 23, 42, 0.25)",
+          }}
         >
-          <defs>
-            <marker id="tnx-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B" />
-            </marker>
-            <marker id="tnx-arrow-hyp" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#D97706" />
-            </marker>
-          </defs>
-          <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
-            {visibleEdges.map((edge) => {
-              const s = positions.get(edge.source_node_id);
-              const t = positions.get(edge.target_node_id);
-              if (!s || !t) return null;
-              const mx = (s.x + t.x) / 2;
-              const my = (s.y + t.y) / 2;
-              return (
-                <g key={edge.id} data-edge-hypothesis={edge.is_hypothesis ? "true" : "false"}>
-                  <line
-                    x1={s.x}
-                    y1={s.y}
-                    x2={t.x}
-                    y2={t.y}
-                    stroke={edge.is_hypothesis ? "#D97706" : "#64748B"}
-                    strokeWidth={1.6}
-                    strokeDasharray={edge.is_hypothesis ? "6 4" : undefined}
-                    markerEnd={edge.is_hypothesis ? "url(#tnx-arrow-hyp)" : "url(#tnx-arrow)"}
-                  />
-                  <text
-                    x={mx}
-                    y={my - 5}
-                    fontSize={9}
-                    textAnchor="middle"
-                    fill={edge.is_hypothesis ? "#FBBF24" : "#94A3B8"}
-                  >
-                    {edge.relation_type}
-                  </text>
-                </g>
-              );
-            })}
-
-            {nodes.map((node) => {
-              const pos = positions.get(node.id) ?? { x: 360, y: 200 };
-              const selected = node.id === selectedNodeId;
-              const meta = getNodeMeta(node.node_type);
-              const degree = degreeByNode.get(node.id) ?? 0;
-              return (
-                <g
-                  key={node.id}
-                  data-node-id={node.id}
-                  style={{ cursor: "pointer" }}
-                  onClick={() => onSelectNode(node.id)}
-                >
-                  {/* Circular entity-type icon badge */}
-                  <circle
-                    cx={pos.x}
-                    cy={pos.y - 6}
-                    r={selected ? 22 : 19}
-                    fill="rgba(15, 23, 42, 0.92)"
-                    stroke={selected ? "var(--accent)" : meta.color}
-                    strokeWidth={selected ? 2.6 : 1.8}
-                  />
-                  <text
-                    x={pos.x}
-                    y={pos.y - 2}
-                    fontSize={9}
-                    fontWeight={700}
-                    textAnchor="middle"
-                    fill={meta.color}
-                  >
-                    {meta.short}
-                  </text>
-                  {/* Degree count badge */}
-                  {degree > 0 && (
-                    <g>
-                      <circle cx={pos.x + 16} cy={pos.y - 20} r={8} fill="#0f172a" stroke={meta.color} strokeWidth={1.1} />
-                      <text x={pos.x + 16} y={pos.y - 17} fontSize={8} fontWeight={700} textAnchor="middle" fill="#e2e8f0">
-                        {degree}
-                      </text>
-                    </g>
-                  )}
-                  {/* Crisp dark pill label */}
-                  <rect
-                    x={pos.x - 58}
-                    y={pos.y + 16}
-                    width={116}
-                    height={19}
-                    rx={9}
-                    fill="rgba(7, 11, 18, 0.88)"
-                    stroke={selected ? "var(--accent)" : "rgba(148,163,184,0.22)"}
-                    strokeWidth={0.9}
-                  />
-                  <text
-                    x={pos.x}
-                    y={pos.y + 29}
-                    fontSize={9.5}
-                    textAnchor="middle"
-                    fill="var(--text-primary)"
-                  >
-                    {node.label.slice(0, 18)}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-        </svg>
-      </div>
-
-      {/* Keyboard-accessible node selection fallback */}
-      <div className="flag-row" aria-label="Graph nodes list">
-        {nodes.map((n) => (
-          <button
-            key={n.id}
-            type="button"
-            className={`tab-btn ${n.id === selectedNodeId ? "tab-btn-active" : ""}`}
-            onClick={() => onSelectNode(n.id)}
+          <p className="muted-line">No entities mapped in this hunt case yet.</p>
+          {onSeedFirstNode && (
+            <button type="button" className="btn-neon btn-neon-emerald" onClick={onSeedFirstNode}>
+              + Seed First Node
+            </button>
+          )}
+        </div>
+      ) : (
+        <div
+          className="table-scroll"
+          style={{
+            padding: "0.25rem",
+            backgroundColor: "rgba(7, 11, 18, 0.42)",
+            backgroundImage: "radial-gradient(rgba(148,163,184,0.16) 1px, transparent 1px)",
+            backgroundSize: "18px 18px",
+            borderRadius: "var(--radius-md)",
+            border: "1px solid var(--border-subtle)",
+            flex: isFull ? 1 : undefined,
+          }}
+        >
+          <svg
+            viewBox="0 0 720 400"
+            width="100%"
+            height={isFull ? "100%" : "420"}
+            role="img"
+            aria-label="Threat hunt relationship graph"
+            style={{ cursor: "grab", display: "block", minHeight: isFull ? "55vh" : "360px" }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerUp}
           >
-            {n.node_type}: {n.label.slice(0, 22)}
-          </button>
-        ))}
-      </div>
+            <defs>
+              <marker
+                id={isFull ? "tnx-arrow-full" : "tnx-arrow"}
+                viewBox="0 0 10 10"
+                refX="10"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B" />
+              </marker>
+              <marker
+                id={isFull ? "tnx-arrow-hyp-full" : "tnx-arrow-hyp"}
+                viewBox="0 0 10 10"
+                refX="10"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#D97706" />
+              </marker>
+            </defs>
+            <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
+              {visibleEdges.map((edge) => {
+                const s = positions.get(edge.source_node_id);
+                const t = positions.get(edge.target_node_id);
+                if (!s || !t) return null;
+                const mx = (s.x + t.x) / 2;
+                const my = (s.y + t.y) / 2;
+                const arrowId = edge.is_hypothesis
+                  ? isFull
+                    ? "url(#tnx-arrow-hyp-full)"
+                    : "url(#tnx-arrow-hyp)"
+                  : isFull
+                    ? "url(#tnx-arrow-full)"
+                    : "url(#tnx-arrow)";
+                return (
+                  <g key={edge.id} data-edge-hypothesis={edge.is_hypothesis ? "true" : "false"}>
+                    <line
+                      x1={s.x}
+                      y1={s.y}
+                      x2={t.x}
+                      y2={t.y}
+                      stroke={edge.is_hypothesis ? "#D97706" : "#64748B"}
+                      strokeWidth={1.6}
+                      strokeDasharray={edge.is_hypothesis ? "6 4" : undefined}
+                      markerEnd={arrowId}
+                    />
+                    <text
+                      x={mx}
+                      y={my - 5}
+                      fontSize={9}
+                      textAnchor="middle"
+                      fill={edge.is_hypothesis ? "#FBBF24" : "#94A3B8"}
+                    >
+                      {edge.relation_type}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {nodes.map((node) => {
+                const pos = positions.get(node.id) ?? { x: 360, y: 200 };
+                const selected = node.id === selectedNodeId;
+                const meta = getNodeMeta(node.node_type);
+                const degree = degreeByNode.get(node.id) ?? 0;
+                return (
+                  <g
+                    key={node.id}
+                    data-node-id={node.id}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => onSelectNode(node.id)}
+                  >
+                    <circle
+                      cx={pos.x}
+                      cy={pos.y - 6}
+                      r={selected ? 22 : 19}
+                      fill="rgba(15, 23, 42, 0.9)"
+                      stroke={selected ? "var(--accent)" : meta.color}
+                      strokeWidth={selected ? 2.6 : 1.8}
+                    />
+                    <text
+                      x={pos.x}
+                      y={pos.y - 2}
+                      fontSize={9}
+                      fontWeight={700}
+                      textAnchor="middle"
+                      fill={meta.color}
+                    >
+                      {meta.short}
+                    </text>
+                    {degree > 0 && (
+                      <g>
+                        <circle
+                          cx={pos.x + 16}
+                          cy={pos.y - 20}
+                          r={8}
+                          fill="#0f172a"
+                          stroke={meta.color}
+                          strokeWidth={1.1}
+                        />
+                        <text
+                          x={pos.x + 16}
+                          y={pos.y - 17}
+                          fontSize={8}
+                          fontWeight={700}
+                          textAnchor="middle"
+                          fill="#e2e8f0"
+                        >
+                          {degree}
+                        </text>
+                      </g>
+                    )}
+                    <rect
+                      x={pos.x - 58}
+                      y={pos.y + 16}
+                      width={116}
+                      height={19}
+                      rx={9}
+                      fill="rgba(7, 11, 18, 0.88)"
+                      stroke={selected ? "var(--accent)" : "rgba(148,163,184,0.22)"}
+                      strokeWidth={0.9}
+                    />
+                    <text
+                      x={pos.x}
+                      y={pos.y + 29}
+                      fontSize={9.5}
+                      textAnchor="middle"
+                      fill="var(--text-primary)"
+                    >
+                      {node.label.slice(0, 18)}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          </svg>
+        </div>
+      )}
+
+      {nodes.length > 0 && (
+        <div className="flag-row" aria-label="Graph nodes list">
+          {nodes.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              className={`tab-btn ${n.id === selectedNodeId ? "tab-btn-active" : ""}`}
+              onClick={() => onSelectNode(n.id)}
+            >
+              {n.node_type}: {n.label.slice(0, 22)}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="revision-meta">
         Legend: Solid line = source-backed · Dashed amber line = analyst hypothesis
       </div>
     </div>
   );
+
+  if (fullscreen) {
+    return (
+      <div
+        className="slide-drawer-backdrop"
+        style={{ padding: "1rem", justifyContent: "center", alignItems: "stretch" }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Fullscreen relationship graph"
+        onClick={() => setFullscreen(false)}
+      >
+        <div
+          style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column" }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {renderGraphSurface(true)}
+        </div>
+      </div>
+    );
+  }
+
+  return renderGraphSurface(false);
 }
