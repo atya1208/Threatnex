@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AuthUser } from "../auth/types";
+import type { AuthUser } from "../../auth/types";
 import { HuntingRoomView } from "../HuntingRoomView";
 
 const ANALYST_USER: AuthUser = {

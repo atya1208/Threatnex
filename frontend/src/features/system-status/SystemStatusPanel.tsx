@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError, fetchApiResponse } from "../../lib/apiClient";
+import { formatAnalystTimestamp } from "../../lib/timeFormat";
 import type {
   HealthLiveResponse,
   HealthReadyResponse,
@@ -284,7 +285,9 @@ export function SystemStatusPanel() {
         </div>
         <div className="meta-item">
           <dt>Last Health Check (UTC)</dt>
-          <dd>{snapshot.lastCheckedUtc ?? "—"}</dd>
+          <dd title={snapshot.lastCheckedUtc ?? undefined}>
+            {formatAnalystTimestamp(snapshot.lastCheckedUtc, "UTC")}
+          </dd>
         </div>
         <div className="meta-item">
           <dt>Request ID</dt>
