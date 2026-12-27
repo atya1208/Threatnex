@@ -26,6 +26,100 @@ class OsintPivotTool(TypedDict):
 # Authoritative public, ₹0 free sources — registered strictly as `never_fetched` in M11.
 # Zero outbound HTTP/DNS requests occur during preset seeding.
 # Total: 62 curated sources (12 India + 50 Global).
+# Reliable zero-key default feeds (₹0 budget, no Cloudflare/paid API keys required)
+RELIABLE_ZERO_KEY_FEEDS: tuple[PresetSource, ...] = (
+    {
+        "name": "CERT-In Advisories",
+        "url": "https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES01",
+        "source_type": "advisory_feed",
+        "category": "cert_advisory",
+        "region": "india",
+        "poll_interval_minutes": 1440,
+        "reliability_tier": "A_completely_reliable",
+        "reliability_notes": "Official Indian national CERT advisories.",
+    },
+    {
+        "name": "CISA KEV Catalog (JSON)",
+        "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+        "source_type": "json_api",
+        "category": "vulnerability",
+        "region": "global",
+        "poll_interval_minutes": 1440,
+        "reliability_tier": "A_completely_reliable",
+        "reliability_notes": "CISA Known Exploited Vulnerabilities JSON catalog (zero key).",
+    },
+    {
+        "name": "NVD CVE 2.0 (NIST)",
+        "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+        "source_type": "json_api",
+        "category": "vulnerability",
+        "region": "global",
+        "poll_interval_minutes": 1440,
+        "reliability_tier": "A_completely_reliable",
+        "reliability_notes": "Authoritative NIST NVD v2.0 REST API (zero key).",
+    },
+    {
+        "name": "FIRST EPSS",
+        "url": "https://api.first.org/data/v1/epss",
+        "source_type": "json_api",
+        "category": "vulnerability",
+        "region": "global",
+        "poll_interval_minutes": 1440,
+        "reliability_tier": "A_completely_reliable",
+        "reliability_notes": "Exploit Prediction Scoring System (zero key).",
+    },
+    {
+        "name": "abuse.ch ThreatFox",
+        "url": "https://threatfox.abuse.ch/export/json/recent/",
+        "source_type": "json_api",
+        "category": "ioc_feed",
+        "region": "global",
+        "poll_interval_minutes": 360,
+        "reliability_tier": "B_usually_reliable",
+        "reliability_notes": "Recent IOC feed from abuse.ch ThreatFox (zero key).",
+    },
+    {
+        "name": "abuse.ch URLhaus",
+        "url": "https://urlhaus.abuse.ch/downloads/csv_recent/",
+        "source_type": "ioc_feed",
+        "category": "ioc_feed",
+        "region": "global",
+        "poll_interval_minutes": 360,
+        "reliability_tier": "B_usually_reliable",
+        "reliability_notes": "Recent malware distribution URLs from URLhaus (zero key).",
+    },
+    {
+        "name": "abuse.ch MalwareBazaar",
+        "url": "https://bazaar.abuse.ch/export/csv/recent/",
+        "source_type": "ioc_feed",
+        "category": "ioc_feed",
+        "region": "global",
+        "poll_interval_minutes": 1440,
+        "reliability_tier": "B_usually_reliable",
+        "reliability_notes": "Recent malware hash feed from MalwareBazaar (zero key).",
+    },
+    {
+        "name": "abuse.ch Feodo Tracker",
+        "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.json",
+        "source_type": "json_api",
+        "category": "ioc_feed",
+        "region": "global",
+        "poll_interval_minutes": 1440,
+        "reliability_tier": "B_usually_reliable",
+        "reliability_notes": "Botnet C2 IP blocklist from Feodo Tracker (zero key).",
+    },
+    {
+        "name": "OpenPhish Feed",
+        "url": "https://openphish.com/feed.txt",
+        "source_type": "ioc_feed",
+        "category": "ioc_feed",
+        "region": "global",
+        "poll_interval_minutes": 1440,
+        "reliability_tier": "B_usually_reliable",
+        "reliability_notes": "Community phishing URL feed (zero key).",
+    },
+)
+
 PUBLIC_SOURCE_PRESETS: tuple[PresetSource, ...] = (
     # --- Existing 6 Core Presets (kept intact for backward compatibility) ---
     {

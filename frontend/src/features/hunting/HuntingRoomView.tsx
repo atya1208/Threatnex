@@ -7,6 +7,7 @@ import { EmptyState, ErrorBanner } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
 import { formatAnalystTimestamp, formatEventLabel } from "../../lib/timeFormat";
 import type { AuthUser } from "../auth/types";
+import { CyberChefLitePanel } from "./CyberChefLitePanel";
 import { HuntGraphCanvas, type GraphEdge, type GraphNode } from "./HuntGraphCanvas";
 
 interface HuntNodeDetail extends GraphNode {
@@ -133,6 +134,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [pivotFormOpen, setPivotFormOpen] = useState(false);
   const [newHuntOpen, setNewHuntOpen] = useState(false);
+  const [cyberChefOpen, setCyberChefOpen] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
 
   // Replay scrubber (M35)
@@ -491,6 +493,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
       )}
 
       {/* Active Hunt Header Bar */}
+      {cyberChefOpen && <CyberChefLitePanel />}
       <div className="status-header" style={{ alignItems: "center" }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.6rem" }}>
           <h2 id="hunting-heading" className="panel-title" style={{ marginRight: "0.25rem" }}>
@@ -552,6 +555,13 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                 Create Report
               </button>
             )}
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => setCyberChefOpen((prev) => !prev)}
+            >
+              {cyberChefOpen ? "Hide CyberChef-Lite" : "CyberChef-Lite"}
+            </button>
             {detail && (
               <div style={{ position: "relative" }}>
                 <button

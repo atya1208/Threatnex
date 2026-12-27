@@ -16,7 +16,9 @@ from app.modules.certin.router import router as certin_router
 from app.modules.correlation.router import router as correlation_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.detections.router import router as detections_router
+from app.modules.enrichment.osint_zero_key import router as zero_key_osint_router
 from app.modules.enrichment.router import router as enrichment_router
+from app.modules.feeds.auto_scheduler import router as feed_auto_scheduler_router
 from app.modules.feeds.router import router as feeds_router
 from app.modules.global_feed.router import router as global_feed_router
 from app.modules.handovers.router import router as handovers_router
@@ -42,6 +44,7 @@ from app.modules.threat_actors.router import router as threat_actors_router
 from app.modules.threat_correlation.router import router as threat_correlation_router
 from app.modules.users.router import router as users_router
 from app.modules.vulnerabilities.router import router as vulnerabilities_router
+from app.modules.wazuh.router import router as wazuh_router
 from app.modules.workspace.router import router as workspace_router
 
 api_v1_router = APIRouter()
@@ -61,7 +64,9 @@ api_v1_router.include_router(audit_router)
 api_v1_router.include_router(dashboard_router)
 api_v1_router.include_router(detections_router)
 api_v1_router.include_router(enrichment_router)
+api_v1_router.include_router(zero_key_osint_router)
 api_v1_router.include_router(feeds_router)
+api_v1_router.include_router(feed_auto_scheduler_router)
 api_v1_router.include_router(global_feed_router)
 api_v1_router.include_router(handovers_router)
 api_v1_router.include_router(hunting_router)
@@ -85,4 +90,5 @@ api_v1_router.include_router(stix_taxii_router)
 api_v1_router.include_router(threat_actors_router)
 api_v1_router.include_router(threat_correlation_router)
 api_v1_router.include_router(vulnerabilities_router)
+api_v1_router.include_router(wazuh_router)
 api_v1_router.include_router(workspace_router)

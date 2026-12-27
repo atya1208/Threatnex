@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
+import { downloadCsvFile } from "../../lib/csvExport";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -335,6 +336,27 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
                 Sync from Ingested Feeds
               </button>
             )}
+            <button
+              type="button"
+              className="action-btn action-btn-secondary"
+              disabled={items.length === 0}
+              onClick={() =>
+                downloadCsvFile(
+                  "certin-advisories.csv",
+                  ["Title", "Type", "Severity", "Triage", "CVEs", "Published"],
+                  items.map((a) => [
+                    a.title,
+                    a.advisory_type,
+                    a.severity,
+                    a.triage_status,
+                    (a.cve_ids ?? []).join(" "),
+                    a.published_at ?? "",
+                  ])
+                )
+              }
+            >
+              Export CSV
+            </button>
             <button
               type="button"
               className="action-btn action-btn-secondary"

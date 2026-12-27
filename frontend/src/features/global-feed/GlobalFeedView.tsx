@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
+import { downloadCsvFile } from "../../lib/csvExport";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -333,6 +334,27 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
                 </button>
               </>
             )}
+            <button
+              type="button"
+              className="action-btn action-btn-secondary"
+              disabled={items.length === 0}
+              onClick={() =>
+                downloadCsvFile(
+                  "global-feed.csv",
+                  ["Title", "Source", "Category", "Severity", "Triage", "Published"],
+                  items.map((it) => [
+                    it.title,
+                    it.source_name_snapshot,
+                    it.category,
+                    it.severity_hint,
+                    it.triage_status,
+                    it.published_at ?? "",
+                  ])
+                )
+              }
+            >
+              Export CSV
+            </button>
             <button
               type="button"
               className="action-btn action-btn-secondary"
