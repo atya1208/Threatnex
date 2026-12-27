@@ -109,7 +109,7 @@ describe("P4 TopicRecommenderView", () => {
     expect(screen.getByText("c2[.]sample[.]test")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /c2/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Source Ref/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/evidence_gap_score: 18/i)).toBeInTheDocument();
+    expect(screen.getByText(/Evidence Gap Score: 18/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Start Hunt" }));
     await waitFor(() => {

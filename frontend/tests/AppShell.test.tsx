@@ -83,16 +83,14 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     // Default route is System Status
     expect(screen.getByRole("heading", { name: "System & Database Status" })).toBeInTheDocument();
 
-    // Protected route Users & Roles (inside System flyout) prompts sign-in when unauthenticated
-    fireEvent.click(screen.getByRole("button", { name: /^System$/i }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Users & Roles/i }));
+    // Protected route Users & Roles prompts sign-in when unauthenticated
+    fireEvent.click(screen.getByRole("button", { name: /Users & Roles/i }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Authentication Required" })).toBeInTheDocument();
     });
 
-    // Protected route Audit Log (inside System flyout) prompts sign-in when unauthenticated
-    fireEvent.click(screen.getByRole("button", { name: /^System$/i }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Audit Log/i }));
+    // Protected route Audit Log prompts sign-in when unauthenticated
+    fireEvent.click(screen.getByRole("button", { name: /Audit Log/i }));
     expect(screen.getByRole("alert")).toHaveTextContent("Audit Log is a protected route");
 
     // Go to Sign In button opens AuthPanel
@@ -105,16 +103,23 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     expect(globalThis.localStorage.length).toBe(1);
     expect(globalThis.localStorage.key(0)).toBe("threatnex-theme");
 
-    // Verify hover keeps flyout open, click-pin stays open on mouseLeave, and Escape closes it
+    // Verify click-to-expand accordion behavior: Admin is open for default route; Analysis starts collapsed
     const analysisTrigger = screen.getByRole("button", { name: /^Analysis$/i });
-    fireEvent.mouseEnter(analysisTrigger.parentElement!);
-    expect(screen.getByRole("menu", { name: /Analysis submenu/i })).toBeInTheDocument();
+    const adminTrigger = screen.getByRole("button", { name: /^Admin$/i });
+    expect(adminTrigger).toHaveAttribute("aria-expanded", "true");
+    expect(analysisTrigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /MITRE ATT&CK/i })).toBeNull();
 
+    // Expanding Analysis closes Admin (single open accordion) and shows items including Playbooks
     fireEvent.click(analysisTrigger);
-    fireEvent.mouseLeave(analysisTrigger.parentElement!);
-    expect(screen.getByRole("menu", { name: /Analysis submenu/i })).toBeInTheDocument();
+    expect(analysisTrigger).toHaveAttribute("aria-expanded", "true");
+    expect(adminTrigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /MITRE ATT&CK/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Playbooks/i })).toBeInTheDocument();
 
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("menu", { name: /Analysis submenu/i })).toBeNull();
+    // Clicking Analysis again collapses it
+    fireEvent.click(analysisTrigger);
+    expect(analysisTrigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /MITRE ATT&CK/i })).toBeNull();
   });
 });

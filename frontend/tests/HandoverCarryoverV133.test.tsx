@@ -68,9 +68,9 @@ describe("v1.3.3 HandoverCarryoverV133", () => {
     render(<HandoversView currentUser={ANALYST} csrfToken="csrf-123" />);
 
     await waitFor(() => {
-      expect(screen.getByText(/P1 India: 2/i)).toBeTruthy();
-      expect(screen.getByText(/Carried over from #prev-000/i)).toBeTruthy();
-      expect(screen.getByText(/Immutable signed-off record/i)).toBeTruthy();
+      expect(screen.getByText(/India Priority: 2/i)).toBeTruthy();
+      expect(screen.getByText(/Carried over from previous shift/i)).toBeTruthy();
+      expect(screen.getByText(/Signed off and immutable/i)).toBeTruthy();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Carry Over from Last Shift" }));

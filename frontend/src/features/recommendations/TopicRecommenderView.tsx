@@ -81,6 +81,12 @@ const CATEGORIES: Array<{ value: string; label: string }> = [
   { value: "strategic_executive_brief", label: "Strategic / Executive Brief" },
 ];
 
+function formatEnumLabel(raw: string): string {
+  return raw
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 function safeExternalUrl(raw: string | null): string | null {
   if (!raw) return null;
   try {
@@ -528,19 +534,19 @@ export function TopicRecommenderView({ currentUser, csrfToken }: TopicRecommende
                   <div className="sub-card-header">
                     <div>
                       <div className="flag-row">
-                        <span className="tiny-pill">{rec.category}</span>
+                        <span className="tiny-pill">{formatEnumLabel(rec.category)}</span>
                         <span className="tiny-pill tiny-pill-muted">Score {rec.relevance_score}/100</span>
                         <span className="tiny-pill tiny-pill-muted">Conf {rec.confidence}%</span>
-                        <span className="tiny-pill tiny-pill-muted">{rec.severity}</span>
+                        <span className="tiny-pill tiny-pill-muted">{formatEnumLabel(rec.severity)}</span>
                         {rec.source_reliability && (
                           <span className="tiny-pill tiny-pill-muted">
-                            Tier {rec.source_reliability}
+                            Tier {formatEnumLabel(rec.source_reliability)}
                           </span>
                         )}
-                        <span className="tiny-pill tiny-pill-muted">{rec.data_freshness}</span>
+                        <span className="tiny-pill tiny-pill-muted">{formatEnumLabel(rec.data_freshness)}</span>
                         <EpistemicBadge label={rec.epistemic_label} />
                         {rec.decision && (
-                          <span className="tiny-pill">Status: {rec.decision.decision}</span>
+                          <span className="tiny-pill">Status: {formatEnumLabel(rec.decision.decision)}</span>
                         )}
                       </div>
                       <h3 className="sub-card-title">{rec.title}</h3>
@@ -548,12 +554,12 @@ export function TopicRecommenderView({ currentUser, csrfToken }: TopicRecommende
                   </div>
 
                   <p className="revision-desc">
-                    <strong>Why Suggested:</strong> {rec.why_suggested}
+                    <span className="tiny-pill">Why It Matters</span> {rec.why_suggested}
                   </p>
                   <div className="revision-meta">
                     Window: {rec.date_range_start ?? "Not provided"} →{" "}
                     {rec.date_range_end ?? "Not provided"} · Report Template:{" "}
-                    <code>{rec.recommended_template_key}</code>
+                    <strong>{formatEnumLabel(rec.recommended_template_key)}</strong>
                   </div>
 
                   <details>
@@ -561,7 +567,7 @@ export function TopicRecommenderView({ currentUser, csrfToken }: TopicRecommende
                     <div className="flag-row">
                       {Object.entries(rec.signal_breakdown).map(([k, v]) => (
                         <span key={k} className="tiny-pill tiny-pill-muted">
-                          {k}: {v}
+                          {formatEnumLabel(k)}: {v}
                         </span>
                       ))}
                     </div>

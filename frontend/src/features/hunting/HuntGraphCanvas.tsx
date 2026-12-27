@@ -30,19 +30,21 @@ interface HuntGraphCanvasProps {
 }
 
 const NODE_STYLE: Record<string, { color: string; short: string }> = {
-  ioc: { color: "#f97316", short: "IOC" },
-  ip: { color: "#38bdf8", short: "IP" },
-  ipv4: { color: "#38bdf8", short: "IP" },
-  ipv6: { color: "#38bdf8", short: "IP" },
-  domain: { color: "#a78bfa", short: "DOM" },
-  url: { color: "#c084fc", short: "URL" },
-  hash: { color: "#94a3b8", short: "HASH" },
-  malware: { color: "#ef4444", short: "MAL" },
-  threat_actor: { color: "#f43f5e", short: "APT" },
-  actor: { color: "#f43f5e", short: "APT" },
-  vulnerability: { color: "#eab308", short: "CVE" },
-  cve: { color: "#eab308", short: "CVE" },
-  campaign: { color: "#14b8a6", short: "CMP" },
+  ioc: { color: "#2563EB", short: "IOC" },
+  ip: { color: "#2563EB", short: "IP" },
+  ipv4: { color: "#2563EB", short: "IP" },
+  ipv6: { color: "#2563EB", short: "IP" },
+  domain: { color: "#2563EB", short: "DOM" },
+  url: { color: "#2563EB", short: "URL" },
+  hash: { color: "#DC2626", short: "HASH" },
+  malware: { color: "#DC2626", short: "MAL" },
+  threat_actor: { color: "#7C3AED", short: "APT" },
+  actor: { color: "#7C3AED", short: "APT" },
+  vulnerability: { color: "#EA580C", short: "CVE" },
+  cve: { color: "#EA580C", short: "CVE" },
+  advisory: { color: "#EA580C", short: "ADV" },
+  campaign: { color: "#0D9488", short: "CMP" },
+  hunt_case: { color: "#0D9488", short: "HUNT" },
 };
 
 function getNodeMeta(nodeType: string): { color: string; short: string } {
@@ -229,14 +231,14 @@ export function HuntGraphCanvas({
         </div>
       ) : (
         <div
-          className="table-scroll"
+          className="table-scroll hunt-graph-wrap"
           style={{
             padding: "0.25rem",
-            backgroundColor: "rgba(7, 11, 18, 0.42)",
-            backgroundImage: "radial-gradient(rgba(148,163,184,0.16) 1px, transparent 1px)",
-            backgroundSize: "18px 18px",
+            backgroundColor: "#F8FAFC",
+            backgroundImage: "radial-gradient(#CBD5E1 1.1px, transparent 1.1px)",
+            backgroundSize: "20px 20px",
             borderRadius: "var(--radius-md)",
-            border: "1px solid var(--border-subtle)",
+            border: "1px solid #CBD5E1",
             flex: isFull ? 1 : undefined,
           }}
         >
@@ -330,10 +332,10 @@ export function HuntGraphCanvas({
                     <circle
                       cx={pos.x}
                       cy={pos.y - 6}
-                      r={selected ? 22 : 19}
-                      fill="rgba(15, 23, 42, 0.9)"
-                      stroke={selected ? "var(--accent)" : meta.color}
-                      strokeWidth={selected ? 2.6 : 1.8}
+                      r={selected ? 23 : 20}
+                      fill="#FFFFFF"
+                      stroke={selected ? "#0F172A" : meta.color}
+                      strokeWidth={selected ? 3 : 2.2}
                     />
                     <text
                       x={pos.x}
@@ -351,9 +353,9 @@ export function HuntGraphCanvas({
                           cx={pos.x + 16}
                           cy={pos.y - 20}
                           r={8}
-                          fill="#0f172a"
-                          stroke={meta.color}
-                          strokeWidth={1.1}
+                          fill={meta.color}
+                          stroke="#FFFFFF"
+                          strokeWidth={1.3}
                         />
                         <text
                           x={pos.x + 16}

@@ -1,34 +1,123 @@
 /* THREATNEX P1 — CTI Operations Center Design Tokens */
 
 :root {
-  color-scheme: dark light;
+  color-scheme: light dark;
 
-  /* Obsidian Glassmorphic SOC Dark (Default) */
+  /* Clean White + Subtle Glassmorphism (Default Desktop Theme) */
+  --bg-canvas: #f8fafc;
+  --bg-surface: rgba(255, 255, 255, 0.85);
+  --bg-surface-alt: rgba(248, 250, 252, 0.82);
+  --bg-elevated: rgba(241, 245, 249, 0.88);
+  --border-subtle: #cbd5e1;
+  --border-strong: #94a3b8;
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: #cbd5e1;
+  --glass-blur: blur(10px);
+
+  /* Balanced Semantic Accent Tokens */
+  --neon-cyan: #0891b2;
+  --neon-emerald: #059669;
+  --neon-violet: #7c3aed;
+  --neon-amber: #d97706;
+  --neon-rose: #e11d48;
+  --neon-indigo: #4f46e5;
+
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --accent: #0f766e;
+  --accent-soft: rgba(15, 118, 110, 0.1);
+  --accent-border: rgba(15, 118, 110, 0.45);
+  /* Legacy alias preserved for M01-M27 views */
+  --accent-cyan: var(--accent);
+
+  /* Semantic Status */
+  --status-ok-bg: #dcfce7;
+  --status-ok-text: #166534;
+  --status-warn-bg: #fef3c7;
+  --status-warn-text: #92400e;
+  --status-err-bg: #fee2e2;
+  --status-err-text: #991b1b;
+  --status-load-bg: #e0f2fe;
+  --status-load-text: #075985;
+  --status-info-bg: #eff6ff;
+  --status-info-text: #1e40af;
+
+  /* Standardized CTI Severity Scale */
+  --sev-critical: #dc2626;
+  --sev-critical-bg: rgba(220, 38, 38, 0.12);
+  --sev-high: #ea580c;
+  --sev-high-bg: rgba(234, 88, 12, 0.12);
+  --sev-medium: #ca8a04;
+  --sev-medium-bg: rgba(202, 138, 4, 0.12);
+  --sev-low: #2563eb;
+  --sev-low-bg: rgba(37, 99, 235, 0.12);
+  --sev-unknown: #475569;
+  --sev-unknown-bg: rgba(71, 85, 105, 0.12);
+
+  /* Standardized FIRST TLP Scale */
+  --tlp-red: #dc2626;
+  --tlp-red-bg: rgba(220, 38, 38, 0.14);
+  --tlp-amber-strict: #b45309;
+  --tlp-amber-strict-bg: rgba(180, 83, 9, 0.16);
+  --tlp-amber: #d97706;
+  --tlp-amber-bg: rgba(217, 119, 6, 0.14);
+  --tlp-green: #16a34a;
+  --tlp-green-bg: rgba(22, 163, 74, 0.14);
+  --tlp-clear: #475569;
+  --tlp-clear-bg: rgba(100, 116, 139, 0.12);
+
+  /* Epistemic Certainty Scale (visually distinct from severity) */
+  --ep-fact-bg: #1d4ed8;
+  --ep-fact-text: #ffffff;
+  --ep-claim-bg: transparent;
+  --ep-claim-text: #334155;
+  --ep-claim-border: #64748b;
+  --ep-assessment-bg: rgba(15, 118, 110, 0.12);
+  --ep-assessment-text: #0f766e;
+  --ep-assessment-border: rgba(15, 118, 110, 0.4);
+  --ep-hypothesis-bg: rgba(217, 119, 6, 0.1);
+  --ep-hypothesis-text: #92400e;
+  --ep-hypothesis-border: #b45309;
+  --ep-unknown-bg: rgba(100, 116, 139, 0.12);
+  --ep-unknown-text: #475569;
+
+  /* Typography */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii & Focus */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px var(--accent);
+  --backdrop-overlay: rgba(15, 23, 42, 0.45);
+  --scrollbar-thumb: #cbd5e1;
+  --table-stripe: rgba(15, 23, 42, 0.02);
+  --table-hover: #f1f5f9;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
   --bg-canvas: #070b12;
   --bg-surface: rgba(15, 23, 42, 0.34);
   --bg-surface-alt: rgba(11, 18, 32, 0.3);
   --bg-elevated: rgba(30, 41, 59, 0.48);
   --border-subtle: rgba(148, 163, 184, 0.18);
   --border-strong: rgba(148, 163, 184, 0.28);
-  --glass-blur: blur(10px);
-
-  /* Balanced Semantic Neon Accent Tokens */
+  --glass-bg: rgba(15, 23, 42, 0.34);
+  --glass-border: rgba(148, 163, 184, 0.18);
   --neon-cyan: #22d3ee;
   --neon-emerald: #34d399;
   --neon-violet: #a78bfa;
   --neon-amber: #fbbf24;
   --neon-rose: #fb7185;
   --neon-indigo: #818cf8;
-
   --text-primary: #e2e8f0;
   --text-muted: #94a3b8;
   --accent: #14b8a6;
   --accent-soft: rgba(20, 184, 166, 0.14);
   --accent-border: rgba(20, 184, 166, 0.45);
-  /* Legacy alias preserved for M01-M27 views */
   --accent-cyan: var(--accent);
-
-  /* Semantic Status */
   --status-ok-bg: #0c2924;
   --status-ok-text: #5eead4;
   --status-warn-bg: #2e200a;
@@ -39,63 +128,21 @@
   --status-load-text: #93c5fd;
   --status-info-bg: #10243d;
   --status-info-text: #93c5fd;
-
-  /* Standardized CTI Severity Scale */
-  --sev-critical: #ef4444;
-  --sev-critical-bg: rgba(239, 68, 68, 0.16);
-  --sev-high: #f97316;
-  --sev-high-bg: rgba(249, 115, 22, 0.16);
-  --sev-medium: #eab308;
-  --sev-medium-bg: rgba(234, 179, 8, 0.15);
-  --sev-low: #3b82f6;
-  --sev-low-bg: rgba(59, 130, 246, 0.16);
-  --sev-unknown: #64748b;
-  --sev-unknown-bg: rgba(100, 116, 139, 0.16);
-
-  /* Standardized FIRST TLP Scale */
-  --tlp-red: #dc2626;
-  --tlp-red-bg: rgba(220, 38, 38, 0.16);
-  --tlp-amber-strict: #b45309;
-  --tlp-amber-strict-bg: rgba(180, 83, 9, 0.2);
-  --tlp-amber: #d97706;
-  --tlp-amber-bg: rgba(217, 119, 6, 0.16);
-  --tlp-green: #16a34a;
-  --tlp-green-bg: rgba(22, 163, 74, 0.16);
-  --tlp-clear: #94a3b8;
-  --tlp-clear-bg: rgba(148, 163, 184, 0.14);
-
-  /* Epistemic Certainty Scale (visually distinct from severity) */
   --ep-fact-bg: #1d4ed8;
   --ep-fact-text: #eff6ff;
-  --ep-claim-bg: transparent;
   --ep-claim-text: #cbd5e1;
-  --ep-claim-border: #64748b;
   --ep-assessment-bg: rgba(20, 184, 166, 0.18);
   --ep-assessment-text: #5eead4;
   --ep-assessment-border: rgba(20, 184, 166, 0.45);
   --ep-hypothesis-bg: rgba(217, 119, 6, 0.1);
   --ep-hypothesis-text: #fbbf24;
   --ep-hypothesis-border: #d97706;
-  --ep-unknown-bg: rgba(100, 116, 139, 0.16);
   --ep-unknown-text: #94a3b8;
-
-  /* Typography */
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  /* Radii & Focus */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
   --focus-ring: 0 0 0 2px #070b12, 0 0 0 4px var(--accent);
   --backdrop-overlay: rgba(2, 6, 23, 0.76);
   --scrollbar-thumb: rgba(71, 85, 105, 0.65);
   --table-stripe: rgba(255, 255, 255, 0.02);
   --table-hover: rgba(30, 41, 59, 0.72);
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
 }
 
 :root[data-theme="light"] {

@@ -7,6 +7,8 @@ interface SnowCanvasProps {
   backgroundEffect: BackgroundEffect;
   reducedMotionOverride: ReducedMotionOverride;
   theme?: "dark" | "light";
+  showWatermark?: boolean;
+  brandLabel?: string;
 }
 
 interface Snowflake {
@@ -164,7 +166,9 @@ function drawCrystal(
 export function SnowCanvas({
   backgroundEffect,
   reducedMotionOverride,
-  theme = "dark",
+  theme = "light",
+  showWatermark = true,
+  brandLabel = "THREATNEX",
 }: SnowCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [osReduced, setOsReduced] = useState<boolean>(readPrefersReducedMotion);
@@ -419,11 +423,18 @@ export function SnowCanvas({
   if (!active) return null;
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="snow-canvas"
-      aria-hidden="true"
-      data-testid="snow-canvas"
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className="snow-canvas"
+        aria-hidden="true"
+        data-testid="snow-canvas"
+      />
+      {showWatermark && (
+        <div className="snow-watermark" aria-hidden="true" data-testid="snow-watermark">
+          {brandLabel || "THREATNEX"}
+        </div>
+      )}
+    </>
   );
 }

@@ -13,11 +13,14 @@
   },
   "dependencies": {
     "@tanstack/react-table": "^9.3.8",
+    "d3-geo": "^3.1.2",
     "lucide-react": "^1.96.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "recharts": "^3.11.3",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
@@ -25,9 +28,12 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
+    "@types/d3-geo": "^3.1.1",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@types/three": "^0.188.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
     "@vitejs/plugin-react": "^4.3.4",
     "eslint": "^9.20.0",
     "eslint-plugin-react-hooks": "^5.1.0",

@@ -45,10 +45,18 @@ function parseSlugList(raw: string): string[] {
   return out;
 }
 
+export interface BrandConfig {
+  showLogo: boolean;
+  brandName: string;
+  customLogoUrl: string;
+}
+
 interface SettingsViewProps {
   currentUser: AuthUser | null;
   csrfToken: string | null;
   onPreferencesApplied?: (prefs: UserPreferences) => void;
+  brandConfig?: BrandConfig;
+  onBrandConfigChange?: (next: BrandConfig) => void;
 }
 
 const COMMON_TIMEZONES = [
@@ -66,6 +74,8 @@ export function SettingsView({
   currentUser,
   csrfToken,
   onPreferencesApplied,
+  brandConfig,
+  onBrandConfigChange,
 }: SettingsViewProps) {
   const isMountedRef = useRef(true);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -475,6 +485,49 @@ export function SettingsView({
             />
             <span>Enable optional AI assistant (off by default; core workflows never require AI)</span>
           </label>
+
+          {brandConfig && onBrandConfigChange && (
+            <div className="sub-card" aria-label="White-label branding">
+              <h3 className="sub-card-title">White-Label Branding</h3>
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={brandConfig.showLogo}
+                  onChange={(e) =>
+                    onBrandConfigChange({ ...brandConfig, showLogo: e.target.checked })
+                  }
+                />
+                <span>Show Brand Logo in Sidebar &amp; Watermark</span>
+              </label>
+              <div className="form-grid">
+                <label className="form-field">
+                  <span>Custom Brand Name</span>
+                  <input
+                    type="text"
+                    className="filter-input"
+                    placeholder="THREATNEX"
+                    maxLength={48}
+                    value={brandConfig.brandName}
+                    onChange={(e) =>
+                      onBrandConfigChange({ ...brandConfig, brandName: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="form-field">
+                  <span>Custom Logo URL (optional)</span>
+                  <input
+                    type="url"
+                    className="filter-input"
+                    placeholder="https://example.org/logo.svg"
+                    value={brandConfig.customLogoUrl}
+                    onChange={(e) =>
+                      onBrandConfigChange({ ...brandConfig, customLogoUrl: e.target.value })
+                    }
+                  />
+                </label>
+              </div>
+            </div>
+          )}
 
           <div className="action-row">
             <button type="submit" className="action-btn" disabled={loading || saving}>

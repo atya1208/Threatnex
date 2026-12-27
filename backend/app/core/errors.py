@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import request_id_ctx
@@ -57,6 +58,33 @@ def register_exception_handlers(app: FastAPI) -> None:
             content=build_error_payload(
                 code="VALIDATION_ERROR",
                 message="Request parameters failed validation.",
+                request_id=request_id,
+            ),
+            headers={"X-Request-ID": request_id},
+        )
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_exception_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        request_id = _resolve_request_id(request)
+        token = request_id_ctx.set(request_id)
+        try:
+            logger.error(
+                "database_exception",
+                extra={
+                    "event_data": {
+                        "path": request.url.path,
+                        "exception_type": type(exc).__name__,
+                    }
+                },
+            )
+        finally:
+            request_id_ctx.reset(token)
+
+        return JSONResponse(
+            status_code=500,
+            content=build_error_payload(
+                code="INTERNAL_ERROR",
+                message="A database error occurred while processing the request.",
                 request_id=request_id,
             ),
             headers={"X-Request-ID": request_id},
