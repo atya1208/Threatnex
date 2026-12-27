@@ -75,8 +75,12 @@ describe("M11 SourcesView", () => {
     await waitFor(() => {
       expect(screen.getByText("CISA Advisories & KEV")).toBeInTheDocument();
     });
-    expect(screen.getByText("Tier A")).toBeInTheDocument();
     expect(screen.getAllByText("Never fetched").length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("A — Completely Reliable");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Disable" }));
 

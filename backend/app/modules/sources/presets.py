@@ -437,7 +437,7 @@ PUBLIC_SOURCE_PRESETS: tuple[PresetSource, ...] = (
     },
     {
         "name": "Google Threat Intelligence / Mandiant Blog",
-        "url": "https://cloud.google.com/blog/topics/threat-intelligence/rss/",
+        "url": "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/",
         "source_type": "rss",
         "category": "threat_research",
         "region": "global",
@@ -507,7 +507,7 @@ PUBLIC_SOURCE_PRESETS: tuple[PresetSource, ...] = (
     },
     {
         "name": "ESET Research",
-        "url": "https://www.welivesecurity.com/en/eset-research/rss/",
+        "url": "https://www.welivesecurity.com/en/rss/feed/",
         "source_type": "rss",
         "category": "threat_research",
         "region": "global",

@@ -88,6 +88,6 @@ describe("v1.3.4 Scheduler Health & Backoff UI", () => {
 
     const badge = screen.getByTestId("backoff-badge-src-backoff");
     expect(badge).toHaveTextContent("Backing off (3)");
-    expect(screen.getAllByText(`Next retry: ${nextRetry}`)).toHaveLength(2);
+    expect(screen.getAllByText(`Next retry: ${nextRetry}`)).toHaveLength(1);
   });
 });

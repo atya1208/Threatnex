@@ -66,7 +66,10 @@ def fetch_feed_safely(
     current_url = validated.url
     headers = {
         "User-Agent": USER_AGENT,
-        "Accept": "application/xml, application/json, text/plain, */*",
+        "Accept": (
+            "application/rss+xml, application/atom+xml, application/xml, "
+            "text/xml;q=0.9, */*;q=0.8"
+        ),
     }
     if etag:
         headers["If-None-Match"] = etag

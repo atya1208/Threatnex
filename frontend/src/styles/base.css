@@ -45,7 +45,7 @@ body {
   width: 100vw;
   height: 100vh;
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
   opacity: 0.9;
 }
 
@@ -55,7 +55,7 @@ body {
   bottom: 1.5rem;
   pointer-events: none;
   user-select: none;
-  z-index: 0;
+  z-index: 1;
   font-family: var(--font-sans);
   font-weight: 800;
   font-size: 2.25rem;
@@ -1379,6 +1379,7 @@ body {
 
 /* Transparent outer layout chain so .snow-canvas shines across every route */
 .app-shell,
+.shell-layout,
 .shell-main,
 .shell-content,
 .main-content,
@@ -1386,6 +1387,20 @@ body {
 .view-container,
 .page-shell {
   background: transparent !important;
+  position: relative;
+  z-index: 2;
+}
+
+.shell-sidebar,
+.shell-topbar,
+.status-card,
+.sub-card,
+.card,
+.panel {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 /* Framed floating glass workspace accent */

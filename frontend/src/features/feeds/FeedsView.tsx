@@ -100,6 +100,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
 
   const [activeTab, setActiveTab] = useState<FeedTab>("items");
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState<20 | 50 | 100>(50);
   const [items, setItems] = useState<IntelligenceItem[]>([]);
   const [runs, setRuns] = useState<FeedFetchRun[]>([]);
   const [sources, setSources] = useState<SourceSummary[]>([]);
@@ -201,6 +202,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
     try {
       const params = new URLSearchParams();
       if (sourceFilter) params.set("source_id", sourceFilter);
+      params.set("limit", String(pageSize));
       const q = params.size ? `?${params}` : "";
 
       const [itemsResp, runsResp, sourcesResp] = await Promise.all([
@@ -257,7 +259,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
       globalThis.clearTimeout(timeoutId);
       if (isMountedRef.current) setLoading(false);
     }
-  }, [currentUser, sourceFilter]);
+  }, [currentUser, sourceFilter, pageSize]);
 
   useEffect(() => {
     void loadFeeds();
@@ -470,6 +472,22 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 onChange={(e) => setToDate(e.target.value)}
               />
             </label>
+            <label className="form-field" style={{ flex: "0 1 130px" }}>
+              <span>Rows per page</span>
+              <select
+                className="filter-input"
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value) as 20 | 50 | 100);
+                  setPage(0);
+                }}
+              >
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </label>
             <button
               type="button"
               className="action-btn action-btn-secondary action-btn-compact"
@@ -478,6 +496,22 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
             >
               {timezone}
             </button>
+            <label className="form-field" style={{ flex: "0 1 130px" }}>
+              <span>Rows per page</span>
+              <select
+                className="filter-input"
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value) as 20 | 50 | 100);
+                  setPage(0);
+                }}
+              >
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </label>
             <button
               type="button"
               className="action-btn action-btn-secondary action-btn-compact"

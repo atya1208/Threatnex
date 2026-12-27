@@ -99,7 +99,16 @@ def list_intel_items(
         db.execute(
             select(IntelligenceItem)
             .where(*conditions)
-            .order_by(IntelligenceItem.collected_at.desc(), IntelligenceItem.id.desc())
+            .order_by(
+                func.coalesce(
+                    IntelligenceItem.published_at,
+                    IntelligenceItem.collected_at,
+                    IntelligenceItem.created_at,
+                )
+                .desc()
+                .nulls_last(),
+                IntelligenceItem.id.desc(),
+            )
             .limit(limit)
             .offset(offset)
         )
