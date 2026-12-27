@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.health import router as health_router
 from app.api.v1.system import router as system_router
+from app.modules.ai_assistant.query_intel_router import router as ai_query_intel_router
 from app.modules.ai_assistant.router import router as ai_assistant_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.assets.router import router as assets_router
@@ -47,6 +48,7 @@ api_v1_router = APIRouter()
 api_v1_router.include_router(health_router)
 api_v1_router.include_router(system_router)
 api_v1_router.include_router(ai_assistant_router)
+api_v1_router.include_router(ai_query_intel_router)
 api_v1_router.include_router(analytics_router)
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(bookmarks_router)

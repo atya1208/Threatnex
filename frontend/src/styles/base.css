@@ -1886,6 +1886,176 @@ body {
   padding: 0.38rem 0.55rem;
 }
 
+/* Floating Global AI Assistant Dock */
+.ai-dock-fab {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 60;
+  padding: 0.68rem 1.15rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.84rem;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+}
+
+.ai-dock-panel {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  width: min(460px, calc(100vw - 2rem));
+  height: min(600px, calc(100vh - 3rem));
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.28);
+}
+
+.ai-dock-panel-fullscreen {
+  inset: 1.5rem;
+  width: auto;
+  height: auto;
+}
+
+.ai-dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ai-dock-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ai-dock-body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ai-dock-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ai-dock-result-card {
+  text-align: left;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ai-dock-result-card:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.ai-dock-result-top {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.ai-dock-result-title {
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+
+.ai-dock-form {
+  display: flex;
+  gap: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ai-dock-form .filter-input {
+  flex: 1;
+}
+
+/* Dashboard Hero Search, World Map & Stacked Bar */
+.hero-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.hero-search-input {
+  flex: 1 1 320px;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.feed-health-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.dashboard-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.85rem;
+}
+
+.stacked-bar {
+  display: flex;
+  height: 16px;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  margin: 0.45rem 0 0.6rem;
+}
+
+.world-map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(240px, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.world-map-svg-wrap {
+  width: 100%;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.5rem;
+}
+
+.world-map-panel {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.65rem;
+  background: var(--bg-surface-alt);
+}
+
 .sidebar-nav-btn {
   display: flex;
   align-items: center;

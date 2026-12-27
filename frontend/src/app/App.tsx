@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommandPalette, type PaletteCommand } from "../components/ui/CommandPalette";
+import { FloatingAiDock } from "../components/ui/FloatingAiDock";
 import {
   IconActivity,
   IconAlertTriangle,
@@ -1318,6 +1319,8 @@ export function App() {
           </footer>
         </div>
       </div>
+
+      {currentUser && <FloatingAiDock onNavigate={(r) => navigate(r as RouteId)} />}
     </>
   );
 }

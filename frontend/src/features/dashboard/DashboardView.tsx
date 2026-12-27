@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import {
   Area,
   AreaChart,
@@ -14,7 +15,9 @@ import {
 import { IconClose, IconDatabase, IconShield } from "../../components/ui/Icons";
 import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
+import { extractSafeApiError } from "../../lib/errorSafety";
 import type { AuthUser } from "../auth/types";
+import { ThreatWorldMap, type MapThreatItem } from "./ThreatWorldMap";
 
 interface DashboardSummary {
   kpis: {
@@ -144,6 +147,13 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerType>(null);
+  const [heroQuery, setHeroQuery] = useState("");
+  const [heroBusy, setHeroBusy] = useState(false);
+  const [heroError, setHeroError] = useState<string | null>(null);
+  const [heroResults, setHeroResults] = useState<MapThreatItem[] | null>(null);
+  const [mapThreats, setMapThreats] = useState<MapThreatItem[]>([]);
+  const [priorityQueue, setPriorityQueue] = useState<MapThreatItem[]>([]);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -205,6 +215,27 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
         }
       } catch {
         // Optional widget failure must not break Dashboard summary
+      }
+      // Best-effort load of regional map signals & priority queue via offline intel search
+      try {
+        const intelResp = await globalThis.fetch(`${apiBaseUrl}/ai/query-intel`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ query: "latest intel cert-in india critical", limit: 24 }),
+        });
+        if (intelResp.ok) {
+          const intelBody = (await intelResp.json()) as { results?: MapThreatItem[] };
+          if (isMountedRef.current && Array.isArray(intelBody.results)) {
+            setMapThreats(intelBody.results);
+            const prio = intelBody.results
+              .filter((r) => ["critical", "high"].includes((r.severity || "").toLowerCase()))
+              .slice(0, 5);
+            setPriorityQueue(prio.length > 0 ? prio : intelBody.results.slice(0, 5));
+          }
+        }
+      } catch {
+        // Optional map/queue failure must not break Dashboard summary
       }
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
@@ -348,8 +379,178 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
     };
   }, [data]);
 
+  const handleHeroSearch = async (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = heroQuery.trim();
+    if (!trimmed || !currentUser) return;
+    setHeroBusy(true);
+    setHeroError(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/ai/query-intel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ query: trimmed, limit: 15 }),
+      });
+      const body = await resp.json().catch(() => null);
+      if (!resp.ok) {
+        throw new Error(extractSafeApiError(body, resp.status, "Global search"));
+      }
+      setHeroResults(((body as { results?: MapThreatItem[] })?.results ?? []).slice(0, 15));
+    } catch (err: unknown) {
+      setHeroError(err instanceof Error ? err.message : "Unable to run global search.");
+    } finally {
+      setHeroBusy(false);
+    }
+  };
+
+  const handleSyncAll = async () => {
+    setSyncNotice("Refreshing dashboard telemetry...");
+    await loadSummary();
+    setSyncNotice("Dashboard synced.");
+  };
+
   return (
     <section className="bento-dashboard" aria-labelledby="dashboard-heading">
+      {currentUser && (
+        <div className="sub-card hero-search-card" aria-label="Global Threat Search">
+          <form className="hero-search-form" onSubmit={(e) => void handleHeroSearch(e)}>
+            <input
+              type="text"
+              className="filter-input hero-search-input"
+              aria-label="Hero global search"
+              placeholder="Search any IP, Domain, Hash, CVE, Threat Actor, or Advisory..."
+              value={heroQuery}
+              onChange={(e) => setHeroQuery(e.target.value)}
+            />
+            <button type="submit" className="action-btn" disabled={heroBusy || !heroQuery.trim()}>
+              {heroBusy ? "Searching..." : "Search Intel"}
+            </button>
+            {heroResults !== null && (
+              <button
+                type="button"
+                className="action-btn action-btn-secondary"
+                onClick={() => {
+                  setHeroResults(null);
+                  setHeroQuery("");
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </form>
+          {heroError && (
+            <div className="error-box" role="alert">
+              {heroError}
+            </div>
+          )}
+          {heroResults !== null && (
+            <div className="hero-search-results">
+              {heroResults.length === 0 ? (
+                <p className="muted-line">No matching intelligence items found across feeds, CERT-In, IOCs, or campaigns.</p>
+              ) : (
+                <ul className="revision-list">
+                  {heroResults.map((item) => (
+                    <li key={`${item.entity_type}-${item.id}`} className="revision-item">
+                      <div className="revision-top">
+                        <span className="tiny-pill tiny-pill-muted">{item.entity_type.toUpperCase()}</span>
+                        <span className="tiny-pill">{item.severity.toUpperCase()}</span>
+                        <strong>{item.title}</strong>
+                      </div>
+                      <div className="action-row">
+                        <QuickJump label="Inspect" route={item.route.replace(/^#\/?/, "")} onNavigate={onNavigate} />
+                        <QuickJump label="Open in Hunting Room" route="hunting-room" onNavigate={onNavigate} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {currentUser && data && (
+        <div className="sub-card feed-health-strip" aria-label="Feed Health and Last Sync">
+          <div className="flag-row" style={{ alignItems: "center" }}>
+            <strong>Feed Health:</strong>
+            <span className="tiny-pill">Active Sources: {data.kpis.enabled_sources}</span>
+            <span className="tiny-pill">Failing: {data.kpis.failing_sources}</span>
+            <span className="tiny-pill">Stale: {data.kpis.stale_sources}</span>
+            <span className="tiny-pill tiny-pill-muted">
+              Last Sync: {data.generated_at_utc ? new Date(data.generated_at_utc).toLocaleTimeString() : "Ready"}
+            </span>
+            {syncNotice && <span className="revision-meta">{syncNotice}</span>}
+          </div>
+          <button
+            type="button"
+            className="action-btn action-btn-secondary action-btn-compact"
+            onClick={() => void handleSyncAll()}
+          >
+            Sync All
+          </button>
+        </div>
+      )}
+
+      {currentUser && data && (
+        <div className="dashboard-action-grid">
+          <div className="sub-card" aria-label="Severity distribution bar">
+            <h3 className="sub-card-title">Severity &amp; Priority Distribution</h3>
+            {(() => {
+              const crit = Math.max(0, data.kpis.critical_high_certin_advisories);
+              const highIoc = Math.max(0, data.kpis.high_critical_iocs);
+              const pending = Math.max(0, data.kpis.pending_processing_items);
+              const healthy = Math.max(0, data.kpis.processed_intel_items);
+              const total = Math.max(1, crit + highIoc + pending + healthy);
+              return (
+                <>
+                  <div className="stacked-bar" role="img" aria-label="Horizontal stacked severity distribution">
+                    <span style={{ width: `${(crit / total) * 100}%`, background: "#dc2626" }} title={`Critical Advisories: ${crit}`} />
+                    <span style={{ width: `${(highIoc / total) * 100}%`, background: "#ea580c" }} title={`High/Critical IOCs: ${highIoc}`} />
+                    <span style={{ width: `${(pending / total) * 100}%`, background: "#d97706" }} title={`Pending Triage: ${pending}`} />
+                    <span style={{ width: `${(healthy / total) * 100}%`, background: "#0f766e" }} title={`Processed Intel: ${healthy}`} />
+                  </div>
+                  <div className="flag-row">
+                    <span className="tiny-pill">Critical Advisories: {crit}</span>
+                    <span className="tiny-pill">High IOCs: {highIoc}</span>
+                    <span className="tiny-pill">Pending Triage: {pending}</span>
+                    <span className="tiny-pill">Processed: {healthy}</span>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
+          <div className="sub-card" aria-label="Today's Priority Queue">
+            <div className="sub-card-header">
+              <h3 className="sub-card-title">Today&rsquo;s Priority Queue</h3>
+              <QuickJump label="View All" route="certin" onNavigate={onNavigate} />
+            </div>
+            {priorityQueue.length === 0 ? (
+              <p className="muted-line">No high-priority advisories or IOCs queued yet.</p>
+            ) : (
+              <ul className="revision-list">
+                {priorityQueue.slice(0, 4).map((item) => (
+                  <li key={`${item.entity_type}-${item.id}`} className="revision-item">
+                    <div className="revision-top">
+                      <span className="tiny-pill">{item.severity.toUpperCase()}</span>
+                      <strong>{item.title}</strong>
+                    </div>
+                    <div className="action-row">
+                      <QuickJump label="Investigate" route={item.route.replace(/^#\/?/, "")} onNavigate={onNavigate} />
+                      <QuickJump label="Open in Hunting Room" route="hunting-room" onNavigate={onNavigate} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {currentUser && <ThreatWorldMap threats={mapThreats} onNavigate={onNavigate} />}
+
       <div className="bento-card bento-header-card">
         <div className="status-header bento-header-inner">
           <div>
