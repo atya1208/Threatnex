@@ -95,62 +95,76 @@ export function HandoversView({ currentUser, csrfToken }: ViewProps) {
       </form>
       )}
 
-      <div className="grid gap-2.5">
+      <div className="grid gap-4">
         {items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/30 p-6 text-center text-xs text-slate-400">
-            No shift handovers recorded yet.
+          <div className="sub-card">
+            <p className="muted-line" style={{ textAlign: "center" }}>
+              No shift handovers recorded yet.
+            </p>
           </div>
         ) : (
-          items.map((h) => (
-            <div key={h.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono-ioc text-xs font-semibold text-emerald-300">{h.handover_code}</span>
-                  <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">{h.shift_label}</span>
-                  <CaseStatusBadge status={h.signed_off_at ? "signed_off" : "open"} />
-                  {h.carried_over_from_id && (
-                    <span className="rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-300">
-                      Carried over from #{h.carried_over_from_id.slice(0, 8)}
-                    </span>
+          (() => {
+            const pendingItems = items.filter((h) => !h.signed_off_at);
+            const completedItems = items.filter((h) => Boolean(h.signed_off_at));
+            const renderCard = (h: HandoverItem) => (
+              <div key={h.id} className="sub-card" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="mono-strong">{h.handover_code}</span>
+                    <span className="tiny-pill tiny-pill-muted">{h.shift_label}</span>
+                    <CaseStatusBadge status={h.signed_off_at ? "signed_off" : "open"} />
+                    {h.carried_over_from_id && (
+                      <span className="tiny-pill">Carried over from previous shift</span>
+                    )}
+                  </div>
+                  {h.geo_tier_summary && Object.keys(h.geo_tier_summary).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      <span className="tiny-pill">India Priority: {h.geo_tier_summary.P1_INDIA ?? 0}</span>
+                      <span className="tiny-pill tiny-pill-muted">Regional: {h.geo_tier_summary.P2_NEIGHBOURS ?? 0}</span>
+                      <span className="tiny-pill tiny-pill-muted">Global: {h.geo_tier_summary.P3_GLOBAL ?? 0}</span>
+                      {(h.geo_tier_summary.stale_hit_count ?? 0) > 0 && (
+                        <span className="tiny-pill">Stale: {h.geo_tier_summary.stale_hit_count}</span>
+                      )}
+                      {(h.geo_tier_summary.escalated_hit_count ?? 0) > 0 && (
+                        <span className="tiny-pill">Escalated: {h.geo_tier_summary.escalated_hit_count}</span>
+                      )}
+                    </div>
+                  )}
+                  <p className="m-0 text-sm">{h.summary}</p>
+                  {h.signed_off_at && (
+                    <p className="revision-meta">
+                      Signed off and immutable — create a carryover draft for follow-on updates.
+                    </p>
                   )}
                 </div>
-                {h.geo_tier_summary && Object.keys(h.geo_tier_summary).length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-sky-300">
-                      P1 India: {h.geo_tier_summary.P1_INDIA ?? 0}
-                    </span>
-                    <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-amber-300">
-                      P2: {h.geo_tier_summary.P2_NEIGHBOURS ?? 0}
-                    </span>
-                    <span className="rounded border border-slate-700 px-1.5 py-0.5 text-slate-300">
-                      P3: {h.geo_tier_summary.P3_GLOBAL ?? 0}
-                    </span>
-                    <span className="rounded border border-red-500/30 bg-red-500/10 px-1.5 py-0.5 text-red-300">
-                      Stale: {h.geo_tier_summary.stale_hit_count ?? 0}
-                    </span>
-                    <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-emerald-300">
-                      Escalated: {h.geo_tier_summary.escalated_hit_count ?? 0}
-                    </span>
-                  </div>
-                )}
-                <p className="m-0 text-sm text-slate-200">{h.summary}</p>
-                {h.signed_off_at && (
-                  <p className="m-0 text-[11px] text-emerald-300/80">
-                    Immutable signed-off record — create a carryover draft for follow-on updates.
-                  </p>
+                {canMutate && !h.signed_off_at && (
+                  <button
+                    type="button"
+                    onClick={() => void handoversApi.signOff(h.id, csrfToken).then(load)}
+                    className="action-btn action-btn-compact"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Sign Off
+                  </button>
                 )}
               </div>
-              {canMutate && !h.signed_off_at && (
-                <button
-                  type="button"
-                  onClick={() => void handoversApi.signOff(h.id, csrfToken).then(load)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Sign Off
-                </button>
-              )}
-            </div>
-          ))
+            );
+            return (
+              <>
+                {pendingItems.length > 0 && (
+                  <div className="space-y-2" aria-label="Pending Actions">
+                    <h3 className="sub-card-title">Pending Actions ({pendingItems.length})</h3>
+                    {pendingItems.map(renderCard)}
+                  </div>
+                )}
+                {completedItems.length > 0 && (
+                  <div className="space-y-2" aria-label="Completed Handovers">
+                    <h3 className="sub-card-title">Completed ({completedItems.length})</h3>
+                    {completedItems.map(renderCard)}
+                  </div>
+                )}
+              </>
+            );
+          })()
         )}
       </div>
     </section>

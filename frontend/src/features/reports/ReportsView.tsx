@@ -320,6 +320,9 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
       setNotice(`Created draft ${created.report_number} v${created.version_number}.`);
       setNewTitle("");
       setSelectedId(created.id);
+      if (typeof globalThis.scrollTo === "function") {
+        globalThis.scrollTo({ top: 0, behavior: "smooth" });
+      }
       await loadAll();
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
@@ -666,6 +669,26 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
           {canManage && (
             <form className="sub-card auth-form" onSubmit={(e) => void handleCreate(e)}>
               <h3 className="sub-card-title">Create Report from Template Gallery ({templates.length} templates)</h3>
+              <div className="flag-row" role="group" aria-label="Executive report presets">
+                {[
+                  { label: "APT Strategic Assessment", key: "apt_assessment", title: "APT Strategic Assessment" },
+                  { label: "Weekly CTI Briefing", key: "daily_weekly_brief", title: "Weekly CTI Briefing" },
+                  { label: "CERT-In Executive Alert", key: "security_advisory_certin", title: "CERT-In Executive Alert" },
+                  { label: "IOC Triage Report", key: "ioc_infrastructure", title: "IOC Triage Report" },
+                ].map((preset) => (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    className={`tab-btn ${newTemplate === preset.key ? "tab-btn-active" : ""}`}
+                    onClick={() => {
+                      setNewTemplate(preset.key);
+                      setNewTitle(preset.title);
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
               <div className="filter-row">
                 <label className="form-field">
                   <span>Template</span>

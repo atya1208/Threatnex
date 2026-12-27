@@ -693,6 +693,9 @@ export function App() {
   const navigate = useCallback((nextRoute: RouteId) => {
     setRoute(nextRoute);
     setDrawerOpen(false);
+    if (nextRoute === "hunting-room") {
+      setSidebarCollapsed(true);
+    }
     if (globalThis.location.hash !== `#/${nextRoute}`) {
       globalThis.location.hash = `#/${nextRoute}`;
     }
