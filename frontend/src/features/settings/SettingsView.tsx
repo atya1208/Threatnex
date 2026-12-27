@@ -277,7 +277,11 @@ export function SettingsView({
     backgroundEffect === "snow" && motionOverride === "system" && osReduced;
 
   return (
-    <section className="status-card" aria-labelledby="settings-heading">
+    <section
+      className="status-card"
+      aria-labelledby="settings-heading"
+      style={{ maxWidth: "1200px", margin: "0 auto", width: "100%" }}
+    >
       <div className="status-header">
         <div>
           <h2 id="settings-heading" className="panel-title">

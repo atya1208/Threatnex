@@ -592,6 +592,26 @@ export function App() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileMenuOpen(false);
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [profileMenuOpen]);
 
   const handleAuthChange = useCallback((user: AuthUser | null, token: string | null) => {
     setCurrentUser(user);
@@ -1043,44 +1063,71 @@ export function App() {
               </button>
 
               {currentUser && (
-                <div className="topbar-user-wrap">
-                  <div
-                    className="topbar-user"
-                    tabIndex={0}
-                    aria-label={`Signed in as ${currentUser.display_name || currentUser.email}${currentUser.role ? `, ${currentUser.role}` : ""}`}
+                <div ref={profileMenuRef} style={{ position: "relative" }}>
+                  <button
+                    type="button"
+                    className="action-btn action-btn-secondary action-btn-compact"
+                    aria-expanded={profileMenuOpen}
+                    aria-haspopup="menu"
+                    aria-label={`User menu for ${currentUser.email}`}
+                    onClick={() => setProfileMenuOpen((open) => !open)}
                   >
-                    <span className="mono-strong">{currentUser.email}</span>
-                    {currentUser.role && <span className="tiny-pill">{currentUser.role}</span>}
-                  </div>
-                  <div className="topbar-user-tooltip" role="tooltip">
-                    <div className="tooltip-name">
-                      {currentUser.display_name || currentUser.email}
+                    {currentUser.role
+                      ? currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1)
+                      : "User"}{" "}
+                    ▾
+                  </button>
+                  {profileMenuOpen && (
+                    <div
+                      role="menu"
+                      style={{
+                        position: "absolute",
+                        right: 0,
+                        top: "calc(100% + 6px)",
+                        minWidth: "220px",
+                        zIndex: 9000,
+                        padding: "0.75rem",
+                        borderRadius: "10px",
+                        background: theme === "dark" ? "#1E293B" : "#FFFFFF",
+                        color: theme === "dark" ? "#F8FAFC" : "#0F172A",
+                        border: theme === "dark" ? "1px solid #334155" : "1px solid #CBD5E1",
+                        boxShadow: "0 16px 36px rgba(15, 23, 42, 0.28)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "0.5rem",
+                      }}
+                    >
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.2rem" }}>
+                        <span className="mono-strong" style={{ fontSize: "0.82rem", wordBreak: "break-all" }}>
+                          {currentUser.email}
+                        </span>
+                        {currentUser.role && (
+                          <span className="tiny-pill" style={{ width: "fit-content" }}>
+                            {currentUser.role}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="action-btn action-btn-compact"
+                        style={{
+                          width: "100%",
+                          background: "#0D9488",
+                          color: "#FFFFFF",
+                          borderColor: "#0F766E",
+                        }}
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          void handleTopbarLogout();
+                        }}
+                        disabled={loggingOut}
+                      >
+                        {loggingOut ? "Signing Out..." : "Sign Out"}
+                      </button>
                     </div>
-                    <div className="tooltip-meta">
-                      <span>{currentUser.email}</span>
-                      <span className="tooltip-role">
-                        {currentUser.role === "admin"
-                          ? "Administrator"
-                          : currentUser.role === "analyst"
-                            ? "CTI Analyst"
-                            : currentUser.role === "viewer"
-                              ? "Read-Only Viewer"
-                              : "Authenticated User"}
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              )}
-
-              {currentUser && (
-                <button
-                  type="button"
-                  className="action-btn action-btn-compact"
-                  onClick={() => void handleTopbarLogout()}
-                  disabled={loggingOut}
-                >
-                  {loggingOut ? "Signing Out..." : "Sign Out"}
-                </button>
               )}
             </div>
           </header>

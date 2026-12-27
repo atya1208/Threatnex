@@ -91,7 +91,11 @@ export function AuditLogView({ currentUser }: AuditLogViewProps) {
   const currentOffset = appliedFilters.offset ?? 0;
 
   return (
-    <section className="status-card" aria-labelledby="audit-heading">
+    <section
+      className="status-card"
+      aria-labelledby="audit-heading"
+      style={{ maxWidth: "1400px", margin: "0 auto", width: "100%" }}
+    >
       <div className="status-header">
         <div>
           <h2 id="audit-heading" className="panel-title">
