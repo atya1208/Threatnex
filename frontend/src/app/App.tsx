@@ -33,6 +33,7 @@ import {
   type BackgroundEffect,
   type ReducedMotionOverride,
 } from "../components/ui/SnowCanvas";
+import { AppFooter } from "../components/AppFooter";
 import { LoadingSkeleton } from "../components/ui/StateViews";
 import { AuthPanel } from "../features/auth/AuthPanel";
 import { CyberIris3D } from "../features/auth/CyberIris3D";
@@ -1363,10 +1364,7 @@ export function App() {
             </Suspense>
           </main>
 
-          <footer className="footer-note shell-footer">
-            THREATNEX v1.0 · M01–M45 &amp; P1–P6 Complete · Investigate. Correlate. Hunt.
-            Understand.
-          </footer>
+          <AppFooter />
         </div>
       </div>
 

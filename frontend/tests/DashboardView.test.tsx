@@ -120,6 +120,7 @@ describe("M06 Bento DashboardView", () => {
 
   it("prompts sign-in when unauthenticated", () => {
     render(<DashboardView currentUser={null} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
     expect(screen.getByText(/Sign in to view organization KPIs/i)).toBeInTheDocument();
   });
 
@@ -127,6 +128,7 @@ describe("M06 Bento DashboardView", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(mockJsonResponse(makeSummaryPayload(false)));
 
     render(<DashboardView currentUser={ADMIN_USER} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
 
     await waitFor(() => {
       expect(screen.getByText("Intelligence Allocation")).toBeInTheDocument();
@@ -163,6 +165,7 @@ describe("M06 Bento DashboardView", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(mockJsonResponse(makeSummaryPayload(true)));
 
     render(<DashboardView currentUser={ANALYST_USER} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
 
     await waitFor(() => {
       expect(screen.getAllByText("Restricted").length).toBeGreaterThanOrEqual(1);
@@ -178,6 +181,7 @@ describe("M06 Bento DashboardView", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(mockJsonResponse({ detail: "boom" }, 500));
 
     render(<DashboardView currentUser={ADMIN_USER} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("HTTP 500");

@@ -147,6 +147,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerType>(null);
+  const [dashboardTab, setDashboardTab] = useState<"start" | "dashboard">("start");
   const [heroQuery, setHeroQuery] = useState("");
   const [heroBusy, setHeroBusy] = useState(false);
   const [heroError, setHeroError] = useState<string | null>(null);
@@ -414,6 +415,100 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
 
   return (
     <section className="bento-dashboard" aria-labelledby="dashboard-heading">
+      <div className="tnx-dash-tabs" role="tablist" aria-label="Workbench view mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={dashboardTab === "start"}
+          className={`tnx-dash-tab${dashboardTab === "start" ? " tnx-dash-tab-active" : ""}`}
+          onClick={() => setDashboardTab("start")}
+        >
+          Start
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={dashboardTab === "dashboard"}
+          className={`tnx-dash-tab${dashboardTab === "dashboard" ? " tnx-dash-tab-active" : ""}`}
+          onClick={() => setDashboardTab("dashboard")}
+        >
+          Dashboard
+        </button>
+      </div>
+
+      {dashboardTab === "start" ? (
+        <div className="tnx-start-workbench">
+          <div className="tnx-start-center">
+            <h2 id="dashboard-heading" className="tnx-start-title">
+              THREATNEX Command Center
+            </h2>
+            <p className="tnx-start-subtitle">
+              Unified search across IOCs, CERT-In advisories, feeds, CVEs, and active hunts.
+            </p>
+            <form className="tnx-start-search" onSubmit={(e) => void handleHeroSearch(e)}>
+              <input
+                type="search"
+                className="tnx-start-input"
+                placeholder="Search IP, Domain, Hash, CVE, Threat Actor, or CERT-In Advisory..."
+                aria-label="Unified threat search"
+                value={heroQuery}
+                onChange={(e) => setHeroQuery(e.target.value)}
+              />
+              <button type="submit" className="tnx-start-submit" disabled={heroBusy}>
+                {heroBusy ? "Searching..." : "Search"}
+              </button>
+            </form>
+            {heroError && (
+              <div className="error-box" role="alert" style={{ width: "100%", maxWidth: "740px" }}>
+                {heroError}
+              </div>
+            )}
+            {heroResults && heroResults.length > 0 && (
+              <div className="sub-card" style={{ width: "100%", maxWidth: "740px", textAlign: "left" }}>
+                <h3 className="sub-card-title">Search Results ({heroResults.length})</h3>
+                <ul className="revision-list">
+                  {heroResults.map((res, idx) => (
+                    <li key={`${res.id}-${idx}`} className="revision-item">
+                      <a href={res.route} className="mono-strong" style={{ textDecoration: "none" }}>
+                        {res.title}
+                      </a>
+                      <div className="revision-meta">
+                        {res.entity_type} · {res.region} · {res.severity}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="tnx-start-chips" role="group" aria-label="Quick actions">
+              <a href="#/certin" className="tnx-start-chip">Latest CERT-In</a>
+              <a href="#/hunting-room" className="tnx-start-chip">Active Hunts</a>
+              <a href="#/reports" className="tnx-start-chip">New Report Draft</a>
+              <a href="#/feeds" className="tnx-start-chip">Feed Engine</a>
+            </div>
+          </div>
+
+          <nav className="tnx-start-rail" aria-label="Quick launch">
+            <a href="#/dashboard" className="tnx-rail-btn">
+              <span className="tnx-rail-circle">⌂</span>
+              <span>Home</span>
+            </a>
+            <a href="#/hunting-room" className="tnx-rail-btn">
+              <span className="tnx-rail-circle">⌖</span>
+              <span>Hunting</span>
+            </a>
+            <a href="#/feeds" className="tnx-rail-btn">
+              <span className="tnx-rail-circle">◉</span>
+              <span>Feeds</span>
+            </a>
+            <a href="#/reports" className="tnx-rail-btn">
+              <span className="tnx-rail-circle">▤</span>
+              <span>Reports</span>
+            </a>
+          </nav>
+        </div>
+      ) : (
+      <>
       <div className="bento-card bento-header-card">
         <div className="status-header bento-header-inner">
           <div>
@@ -1117,6 +1212,8 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               ))}
           </aside>
         </div>
+      )}
+      </>
       )}
     </section>
   );
