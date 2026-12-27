@@ -176,6 +176,9 @@ describe("THREATNEX M02 SchemaInspectorPanel & Theme Toggle", () => {
       );
     });
 
+    globalThis.localStorage.clear();
+    globalThis.localStorage.setItem("threatnex-theme", "dark");
+    document.documentElement.setAttribute("data-theme", "dark");
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /^System$/i }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /Schema & Migrations/i }));

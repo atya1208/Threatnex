@@ -115,9 +115,9 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 ---
 
 ## Dependency Risk Register Reference
-See [M02-Testing-Report.md](modules/M02-database-migration/M02-Testing-Report.md) (`Section 2.2`) for historical dev-only npm advisories. Re-audited read-only on `2026-12-27` (`BLK-03`):
+See [M02-Testing-Report.md](modules/M02-database-migration/M02-Testing-Report.md) (`Section 2.2`) for historical dev-only npm advisories. Resolved on `2026-12-27` (`BLK-03`) by upgrading `vitest` (`^5.1.2`) and `jsdom` (`^31.3.0`) without `--force`:
 - **Production / Runtime (`npm audit --omit=dev`):** **`0` vulnerabilities**.
-- **Dev-only (`npm audit`):** `5` advisories (`1` moderate, `2` high, `2` critical) — `@vitest/mocker` (moderate, transitive), `tinypool` (critical, transitive), `vitest` (critical, direct; fix requires `vitest@5.1.2` major), `parse5` (high, transitive), and `jsdom` (high, direct; fix requires `jsdom@31.3.0` major). `npm audit fix --force` was **not** run.
+- **Full / Dev (`npm audit`):** **`0` vulnerabilities**.
 
 ---
 
@@ -133,7 +133,7 @@ See [M02-Testing-Report.md](modules/M02-database-migration/M02-Testing-Report.md
   - **`BLK-01` (`NOBYPASSRLS` 2-Org RLS Isolation):** **CLOSED** — verified `threatnex_app` (`NOBYPASSRLS`), `unset_guc_rows = 0`, and 2-org synthetic probe passed (`1/0` and `0/1` on `threat_reports`).
   - **`BLK-02` (Live `pg_dump` / `pg_restore` Backup & Restore):** **CLOSED** — verified `pg_dump`/`pg_restore` with `946` TOC entries, `77` tables / `74` RLS / `74` `FORCE RLS`. **SOP note:** run full `pg_dump` as `postgres`/admin role due to `FORCE RLS` on `ai_assistant_runs`.
   - **`BLK-05` (Verification Cleanup & Roadmap Reconciliation):** **CLOSED** — scratch DB `threatnex_verify_rls` dropped, `/tmp` dump removed, and `docs/ROADMAP-STATUS.md` reconciled to `v1.5.8`.
-  - **`BLK-03` (Dev-only `npm audit` findings):** **Open (Low / Non-blocking)** — `0` runtime vulnerabilities; `5` dev-only advisories (`vitest`, `@vitest/mocker`, `tinypool`, `jsdom`, `parse5`) require explicit semver-major dev-dep upgrades (`vitest@5.1.2`, `jsdom@31.3.0`).
+  - **`BLK-03` (Dev-only `npm audit` findings):** **CLOSED (2026-12-27)** — upgraded `vitest` (`^5.1.2`) and `jsdom` (`^31.3.0`) without `--force`; `npm audit --omit=dev` and `npm audit` both report **`0` vulnerabilities**.
   - **`BLK-04` (Vite circular chunk warning):** **CLOSED (2026-12-27)** — extracted `/src/lib/` and `/src/components/ui/` into a dedicated `shared-ui` chunk (`21.61 kB`) in `frontend/vite.config.ts`; `vite build` passes with `0` circular chunk warnings and `0` chunks `>500 kB`.
 
 ---
