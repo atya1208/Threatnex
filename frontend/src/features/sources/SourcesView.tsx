@@ -460,7 +460,7 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
       <div className="status-header">
         <div>
           <h2 id="sources-heading" className="panel-title">
-            Intelligence Source Registry (M11)
+            Intelligence Source Registry
           </h2>
           <p className="panel-subtitle">
             Manage shared and org-private free CTI feeds with SSRF-guarded URLs and Admiralty

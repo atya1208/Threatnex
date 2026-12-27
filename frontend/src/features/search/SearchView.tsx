@@ -403,7 +403,7 @@ export function SearchView({ currentUser, csrfToken }: SearchViewProps) {
       <div className="status-header">
         <div>
           <h2 id="search-heading" className="panel-title">
-            Intelligence Search Engine (M15)
+            Intelligence Search Engine
           </h2>
           <p className="panel-subtitle">
             Unified PostgreSQL full-text search across global intelligence items and CERT-In

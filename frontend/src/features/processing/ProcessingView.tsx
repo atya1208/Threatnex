@@ -285,11 +285,15 @@ export function ProcessingView({ currentUser, csrfToken }: ProcessingViewProps) 
   };
 
   return (
-    <section className="status-card" aria-labelledby="processing-heading">
+    <section
+      className="status-card"
+      aria-labelledby="processing-heading"
+      style={{ maxWidth: "1400px", margin: "0 auto", width: "100%" }}
+    >
       <div className="status-header">
         <div>
           <h2 id="processing-heading" className="panel-title">
-            Content Processing Engine (M16)
+            Content Processing Engine
           </h2>
           <p className="panel-subtitle">
             Deterministic Unicode/HTML cleanup, normalized SHA-256 fingerprinting, and defanged

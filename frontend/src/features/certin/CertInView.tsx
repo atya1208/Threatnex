@@ -317,7 +317,7 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
       <div className="status-header">
         <div>
           <h2 id="certin-heading" className="panel-title">
-            CERT-In Advisory Center (M13)
+            CERT-In Advisory Center
           </h2>
           <p className="panel-subtitle">
             Accessible CERT-In advisories, normalized CIVN/CIAD/CVE identifiers, affected software,
