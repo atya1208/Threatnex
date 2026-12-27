@@ -56,7 +56,6 @@ interface FeedsViewProps {
 }
 
 type FeedTab = "items" | "runs" | "sources";
-const PAGE_SIZE = 20;
 
 function safeExternalUrl(raw: string): string | null {
   try {
@@ -340,20 +339,26 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
 
   const sourceNameById = new Map(sources.map((s) => [s.id, s.name]));
   const selectedSourceObj = sources.find((s) => s.id === sourceFilter) ?? null;
-  const visibleItems = items.filter((item) => {
-    const refTs = item.published_at ?? item.collected_at;
-    if (!isTimestampInDateRange(refTs, fromDate, toDate)) return false;
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      item.title.toLowerCase().includes(q) ||
-      (item.summary ?? "").toLowerCase().includes(q) ||
-      item.source_name_snapshot.toLowerCase().includes(q)
-    );
-  });
-  const totalPages = Math.max(1, Math.ceil(visibleItems.length / PAGE_SIZE));
+  const visibleItems = items
+    .filter((item) => {
+      const refTs = item.published_at ?? item.collected_at;
+      if (!isTimestampInDateRange(refTs, fromDate, toDate)) return false;
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        (item.summary ?? "").toLowerCase().includes(q) ||
+        item.source_name_snapshot.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      const ta = new Date(a.published_at || a.collected_at || 0).getTime();
+      const tb = new Date(b.published_at || b.collected_at || 0).getTime();
+      return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+    });
+  const totalPages = Math.max(1, Math.ceil(visibleItems.length / pageSize));
   const currentPage = Math.min(page, totalPages - 1);
-  const pagedItems = visibleItems.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const pagedItems = visibleItems.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const visibleRuns = runs.filter((r) => !runStatusFilter || r.status === runStatusFilter);
   const visibleSources = sources.filter((s) => {
     if (sourceFilter && s.id !== sourceFilter) return false;
@@ -378,10 +383,15 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
       });
       const body = await resp.json().catch(() => null);
       if (!resp.ok) throw new Error(extractApiError(body, resp.status));
-      const data = body as { checked: number; updated: number; disabled: number };
+      const data = body as {
+        checked: number;
+        updated_urls: number;
+        activated_count: number;
+        disabled_count: number;
+      };
       if (!isMountedRef.current) return;
       setNotice(
-        `Catalog sync complete: checked ${data.checked}, updated ${data.updated} URLs, disabled ${data.disabled} non-RSS sources.`
+        `Sync complete: ${data.updated_urls} URLs repaired, ${data.activated_count} working feeds activated, ${data.disabled_count} non-RSS disabled.`
       );
       await loadFeeds();
     } catch (err: unknown) {
@@ -412,7 +422,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 onClick={() => void handleRepairCatalog()}
                 disabled={fetching}
               >
-                Sync Catalog URLs
+                Sync &amp; Activate Working Feeds
               </button>
             )}
             {canManageOrg && (
@@ -626,7 +636,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 <h3 className="sub-card-title">
                   Ingested Intelligence Items ({visibleItems.length})
                 </h3>
-                {visibleItems.length > PAGE_SIZE && (
+                {visibleItems.length > pageSize && (
                   <div className="feeds-pagination">
                     <button
                       type="button"

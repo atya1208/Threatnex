@@ -170,7 +170,12 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
       if (!resp.ok) throw new Error(extractApiError(body, resp.status));
       const data = body as { items: GlobalFeedItem[]; freshness: FreshnessSummary };
       if (!isMountedRef.current) return;
-      setItems(data.items);
+      const sorted = [...data.items].sort((a, b) => {
+        const ta = new Date(a.published_at || a.collected_at || 0).getTime();
+        const tb = new Date(b.published_at || b.collected_at || 0).getTime();
+        return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+      });
+      setItems(sorted);
       setFreshness(data.freshness);
     } catch (err: unknown) {
       if (!isMountedRef.current) return;

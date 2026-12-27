@@ -286,6 +286,7 @@ def repair_catalog_sources(
     )
 
     updated = 0
+    activated = 0
     disabled = 0
     for src in rows:
         key = src.name.strip().lower()
@@ -300,9 +301,17 @@ def repair_catalog_sources(
             if src.is_enabled:
                 src.is_enabled = False
                 disabled += 1
+        elif src.source_type in {"rss", "atom", "json_api", "advisory_feed"} and not src.is_enabled:
+            src.is_enabled = True
+            activated += 1
 
     db.commit()
-    return {"checked": len(rows), "updated": updated, "disabled": disabled}
+    return {
+        "checked": len(rows),
+        "updated_urls": updated,
+        "activated_count": activated,
+        "disabled_count": disabled,
+    }
 
 
 @router.post("/presets/seed", response_model=SeedPresetsResponse)

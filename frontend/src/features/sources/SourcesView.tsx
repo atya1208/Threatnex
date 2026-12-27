@@ -385,6 +385,43 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
     setErrorMessage(null);
   };
 
+  const handleRepairCatalog = async () => {
+    if (!csrfToken) {
+      setErrorMessage("Missing CSRF token. Please refresh your session.");
+      return;
+    }
+    setSaving(true);
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/sources/repair-catalog`, {
+        method: "POST",
+        headers: { Accept: "application/json", "X-CSRF-Token": csrfToken },
+        credentials: "include",
+      });
+      const body = await resp.json().catch(() => null);
+      if (!resp.ok) throw new Error(extractApiError(body, resp.status));
+      const data = body as {
+        checked: number;
+        updated_urls: number;
+        activated_count: number;
+        disabled_count: number;
+      };
+      if (!isMountedRef.current) return;
+      setNotice(
+        `Sync complete: ${data.updated_urls} URLs repaired, ${data.activated_count} working feeds activated, ${data.disabled_count} non-RSS disabled.`
+      );
+      await loadSources();
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setErrorMessage(sanitizeUserError(err, "Failed to sync and activate working feeds."));
+      }
+    } finally {
+      if (isMountedRef.current) setSaving(false);
+    }
+  };
+
   const handleExportCatalog60 = async () => {
     setErrorMessage(null);
     setNotice(null);
@@ -433,6 +470,16 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
         </div>
         {currentUser && (
           <div className="action-row">
+            {isAdmin && (
+              <button
+                type="button"
+                className="action-btn action-btn-secondary"
+                onClick={() => void handleRepairCatalog()}
+                disabled={saving}
+              >
+                Sync &amp; Activate Working Feeds
+              </button>
+            )}
             <button
               type="button"
               className="action-btn action-btn-secondary"
