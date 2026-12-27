@@ -136,6 +136,10 @@ describe("P2 ReportsView", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Create Report from Template Gallery/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Open / Edit" })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open / Edit" }));
+    await waitFor(() => {
       expect(screen.getByDisplayValue("Executive Summary")).toBeInTheDocument();
     });
 
@@ -179,6 +183,10 @@ describe("P2 ReportsView", () => {
 
     render(<ReportsView currentUser={VIEWER_USER} csrfToken="csrf-v" />);
 
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Open / Edit" })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open / Edit" }));
     await waitFor(() => {
       expect(screen.getByText(/Viewers may only export approved reports/i)).toBeInTheDocument();
     });

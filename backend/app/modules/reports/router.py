@@ -378,6 +378,33 @@ def post_report_evidence(
     return ReportEvidenceResponse(**serialize_evidence_row(ev))  # type: ignore[arg-type]
 
 
+@router.delete("/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_report(
+    report_id: UUID,
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> Response:
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+    report = _get_org_report(db, user.organization_id, report_id)
+    _ensure_mutable(report)
+    db.delete(report)
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action="report.deleted",
+        target_type="threat_report",
+        target_id=str(report.id),
+        details={"report_number": report.report_number, "title": report.title},
+    )
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.delete("/{report_id}/evidence/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_report_evidence(
     report_id: UUID,
