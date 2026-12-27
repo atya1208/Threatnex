@@ -1364,7 +1364,7 @@ export function App() {
             </Suspense>
           </main>
 
-          <AppFooter />
+          {(route === "dashboard" || route === "about") && <AppFooter />}
         </div>
       </div>
 

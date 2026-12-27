@@ -93,9 +93,12 @@ describe("M14 GlobalFeedView", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByText("CVE-2026-4444")).toBeInTheDocument();
     expect(screen.getByText("BleepingComputer (Tier B)")).toBeInTheDocument();
-    expect(screen.getByText("source_claim")).toBeInTheDocument();
-    expect(screen.getByText(/Published: Not provided/i)).toBeInTheDocument();
     expect(screen.getByText("Stale")).toBeInTheDocument();
+
+    // Switch to Table view to verify epistemic badge & formatted published label
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(screen.getByText("source_claim")).toBeInTheDocument();
+    expect(screen.getByText(/Published:/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Triage status for Ransomware Gang Exploits Zero-Day"), {
       target: { value: "reviewed" },

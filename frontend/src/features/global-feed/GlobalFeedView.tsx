@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
 import { downloadCsvFile } from "../../lib/csvExport";
 import { getFrontendEnv } from "../../lib/env";
+import { formatAnalystTimestamp } from "../../lib/timeFormat";
 import type { AuthUser } from "../auth/types";
 
 type GlobalScope = "international" | "all";
@@ -53,6 +54,14 @@ interface FreshnessSummary {
 interface GlobalFeedViewProps {
   currentUser: AuthUser | null;
   csrfToken: string | null;
+}
+
+function classifyGlobalTone(title: string, summary: string | null): "red" | "amber" | "purple" | "sky" {
+  const text = `${title} ${summary ?? ""}`.toLowerCase();
+  if (/breach|leak|ransomware|stolen|attack|extort|wiper/.test(text)) return "red";
+  if (/backdoor|zero-click|zero-day|cve-|exploit|vulnerab|rce|flaw/.test(text)) return "amber";
+  if (/advisory|cert-in|certin|\bapt\b|malware|trojan|phishing|botnet/.test(text)) return "purple";
+  return "sky";
 }
 
 function safeExternalUrl(raw: string): string | null {
@@ -122,6 +131,7 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
   const [severityFilter, setSeverityFilter] = useState<"" | SeverityHint>("");
   const [triageFilter, setTriageFilter] = useState<"" | GlobalTriageStatus>("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [pageSize, setPageSize] = useState<20 | 50 | 100>(50);
 
   useEffect(() => {
@@ -316,7 +326,7 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
       <div className="status-header">
         <div>
           <h2 id="global-feed-heading" className="panel-title">
-            Global Intelligence Feed (M14)
+            Global Intelligence Feed
           </h2>
           <p className="panel-subtitle">
             International CTI stream (CISA, NVD, BleepingComputer, The Hacker News, Security
@@ -547,6 +557,105 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
           ) : items.length === 0 ? (
             <p className="muted-line">No global feed items match the current filters.</p>
           ) : (
+            <>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.65rem" }}>
+                <span className="muted-line">Showing {items.length} item(s)</span>
+                <div role="group" aria-label="Global feed view mode" style={{ display: "inline-flex", gap: "0.25rem" }}>
+                  <button
+                    type="button"
+                    className={`action-btn action-btn-compact ${viewMode === "cards" ? "" : "action-btn-secondary"}`}
+                    onClick={() => setViewMode("cards")}
+                    aria-pressed={viewMode === "cards"}
+                  >
+                    Cards
+                  </button>
+                  <button
+                    type="button"
+                    className={`action-btn action-btn-compact ${viewMode === "table" ? "" : "action-btn-secondary"}`}
+                    onClick={() => setViewMode("table")}
+                    aria-pressed={viewMode === "table"}
+                  >
+                    Table
+                  </button>
+                </div>
+              </div>
+              {viewMode === "cards" ? (
+                <div className="feed-news-grid">
+                  {items.map((item) => {
+                    const href = safeExternalUrl(item.canonical_url);
+                    const tone = classifyGlobalTone(item.title, item.summary);
+                    return (
+                      <article key={item.id} className={`feed-news-card feed-tone-${tone}`}>
+                        <div className="feed-news-card-top">
+                          <span className="tiny-pill">
+                            {item.source_name_snapshot} ({tierShort(item.reliability_tier)})
+                          </span>
+                          <span className={severityBadgeClass(item.severity_hint)}>
+                            {item.severity_hint}
+                          </span>
+                        </div>
+                        <div className="feed-news-card-body">
+                          <h4 className="feed-news-card-title">
+                            {href ? (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ color: "inherit", textDecoration: "none" }}
+                              >
+                                {item.title}
+                              </a>
+                            ) : (
+                              item.title
+                            )}
+                          </h4>
+                          {item.summary && (
+                            <p className="feed-news-card-summary">{item.summary}</p>
+                          )}
+                          <div className="flag-row">
+                            <span className="tiny-pill tiny-pill-muted">{item.threat_type}</span>
+                            <span className="tiny-pill tiny-pill-muted">{item.region}</span>
+                            {item.cve_ids.slice(0, 2).map((cve) => (
+                              <span key={cve} className="tiny-pill">
+                                {cve}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="feed-news-card-footer" style={{ flexWrap: "wrap" }}>
+                          <span className="feed-news-card-meta">
+                            {formatAnalystTimestamp(item.published_at ?? item.collected_at, "IST")}
+                          </span>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                            {canTriage(item) ? (
+                              <select
+                                aria-label={`Triage status for ${item.title}`}
+                                className="filter-input compact-select"
+                                value={item.triage_status}
+                                onChange={(e) =>
+                                  void handleTriage(item, e.target.value as GlobalTriageStatus)
+                                }
+                              >
+                                <option value="new">new</option>
+                                <option value="reviewed">reviewed</option>
+                                <option value="archived">archived</option>
+                              </select>
+                            ) : (
+                              <span className="tiny-pill tiny-pill-muted">{item.triage_status}</span>
+                            )}
+                            <QuickBookmarkButton
+                              recordType="intel_item"
+                              recordId={item.id}
+                              csrfToken={csrfToken}
+                              canManage={canManageOrg}
+                            />
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
             <ul className="revision-list">
               {items.map((item) => {
                 const href = safeExternalUrl(item.canonical_url);
@@ -587,8 +696,8 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
                     </div>
                     <div className="action-row">
                       <span className="revision-meta">
-                        Published: {item.published_at ?? "Not provided"} · Collected:{" "}
-                        {item.collected_at}
+                        Published: {formatAnalystTimestamp(item.published_at, "IST")} · Collected:{" "}
+                        {formatAnalystTimestamp(item.collected_at, "IST")}
                       </span>
                       {canTriage(item) ? (
                         <select
@@ -617,6 +726,8 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
                 );
               })}
             </ul>
+              )}
+            </>
           )}
         </>
       )}

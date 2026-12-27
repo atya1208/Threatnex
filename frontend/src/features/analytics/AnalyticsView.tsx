@@ -106,7 +106,7 @@ export function AnalyticsView() {
     <section className="panel" aria-label="Advanced Analytics">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Advanced Analytics (M42)</h2>
+          <h2 className="panel-title">Advanced Analytics</h2>
           <p className="panel-subtitle">
             Organization-scoped trends across intake, reliability, ATT&amp;CK, reports, hunts, and
             AI reviews.
@@ -147,6 +147,44 @@ export function AnalyticsView() {
         <LoadingSkeleton label="Loading analytics aggregations..." />
       ) : (
         <>
+          <div className="meta-grid" aria-label="Analytics summary KPIs" style={{ marginBottom: "1rem" }}>
+            <div className="meta-item">
+              <dt>Total Ingested</dt>
+              <dd>
+                {data.daily_intake_trend.reduce(
+                  (sum, d) => sum + d.intel_items + d.iocs + d.advisories,
+                  0
+                )}
+              </dd>
+            </div>
+            <div className="meta-item">
+              <dt>Active Hunts</dt>
+              <dd>
+                {Object.entries(data.hunt_case_status_breakdown)
+                  .filter(([st]) => st !== "closed")
+                  .reduce((sum, [, cnt]) => sum + cnt, 0)}
+              </dd>
+            </div>
+            <div className="meta-item">
+              <dt>Reports Ready</dt>
+              <dd>
+                {(data.report_workflow_breakdown.approved ?? 0) +
+                  (data.report_workflow_breakdown.reviewed ?? 0)}
+              </dd>
+            </div>
+            <div className="meta-item">
+              <dt>Top Source Tier</dt>
+              <dd>
+                {(() => {
+                  const sorted = Object.entries(data.source_reliability_distribution).sort(
+                    (a, b) => b[1] - a[1]
+                  );
+                  return sorted[0] && sorted[0][1] > 0 ? `Tier ${sorted[0][0]}` : "—";
+                })()}
+              </dd>
+            </div>
+          </div>
+
           <div className="sub-card">
             <h3 className="sub-card-title">Daily Intake Trend ({data.window_days}d)</h3>
             {data.daily_intake_trend.length === 0 ? (
@@ -156,23 +194,57 @@ export function AnalyticsView() {
               />
             ) : (
               <svg
-                viewBox="0 0 640 180"
+                viewBox="0 0 640 190"
                 width="100%"
+                style={{ maxHeight: "240px" }}
                 role="img"
                 aria-label="Daily intelligence intake trend bar chart"
               >
-                {data.daily_intake_trend.map((pt, idx) => {
-                  const total = pt.intel_items + pt.iocs + pt.advisories;
-                  const barW = Math.max(8, Math.floor(560 / data.daily_intake_trend.length) - 4);
-                  const x = 40 + idx * (barW + 4);
-                  const h = Math.round((total / maxTrend) * 120);
-                  return (
-                    <g key={pt.date}>
-                      <rect x={x} y={140 - h} width={barW} height={h} fill="#38bdf8" rx="2" />
-                      <title>{`${pt.date}: intel=${pt.intel_items}, iocs=${pt.iocs}, advisories=${pt.advisories}`}</title>
-                    </g>
-                  );
-                })}
+                <line x1="40" y1="20" x2="40" y2="145" stroke="currentColor" strokeOpacity="0.25" />
+                <line x1="40" y1="145" x2="610" y2="145" stroke="currentColor" strokeOpacity="0.25" />
+                <text x="32" y="26" textAnchor="end" fontSize="10" fill="currentColor" opacity="0.65">
+                  {maxTrend}
+                </text>
+                <text x="32" y="145" textAnchor="end" fontSize="10" fill="currentColor" opacity="0.65">
+                  0
+                </text>
+                {(() => {
+                  const padded = [...data.daily_intake_trend];
+                  if (padded.length < 7) {
+                    const base = new Date(padded[padded.length - 1]?.date ?? Date.now());
+                    while (padded.length < 7) {
+                      base.setUTCDate(base.getUTCDate() - 1);
+                      const iso = base.toISOString().slice(0, 10);
+                      if (!padded.some((p) => p.date === iso)) {
+                        padded.unshift({ date: iso, intel_items: 0, iocs: 0, advisories: 0 });
+                      }
+                    }
+                    padded.sort((a, b) => a.date.localeCompare(b.date));
+                  }
+                  const slotW = 550 / padded.length;
+                  const barW = Math.min(44, Math.max(8, Math.floor(slotW) - 8));
+                  return padded.map((pt, idx) => {
+                    const total = pt.intel_items + pt.iocs + pt.advisories;
+                    const x = 50 + idx * slotW + (slotW - barW) / 2;
+                    const h = total > 0 ? Math.max(4, Math.round((total / maxTrend) * 120)) : 0;
+                    return (
+                      <g key={pt.date}>
+                        <rect x={x} y={145 - h} width={barW} height={h} fill="#38bdf8" rx="3" />
+                        <text
+                          x={x + barW / 2}
+                          y={162}
+                          textAnchor="middle"
+                          fontSize="9"
+                          fill="currentColor"
+                          opacity="0.7"
+                        >
+                          {pt.date.slice(5)}
+                        </text>
+                        <title>{`${pt.date}: intel=${pt.intel_items}, iocs=${pt.iocs}, advisories=${pt.advisories}`}</title>
+                      </g>
+                    );
+                  });
+                })()}
               </svg>
             )}
           </div>
