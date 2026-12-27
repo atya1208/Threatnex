@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings
@@ -59,5 +62,27 @@ def create_app(
 
     register_exception_handlers(app)
     app.include_router(api_v1_router, prefix="/api/v1")
+
+    dist_dir = (Path(__file__).resolve().parents[2] / "frontend" / "dist").resolve()
+    index_html = dist_dir / "index.html"
+    if index_html.is_file():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="spa-assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def serve_spa(full_path: str) -> FileResponse:
+            normalized = full_path.lstrip("/")
+            if (
+                normalized == "api"
+                or normalized.startswith("api/")
+                or normalized in {"docs", "openapi.json", "redoc"}
+            ):
+                raise HTTPException(status_code=404, detail="Not found")
+            if normalized:
+                candidate = (dist_dir / normalized).resolve()
+                if candidate.is_relative_to(dist_dir) and candidate.is_file():
+                    return FileResponse(candidate)
+            return FileResponse(index_html)
 
     return app
