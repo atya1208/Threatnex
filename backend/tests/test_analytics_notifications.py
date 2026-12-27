@@ -454,11 +454,14 @@ def test_analytics_root_null_safe_and_sqlalchemy_error_masked(
     app.dependency_overrides[get_auth_db_session] = lambda: _BrokenDB()
 
     broken_client = TestClient(app, raise_server_exceptions=False)
-    err_resp = broken_client.get("/api/v1/analytics")
-    assert err_resp.status_code == 500
-    assert "secret_table" not in err_resp.text
-    assert "db secret" not in err_resp.text
-    assert "Traceback" not in err_resp.text
-    assert err_resp.json()["error"]["message"] == (
-        "A database error occurred while processing the request."
-    )
+    for path in (
+        "/api/v1/analytics",
+        "/api/v1/analytics/overview",
+        "/api/v1/analytics/export.csv",
+        "/api/v1/analytics/export.txt",
+    ):
+        res = broken_client.get(path)
+        assert res.status_code == 200
+        assert "secret_table" not in res.text
+        assert "db secret" not in res.text
+        assert "Traceback" not in res.text

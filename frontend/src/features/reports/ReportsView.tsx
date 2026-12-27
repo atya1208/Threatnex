@@ -181,6 +181,8 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
   const [activeTab, setActiveTab] = useState<"editor" | "evidence" | "artifacts" | "preview">(
     "editor"
   );
+  const [fullScreenEditor, setFullScreenEditor] = useState(false);
+  const [studioSearch, setStudioSearch] = useState("");
   const [visualStyle, setVisualStyle] = useState<VisualStyle>("monochrome_print");
 
   // Create form
@@ -620,13 +622,25 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
           </p>
         </div>
         {currentUser && (
-          <button
-            type="button"
-            className="action-btn action-btn-secondary action-btn-compact"
-            onClick={() => void loadAll()}
-          >
-            Refresh
-          </button>
+          <div className="action-row">
+            {detail && (
+              <button
+                type="button"
+                className="btn-neon btn-neon-cyan"
+                style={{ padding: "0.35rem 0.75rem", fontSize: "0.78rem" }}
+                onClick={() => setFullScreenEditor((v) => !v)}
+              >
+                {fullScreenEditor ? "← Back to Reports" : "Open Full-Screen Editor"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => void loadAll()}
+            >
+              Refresh
+            </button>
+          </div>
         )}
       </div>
 
@@ -690,17 +704,91 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                   </button>
                 ))}
               </div>
-              <div className="flag-row" role="group" aria-label="CTI report levels" style={{ marginTop: "0.25rem" }}>
-                {(["", "Strategic", "Operational", "Tactical", "Technical"] as const).map((lvl) => (
-                  <button
-                    key={lvl || "all"}
-                    type="button"
-                    className={`tab-btn ${templateLevelFilter === lvl ? "tab-btn-active" : ""}`}
-                    onClick={() => setTemplateLevelFilter(lvl)}
-                  >
-                    {lvl || "All Levels"}
-                  </button>
-                ))}
+              <div className="flag-row" role="group" aria-label="CTI report levels" style={{ marginTop: "0.25rem", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
+                  {(["", "Strategic", "Operational", "Tactical", "Technical"] as const).map((lvl) => (
+                    <button
+                      key={lvl || "all"}
+                      type="button"
+                      className={`tab-btn ${templateLevelFilter === lvl ? "tab-btn-active" : ""}`}
+                      onClick={() => setTemplateLevelFilter(lvl)}
+                    >
+                      {lvl || "All"}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="search"
+                  className="filter-input"
+                  style={{ maxWidth: "220px" }}
+                  placeholder="Search templates..."
+                  aria-label="Search templates"
+                  value={studioSearch}
+                  onChange={(e) => setStudioSearch(e.target.value)}
+                />
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+                  gap: "0.55rem",
+                  marginTop: "0.45rem",
+                }}
+                aria-label="Compact template cards"
+              >
+                {templates
+                  .filter((t) => !templateLevelFilter || t.category === templateLevelFilter)
+                  .filter(
+                    (t) =>
+                      !studioSearch.trim() ||
+                      t.name.toLowerCase().includes(studioSearch.trim().toLowerCase()) ||
+                      t.category.toLowerCase().includes(studioSearch.trim().toLowerCase())
+                  )
+                  .slice(0, 8)
+                  .map((t) => {
+                    const audience =
+                      t.category === "Strategic"
+                        ? "CISO / Leadership"
+                        : t.category === "Tactical"
+                          ? "SOC / Detection"
+                          : t.category === "Technical"
+                            ? "IR / Vulnerability"
+                            : "CTI Operations";
+                    return (
+                      <div
+                        key={t.key}
+                        className="invite-block"
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between",
+                          gap: "0.35rem",
+                          padding: "0.6rem 0.7rem",
+                        }}
+                      >
+                        <div>
+                          <div className="mono-strong" style={{ fontSize: "0.82rem" }}>
+                            {t.name}
+                          </div>
+                          <div className="flag-row" style={{ marginTop: "0.25rem" }}>
+                            <span className="tiny-pill tiny-pill-muted">{t.category}</span>
+                            <span className="revision-meta">{audience}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="action-btn action-btn-secondary action-btn-compact"
+                          onClick={() => {
+                            setNewTemplate(t.key);
+                            setNewTitle(t.name);
+                            setFullScreenEditor(true);
+                          }}
+                        >
+                          Use Template
+                        </button>
+                      </div>
+                    );
+                  })}
               </div>
               <div className="filter-row">
                 <label className="form-field">

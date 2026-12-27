@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -9,6 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -29,6 +31,7 @@ from app.modules.iocs.validator import neutralize_csv_cell
 from app.modules.users.rbac import Permission, require_permission
 
 router = APIRouter(prefix="/analytics", tags=["Advanced Analytics"])
+logger = logging.getLogger("threatnex.analytics")
 
 _ALLOWED_WINDOWS = (7, 30, 90)
 
@@ -38,77 +41,130 @@ def _bind_context(db: Session, user: User) -> None:
     set_tenant_context(db, user.organization_id, actor_user_id=user.id, actor_role=user.role)
 
 
+def _safe_scalars(
+    db: Session,
+    stmt: Any,
+    *,
+    org_id: UUID,
+    actor_user_id: UUID | None = None,
+    actor_role: str | None = None,
+    label: str = "query",
+) -> list[Any]:
+    """Execute an analytics query defensively so one failing table never 500s the overview."""
+    try:
+        return list(db.execute(stmt).scalars().all())
+    except SQLAlchemyError as exc:
+        logger.warning("analytics_query_skipped", extra={"label": label, "exc": type(exc).__name__})
+        if hasattr(db, "rollback"):
+            try:
+                db.rollback()
+            except Exception:
+                pass
+        if actor_user_id is not None and actor_role is not None:
+            try:
+                set_tenant_context(
+                    db, org_id, actor_user_id=actor_user_id, actor_role=actor_role
+                )
+            except Exception:
+                pass
+        return []
+
+
 def build_analytics_overview(
     db: Session,
     *,
     org_id: UUID,
     window_days: int = 30,
     now: datetime | None = None,
+    actor_user_id: UUID | None = None,
+    actor_role: str | None = None,
 ) -> dict[str, Any]:
     ref_now = now or datetime.now(UTC)
     cutoff = ref_now - timedelta(days=window_days)
 
-    intel_rows = list(
-        db.execute(
-            select(IntelligenceItem).where(
-                or_(
-                    IntelligenceItem.organization_id.is_(None),
-                    IntelligenceItem.organization_id == org_id,
-                )
+    intel_rows = _safe_scalars(
+        db,
+        select(IntelligenceItem).where(
+            or_(
+                IntelligenceItem.organization_id.is_(None),
+                IntelligenceItem.organization_id == org_id,
             )
-        )
-        .scalars()
-        .all()
+        ),
+        org_id=org_id,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        label="intelligence_items",
     )
-    ioc_rows = list(db.execute(select(IOC).where(IOC.organization_id == org_id)).scalars().all())
-    adv_rows = list(
-        db.execute(
-            select(CertInAdvisory).where(
-                or_(
-                    CertInAdvisory.organization_id.is_(None),
-                    CertInAdvisory.organization_id == org_id,
-                )
+    ioc_rows = _safe_scalars(
+        db,
+        select(IOC).where(IOC.organization_id == org_id),
+        org_id=org_id,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        label="iocs",
+    )
+    adv_rows = _safe_scalars(
+        db,
+        select(CertInAdvisory).where(
+            or_(
+                CertInAdvisory.organization_id.is_(None),
+                CertInAdvisory.organization_id == org_id,
             )
-        )
-        .scalars()
-        .all()
+        ),
+        org_id=org_id,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        label="certin_advisories",
     )
-    source_rows = list(
-        db.execute(
-            select(IntelligenceSource).where(
-                or_(
-                    IntelligenceSource.organization_id.is_(None),
-                    IntelligenceSource.organization_id == org_id,
-                )
+    source_rows = _safe_scalars(
+        db,
+        select(IntelligenceSource).where(
+            or_(
+                IntelligenceSource.organization_id.is_(None),
+                IntelligenceSource.organization_id == org_id,
             )
-        )
-        .scalars()
-        .all()
+        ),
+        org_id=org_id,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        label="intelligence_sources",
     )
-    mitre_rows = list(
-        db.execute(
-            select(MitreMapping).where(
-                or_(
-                    MitreMapping.organization_id.is_(None),
-                    MitreMapping.organization_id == org_id,
-                )
+    mitre_rows = _safe_scalars(
+        db,
+        select(MitreMapping).where(
+            or_(
+                MitreMapping.organization_id.is_(None),
+                MitreMapping.organization_id == org_id,
             )
-        )
-        .scalars()
-        .all()
+        ),
+        org_id=org_id,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        label="mitre_mappings",
     )
-    report_rows = list(
-        db.execute(select(ThreatReport).where(ThreatReport.organization_id == org_id))
-        .scalars()
-        .all()
+    report_rows = _safe_scalars(
+        db,
+        select(ThreatReport).where(ThreatReport.organization_id == org_id),
+        org_id=org_id,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        label="threat_reports",
     )
-    hunt_rows = list(
-        db.execute(select(HuntCase).where(HuntCase.organization_id == org_id)).scalars().all()
+    hunt_rows = _safe_scalars(
+        db,
+        select(HuntCase).where(HuntCase.organization_id == org_id),
+        org_id=org_id,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        label="hunt_cases",
     )
-    ai_rows = list(
-        db.execute(select(AIAssistantRun).where(AIAssistantRun.organization_id == org_id))
-        .scalars()
-        .all()
+    ai_rows = _safe_scalars(
+        db,
+        select(AIAssistantRun).where(AIAssistantRun.organization_id == org_id),
+        org_id=org_id,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        label="ai_assistant_runs",
     )
 
     # Real daily buckets over window_days (zero fake numbers)
@@ -205,7 +261,13 @@ def get_analytics_overview(
     assert user.organization_id is not None
     _bind_context(db, user)
     safe_window = window_days if window_days in _ALLOWED_WINDOWS else 30
-    return build_analytics_overview(db, org_id=user.organization_id, window_days=safe_window)
+    return build_analytics_overview(
+        db,
+        org_id=user.organization_id,
+        window_days=safe_window,
+        actor_user_id=user.id,
+        actor_role=user.role,
+    )
 
 
 @router.get("/export.csv")
