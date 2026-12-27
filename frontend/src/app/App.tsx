@@ -5,7 +5,6 @@ import {
   IconAlertTriangle,
   IconBookmark,
   IconBug,
-  IconChevron,
   IconClose,
   IconCrosshair,
   IconDashboard,
@@ -37,7 +36,7 @@ import { AuthPanel } from "../features/auth/AuthPanel";
 import { CyberIris3D } from "../features/auth/CyberIris3D";
 import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
 import type { AuthUser } from "../features/auth/types";
-import type { UserPreferences } from "../features/settings/SettingsView";
+import type { BrandConfig, UserPreferences } from "../features/settings/SettingsView";
 import { SystemStatusPanel } from "../features/system-status/SystemStatusPanel";
 import { getFrontendEnv } from "../lib/env";
 
@@ -553,13 +552,7 @@ function getInitialTheme(): ThemeMode {
   } catch {
     // Ignore storage access errors in restricted browser contexts.
   }
-  if (
-    typeof globalThis.matchMedia === "function" &&
-    globalThis.matchMedia("(prefers-color-scheme: light)").matches
-  ) {
-    return "light";
-  }
-  return "dark";
+  return "light";
 }
 
 function parseRouteFromHash(): RouteId {
@@ -579,69 +572,16 @@ export function App() {
   const [density, setDensity] = useState<"default" | "compact">("default");
   const [backgroundEffect, setBackgroundEffect] = useState<BackgroundEffect>("none");
   const [motionOverride, setMotionOverride] = useState<ReducedMotionOverride>("system");
+  const [brandConfig, setBrandConfig] = useState<BrandConfig>({
+    showLogo: true,
+    brandName: "THREATNEX",
+    customLogoUrl: "",
+  });
   const [route, setRoute] = useState<RouteId>(parseRouteFromHash);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [openFlyoutGroup, setOpenFlyoutGroup] = useState<NavGroupId | null>(null);
-  const [pinnedFlyoutGroup, setPinnedFlyoutGroup] = useState<NavGroupId | null>(null);
-  const [flyoutCoords, setFlyoutCoords] = useState<{ top: number; left: number }>({
-    top: 16,
-    left: 248,
-  });
-  const flyoutCloseTimerRef = useRef<number | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
-
-  const cancelFlyoutClose = useCallback(() => {
-    if (flyoutCloseTimerRef.current !== null) {
-      globalThis.clearTimeout(flyoutCloseTimerRef.current);
-      flyoutCloseTimerRef.current = null;
-    }
-  }, []);
-
-  const closeAllFlyouts = useCallback(() => {
-    cancelFlyoutClose();
-    setOpenFlyoutGroup(null);
-    setPinnedFlyoutGroup(null);
-  }, [cancelFlyoutClose]);
-
-  const computeFlyoutCoords = useCallback((el: HTMLElement | null) => {
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const maxTop = Math.max(16, globalThis.innerHeight - 360);
-    setFlyoutCoords({
-      top: Math.max(16, Math.min(rect.top, maxTop)),
-      left: rect.right + 8,
-    });
-  }, []);
-
-  const scheduleFlyoutClose = useCallback(
-    (groupName: NavGroupId) => {
-      cancelFlyoutClose();
-      flyoutCloseTimerRef.current = globalThis.setTimeout(() => {
-        setOpenFlyoutGroup((cur) => (cur === groupName && pinnedFlyoutGroup !== groupName ? null : cur));
-      }, 200);
-    },
-    [cancelFlyoutClose, pinnedFlyoutGroup]
-  );
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeAllFlyouts();
-    };
-    const onDocClick = (e: MouseEvent) => {
-      if (sidebarRef.current && !sidebarRef.current.contains(e.target as Node)) {
-        closeAllFlyouts();
-      }
-    };
-    globalThis.addEventListener("keydown", onKeyDown);
-    globalThis.addEventListener("mousedown", onDocClick);
-    return () => {
-      cancelFlyoutClose();
-      globalThis.removeEventListener("keydown", onKeyDown);
-      globalThis.removeEventListener("mousedown", onDocClick);
-    };
-  }, [cancelFlyoutClose, closeAllFlyouts]);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -859,6 +799,8 @@ export function App() {
         backgroundEffect={backgroundEffect}
         reducedMotionOverride={motionOverride}
         theme={theme}
+        showWatermark={brandConfig.showLogo}
+        brandLabel={brandConfig.brandName.trim() || "THREATNEX"}
       />
 
       <CommandPalette
@@ -883,12 +825,24 @@ export function App() {
         >
           <div className="sidebar-brand">
             <div className="brand-mark-row">
-              <span style={{ color: "var(--accent)", display: "inline-flex" }}>
-                <ThreatNexLogo size={sidebarCollapsed ? 24 : 26} />
-              </span>
+              {brandConfig.showLogo && (
+                <span style={{ color: "var(--accent)", display: "inline-flex" }}>
+                  {brandConfig.customLogoUrl.trim() && /^https?:\/\//i.test(brandConfig.customLogoUrl.trim()) ? (
+                    <img
+                      src={brandConfig.customLogoUrl.trim()}
+                      alt={brandConfig.brandName.trim() || "THREATNEX"}
+                      style={{ width: sidebarCollapsed ? 24 : 26, height: sidebarCollapsed ? 24 : 26, objectFit: "contain", borderRadius: 4 }}
+                    />
+                  ) : (
+                    <ThreatNexLogo size={sidebarCollapsed ? 24 : 26} />
+                  )}
+                </span>
+              )}
               {!sidebarCollapsed && (
                 <div>
-                  <h1 className="brand-title brand-title-sm">THREATNEX</h1>
+                  <h1 className="brand-title brand-title-sm">
+                    {brandConfig.brandName.trim() || "THREATNEX"}
+                  </h1>
                   <p className="brand-tagline brand-tagline-sm">
                     Investigate. Correlate. Hunt. Understand.
                   </p>
@@ -906,29 +860,27 @@ export function App() {
             </button>
           </div>
 
-          <nav className="sidebar-nav">
+          <nav className="sidebar-nav" aria-label="Module navigation">
             {(() => {
               const dashItem = NAV_ITEMS.find((i) => i.id === "dashboard");
               if (!dashItem) return null;
               const DashIcon = dashItem.icon;
               const isDashActive = route === "dashboard";
               return (
-                <button
-                  type="button"
-                  data-nav-accent="dashboard"
-                  className={`nav-flyout-trigger ${isDashActive ? "nav-flyout-trigger-active" : ""}`}
-                  aria-current={isDashActive ? "page" : undefined}
-                  title="Dashboard"
-                  onClick={() => {
-                    setOpenFlyoutGroup(null);
-                    navigate("dashboard");
-                  }}
-                >
-                  <span className="nav-item-label-inner">
+                <div className="sidebar-section">
+                  {!sidebarCollapsed && <div className="sidebar-group-heading">Overview</div>}
+                  <button
+                    type="button"
+                    data-nav-accent="dashboard"
+                    className={`sidebar-nav-btn ${isDashActive ? "sidebar-nav-btn-active" : ""}`}
+                    aria-current={isDashActive ? "page" : undefined}
+                    title="Dashboard"
+                    onClick={() => navigate("dashboard")}
+                  >
                     <DashIcon size={15} />
                     {!sidebarCollapsed && <span>Dashboard</span>}
-                  </span>
-                </button>
+                  </button>
+                </div>
               );
             })()}
 
@@ -937,86 +889,45 @@ export function App() {
                 (i) => i.group === groupName && i.id !== "dashboard"
               );
               if (items.length === 0) return null;
-              const displayLabel = groupName === "Command" ? "Operations" : groupName;
-              const GroupIcon = items[0].icon;
-              const groupActive = items.some((i) => i.id === route);
-              const isFlyoutOpen = openFlyoutGroup === groupName;
+              const displayLabel =
+                groupName === "Command"
+                  ? "Operations"
+                  : groupName === "System"
+                    ? "Admin"
+                    : groupName;
               return (
                 <div
                   key={groupName}
                   data-nav-accent={displayLabel.toLowerCase()}
-                  className="nav-flyout-group"
-                  onMouseEnter={(e) => {
-                    cancelFlyoutClose();
-                    computeFlyoutCoords(e.currentTarget);
-                    setOpenFlyoutGroup(groupName);
-                  }}
-                  onMouseLeave={() => {
-                    if (pinnedFlyoutGroup !== groupName) {
-                      scheduleFlyoutClose(groupName);
-                    }
-                  }}
+                  className="sidebar-section"
+                  role="group"
+                  aria-label={displayLabel}
                 >
-                  <button
-                    type="button"
-                    className={`nav-flyout-trigger ${groupActive ? "nav-flyout-trigger-active" : ""}`}
-                    aria-expanded={isFlyoutOpen}
-                    title={sidebarCollapsed ? displayLabel : undefined}
-                    onClick={(e) => {
-                      cancelFlyoutClose();
-                      computeFlyoutCoords(e.currentTarget.parentElement);
-                      if (pinnedFlyoutGroup === groupName) {
-                        closeAllFlyouts();
-                      } else {
-                        setPinnedFlyoutGroup(groupName);
-                        setOpenFlyoutGroup(groupName);
-                      }
-                    }}
-                  >
-                    <span className="nav-item-label-inner">
-                      <GroupIcon size={15} />
-                      {!sidebarCollapsed && <span>{displayLabel}</span>}
-                    </span>
-                    {!sidebarCollapsed && <IconChevron open={isFlyoutOpen} size={12} />}
-                  </button>
-                  {isFlyoutOpen && (
-                    <div
-                      className="nav-flyout-panel"
-                      role="menu"
-                      aria-label={`${displayLabel} submenu`}
-                      style={{ top: `${flyoutCoords.top}px`, left: `${flyoutCoords.left}px` }}
-                      onMouseEnter={cancelFlyoutClose}
-                      onMouseLeave={() => {
-                        if (pinnedFlyoutGroup !== groupName) {
-                          scheduleFlyoutClose(groupName);
-                        }
-                      }}
-                    >
-                      {items.map((item) => {
-                        const active = route === item.id;
-                        const Icon = item.icon;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="menuitem"
-                            className={`nav-flyout-item ${active ? "nav-flyout-item-active" : ""}`}
-                            aria-current={active ? "page" : undefined}
-                            onClick={() => {
-                              closeAllFlyouts();
-                              navigate(item.id);
-                            }}
-                          >
-                            <Icon size={14} />
-                            <span>{item.label}</span>
-                            {item.protected && !currentUser && (
-                              <span className="tiny-pill tiny-pill-muted">Locked</span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  {!sidebarCollapsed && (
+                    <div className="sidebar-group-heading">{displayLabel}</div>
                   )}
+                  <div className="sidebar-nav-list">
+                    {items.map((item) => {
+                      const active = route === item.id;
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`sidebar-nav-btn ${active ? "sidebar-nav-btn-active" : ""}`}
+                          aria-current={active ? "page" : undefined}
+                          title={sidebarCollapsed ? item.label : undefined}
+                          onClick={() => navigate(item.id)}
+                        >
+                          <Icon size={14} />
+                          {!sidebarCollapsed && <span className="sidebar-nav-label">{item.label}</span>}
+                          {!sidebarCollapsed && item.protected && !currentUser && (
+                            <span className="tiny-pill tiny-pill-muted">Locked</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}
@@ -1369,6 +1280,8 @@ export function App() {
                   <SettingsView
                     currentUser={currentUser}
                     csrfToken={csrfToken}
+                    brandConfig={brandConfig}
+                    onBrandConfigChange={setBrandConfig}
                     onPreferencesApplied={handlePreferencesApplied}
                   />
                 ) : (

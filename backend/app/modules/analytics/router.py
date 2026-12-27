@@ -117,7 +117,7 @@ def build_analytics_overview(
     daily_adv: Counter[str] = Counter()
 
     def _in_window(dt: datetime | None) -> str | None:
-        if dt is None:
+        if not isinstance(dt, datetime):
             return None
         aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
         if aware < cutoff:
@@ -150,15 +150,23 @@ def build_analytics_overview(
 
     ioc_by_type_and_severity: dict[str, dict[str, int]] = {}
     for r in ioc_rows:
-        t_bucket = ioc_by_type_and_severity.setdefault(r.ioc_type, {})
-        t_bucket[r.severity] = t_bucket.get(r.severity, 0) + 1
+        ioc_type = str(getattr(r, "ioc_type", None) or "unknown").strip() or "unknown"
+        severity = str(getattr(r, "severity", None) or "unknown").strip() or "unknown"
+        t_bucket = ioc_by_type_and_severity.setdefault(ioc_type, {})
+        t_bucket[severity] = t_bucket.get(severity, 0) + 1
 
     rel_counter: Counter[str] = Counter()
     for r in source_rows:
-        tier = str(getattr(r, "reliability_tier", "F_cannot_be_judged") or "F_cannot_be_judged")
-        rel_counter[tier[0].upper()] += 1
+        raw_tier = str(getattr(r, "reliability_tier", None) or "F_cannot_be_judged").strip()
+        tier_key = raw_tier[0].upper() if raw_tier else "F"
+        if tier_key not in ("A", "B", "C", "D", "E", "F"):
+            tier_key = "F"
+        rel_counter[tier_key] += 1
 
-    mitre_counter = Counter(r.technique_id for r in mitre_rows)
+    mitre_counter = Counter(
+        str(getattr(r, "technique_id", None) or "UNKNOWN").strip() or "UNKNOWN"
+        for r in mitre_rows
+    )
     top_mitre_techniques = [
         {"technique_id": tid, "count": cnt} for tid, cnt in mitre_counter.most_common(10)
     ]
@@ -172,12 +180,19 @@ def build_analytics_overview(
             tier: rel_counter.get(tier, 0) for tier in ("A", "B", "C", "D", "E", "F")
         },
         "top_mitre_techniques": top_mitre_techniques,
-        "report_workflow_breakdown": dict(Counter(r.workflow_status for r in report_rows)),
-        "hunt_case_status_breakdown": dict(Counter(r.status for r in hunt_rows)),
-        "ai_review_breakdown": dict(Counter(r.review_status for r in ai_rows)),
+        "report_workflow_breakdown": dict(
+            Counter(str(getattr(r, "workflow_status", None) or "unknown") for r in report_rows)
+        ),
+        "hunt_case_status_breakdown": dict(
+            Counter(str(getattr(r, "status", None) or "unknown") for r in hunt_rows)
+        ),
+        "ai_review_breakdown": dict(
+            Counter(str(getattr(r, "review_status", None) or "unknown") for r in ai_rows)
+        ),
     }
 
 
+@router.get("")
 @router.get("/overview")
 def get_analytics_overview(
     window_days: int = Query(default=30),

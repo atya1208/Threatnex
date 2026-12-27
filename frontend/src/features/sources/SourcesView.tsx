@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getFrontendEnv } from "../../lib/env";
+import { extractSafeApiError, sanitizeUserError } from "../../lib/errorSafety";
 import type { AuthUser } from "../auth/types";
 
 export type SourceType = "rss" | "atom" | "json_api" | "advisory_feed" | "manual";
@@ -75,26 +76,29 @@ const STATUS_LABELS: Record<SourceStatus, string> = {
   rate_limited: "Rate limited",
 };
 
-function extractApiError(body: unknown, status: number): string {
-  if (body && typeof body === "object") {
-    if (
-      "error" in body &&
-      body.error &&
-      typeof body.error === "object" &&
-      "message" in body.error &&
-      typeof body.error.message === "string"
-    ) {
-      return body.error.message;
-    }
-    if ("detail" in body) {
-      if (typeof body.detail === "string") return body.detail;
-      if (Array.isArray(body.detail) && body.detail.length > 0) {
-        const first = body.detail[0] as { msg?: string };
-        if (typeof first?.msg === "string") return first.msg;
-      }
-    }
+const BLOCKED_ERROR_RE = /cloudflare|403|forbidden|blocked|challenge|access denied|waf|unavailable|timed out|timeout|unreachable/i;
+
+function formatLabel(raw: string): string {
+  return raw
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function getSourceStatusBadge(src: IntelligenceSource): { label: string; className: string } {
+  if (src.last_status === "error" && src.last_error && BLOCKED_ERROR_RE.test(src.last_error)) {
+    return { label: "Blocked / Unavailable", className: "epistemic-badge epistemic-hypothesis" };
   }
-  return `Sources request failed (HTTP ${status}).`;
+  if (src.last_status === "rate_limited") {
+    return { label: "Rate limited", className: "epistemic-badge epistemic-assessment" };
+  }
+  if (src.last_status === "ok") {
+    return { label: "OK", className: "epistemic-badge epistemic-fact" };
+  }
+  return { label: STATUS_LABELS[src.last_status] ?? "Unknown", className: "tiny-pill tiny-pill-muted" };
+}
+
+function extractApiError(body: unknown, status: number): string {
+  return extractSafeApiError(body, status, "Sources request");
 }
 
 export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
@@ -716,7 +720,17 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
                         </td>
                         <td>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", alignItems: "center" }}>
-                            <span>{STATUS_LABELS[src.last_status]}</span>
+                            {(() => {
+                              const badge = getSourceStatusBadge(src);
+                              return (
+                                <span
+                                  className={badge.className}
+                                  title={src.last_error ? sanitizeUserError(src.last_error, "Feed unavailable.") : undefined}
+                                >
+                                  {badge.label}
+                                </span>
+                              );
+                            })()}
                             {(src.is_backing_off || (src.consecutive_failures ?? 0) > 0) && (
                               <span
                                 className={
@@ -733,9 +747,11 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
                           </div>
                           <div className="revision-meta">
                             {src.is_enabled ? "Enabled" : "Disabled"} · {src.poll_interval_minutes}m
-                            {src.auth_mode && src.auth_mode !== "none" ? ` · ${src.auth_mode}` : ""}
-                            {src.privacy_classification ? ` · ${src.privacy_classification}` : ""}
-                            {src.last_health_status ? ` · ${src.last_health_status}` : ""}
+                            {src.auth_mode && src.auth_mode !== "none" ? ` · ${formatLabel(src.auth_mode)}` : ""}
+                            {src.privacy_classification ? ` · ${formatLabel(src.privacy_classification)}` : ""}
+                            {src.last_health_status && src.last_health_status !== "unknown"
+                              ? ` · ${formatLabel(src.last_health_status)}`
+                              : ""}
                           </div>
                           {src.next_retry_at && (
                             <div className="revision-meta">Next retry: {src.next_retry_at}</div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
+import { extractSafeApiError, sanitizeUserError } from "../../lib/errorSafety";
 
 interface DailyPoint {
   date: string;
@@ -36,12 +37,16 @@ export function AnalyticsView() {
         credentials: "include",
       });
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { detail?: string } | null;
-        throw new Error(body?.detail ?? `Failed to load analytics (HTTP ${res.status}).`);
+        const body = await res.json().catch(() => null);
+        throw new Error(extractSafeApiError(body, res.status, "Failed to load analytics"));
       }
       setData((await res.json()) as AnalyticsOverview);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load analytics.");
+      setError(
+        err instanceof Error
+          ? sanitizeUserError(err.message, "Failed to load analytics.")
+          : "Failed to load analytics."
+      );
     } finally {
       setLoading(false);
     }
@@ -74,9 +79,9 @@ export function AnalyticsView() {
         credentials: "include",
       });
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { detail?: string } | null;
+        const body = await res.json().catch(() => null);
         throw new Error(
-          body?.detail ?? `Analytics ${format.toUpperCase()} export failed (HTTP ${res.status}).`
+          extractSafeApiError(body, res.status, `Analytics ${format.toUpperCase()} export`)
         );
       }
       const blob = await res.blob();

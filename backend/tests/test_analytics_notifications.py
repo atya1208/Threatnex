@@ -397,3 +397,68 @@ def test_export_analytics_txt_rbac_tenant_and_headers(monkeypatch: pytest.Monkey
     app.dependency_overrides[get_current_session] = lambda: (sess, no_org_user)
     resp_403 = client.get("/api/v1/analytics/export.txt")
     assert resp_403.status_code == 403
+
+
+def test_analytics_root_null_safe_and_sqlalchemy_error_masked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import OperationalError
+
+    db = _InMemoryDB()
+    # Inject rows with empty/None fields to ensure zero 500s on aggregation
+    db.iocs.append(SimpleNamespace(ioc_type=None, severity="", created_at=None))  # type: ignore[arg-type]
+    db.sources.append(SimpleNamespace(reliability_tier=""))  # type: ignore[arg-type]
+    db.mitre.append(SimpleNamespace(technique_id=None))  # type: ignore[arg-type]
+    db.reports.append(SimpleNamespace(workflow_status=None))  # type: ignore[arg-type]
+    db.hunts.append(SimpleNamespace(status=None))  # type: ignore[arg-type]
+    db.ai_runs.append(SimpleNamespace(review_status=None))  # type: ignore[arg-type]
+
+    monkeypatch.setattr(analytics_router, "set_tenant_context", lambda *_a, **_kw: None)
+    client, _oid, _uid = _build_client(db, role="analyst")
+
+    resp = client.get("/api/v1/analytics")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["source_reliability_distribution"]["F"] == 1
+    assert body["ioc_by_type_and_severity"]["unknown"]["unknown"] == 1
+    assert body["top_mitre_techniques"][0]["technique_id"] == "UNKNOWN"
+
+    # Simulate SQLAlchemyError and verify zero SQL/traceback leakage
+    class _BrokenDB:
+        def execute(self, *_a: Any, **_kw: Any) -> Any:
+            raise OperationalError("SELECT * FROM secret_table", {}, Exception("db secret"))
+
+    settings = Settings(_env_file=None, env="test", database_url="")
+    app = create_app(settings=settings, db_manager=DatabaseManager(settings))
+    uid, oid = uuid4(), uuid4()
+    user = User(
+        id=uid,
+        organization_id=oid,
+        email="analyst@threatnex.local",
+        display_name="Analyst",
+        password_hash="x",
+        role="analyst",
+        is_active=True,
+    )
+    sess = UserSession(
+        id=uuid4(),
+        user_id=uid,
+        organization_id=oid,
+        token_hash="h2",
+        csrf_token_hash=hash_token_sha256("csrf-ok"),
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    app.dependency_overrides[get_current_session] = lambda: (sess, user)
+    app.dependency_overrides[get_auth_db_session] = lambda: _BrokenDB()
+
+    broken_client = TestClient(app, raise_server_exceptions=False)
+    err_resp = broken_client.get("/api/v1/analytics")
+    assert err_resp.status_code == 500
+    assert "secret_table" not in err_resp.text
+    assert "db secret" not in err_resp.text
+    assert "Traceback" not in err_resp.text
+    assert err_resp.json()["error"]["message"] == (
+        "A database error occurred while processing the request."
+    )
