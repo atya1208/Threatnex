@@ -101,7 +101,7 @@ interface DashboardViewProps {
   onNavigate?: (route: string) => void;
 }
 
-type DrawerType = "audit" | "schema" | null;
+type DrawerType = "audit" | "schema" | "health" | null;
 
 function clampPct(part: number, total: number): number {
   if (total <= 0) return 0;
@@ -154,6 +154,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   const [mapThreats, setMapThreats] = useState<MapThreatItem[]>([]);
   const [priorityQueue, setPriorityQueue] = useState<MapThreatItem[]>([]);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [dashTab, setDashTab] = useState<"overview" | "heatmap">("overview");
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -413,144 +414,6 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
 
   return (
     <section className="bento-dashboard" aria-labelledby="dashboard-heading">
-      {currentUser && (
-        <div className="sub-card hero-search-card" aria-label="Global Threat Search">
-          <form className="hero-search-form" onSubmit={(e) => void handleHeroSearch(e)}>
-            <input
-              type="text"
-              className="filter-input hero-search-input"
-              aria-label="Hero global search"
-              placeholder="Search any IP, Domain, Hash, CVE, Threat Actor, or Advisory..."
-              value={heroQuery}
-              onChange={(e) => setHeroQuery(e.target.value)}
-            />
-            <button type="submit" className="action-btn" disabled={heroBusy || !heroQuery.trim()}>
-              {heroBusy ? "Searching..." : "Search Intel"}
-            </button>
-            {heroResults !== null && (
-              <button
-                type="button"
-                className="action-btn action-btn-secondary"
-                onClick={() => {
-                  setHeroResults(null);
-                  setHeroQuery("");
-                }}
-              >
-                Clear
-              </button>
-            )}
-          </form>
-          {heroError && (
-            <div className="error-box" role="alert">
-              {heroError}
-            </div>
-          )}
-          {heroResults !== null && (
-            <div className="hero-search-results">
-              {heroResults.length === 0 ? (
-                <p className="muted-line">No matching intelligence items found across feeds, CERT-In, IOCs, or campaigns.</p>
-              ) : (
-                <ul className="revision-list">
-                  {heroResults.map((item) => (
-                    <li key={`${item.entity_type}-${item.id}`} className="revision-item">
-                      <div className="revision-top">
-                        <span className="tiny-pill tiny-pill-muted">{item.entity_type.toUpperCase()}</span>
-                        <span className="tiny-pill">{item.severity.toUpperCase()}</span>
-                        <strong>{item.title}</strong>
-                      </div>
-                      <div className="action-row">
-                        <QuickJump label="Inspect" route={item.route.replace(/^#\/?/, "")} onNavigate={onNavigate} />
-                        <QuickJump label="Open in Hunting Room" route="hunting-room" onNavigate={onNavigate} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {currentUser && data && (
-        <div className="sub-card feed-health-strip" aria-label="Feed Health and Last Sync">
-          <div className="flag-row" style={{ alignItems: "center" }}>
-            <strong>Feed Health:</strong>
-            <span className="tiny-pill">Active Sources: {data.kpis.enabled_sources}</span>
-            <span className="tiny-pill">Failing: {data.kpis.failing_sources}</span>
-            <span className="tiny-pill">Stale: {data.kpis.stale_sources}</span>
-            <span className="tiny-pill tiny-pill-muted">
-              Last Sync: {data.generated_at_utc ? new Date(data.generated_at_utc).toLocaleTimeString() : "Ready"}
-            </span>
-            {syncNotice && <span className="revision-meta">{syncNotice}</span>}
-          </div>
-          <button
-            type="button"
-            className="action-btn action-btn-secondary action-btn-compact"
-            onClick={() => void handleSyncAll()}
-          >
-            Sync All
-          </button>
-        </div>
-      )}
-
-      {currentUser && data && (
-        <div className="dashboard-action-grid">
-          <div className="sub-card" aria-label="Severity distribution bar">
-            <h3 className="sub-card-title">Severity &amp; Priority Distribution</h3>
-            {(() => {
-              const crit = Math.max(0, data.kpis.critical_high_certin_advisories);
-              const highIoc = Math.max(0, data.kpis.high_critical_iocs);
-              const pending = Math.max(0, data.kpis.pending_processing_items);
-              const healthy = Math.max(0, data.kpis.processed_intel_items);
-              const total = Math.max(1, crit + highIoc + pending + healthy);
-              return (
-                <>
-                  <div className="stacked-bar" role="img" aria-label="Horizontal stacked severity distribution">
-                    <span style={{ width: `${(crit / total) * 100}%`, background: "#dc2626" }} title={`Critical Advisories: ${crit}`} />
-                    <span style={{ width: `${(highIoc / total) * 100}%`, background: "#ea580c" }} title={`High/Critical IOCs: ${highIoc}`} />
-                    <span style={{ width: `${(pending / total) * 100}%`, background: "#d97706" }} title={`Pending Triage: ${pending}`} />
-                    <span style={{ width: `${(healthy / total) * 100}%`, background: "#0f766e" }} title={`Processed Intel: ${healthy}`} />
-                  </div>
-                  <div className="flag-row">
-                    <span className="tiny-pill">Critical Advisories: {crit}</span>
-                    <span className="tiny-pill">High IOCs: {highIoc}</span>
-                    <span className="tiny-pill">Pending Triage: {pending}</span>
-                    <span className="tiny-pill">Processed: {healthy}</span>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-
-          <div className="sub-card" aria-label="Today's Priority Queue">
-            <div className="sub-card-header">
-              <h3 className="sub-card-title">Today&rsquo;s Priority Queue</h3>
-              <QuickJump label="View All" route="certin" onNavigate={onNavigate} />
-            </div>
-            {priorityQueue.length === 0 ? (
-              <p className="muted-line">No high-priority advisories or IOCs queued yet.</p>
-            ) : (
-              <ul className="revision-list">
-                {priorityQueue.slice(0, 4).map((item) => (
-                  <li key={`${item.entity_type}-${item.id}`} className="revision-item">
-                    <div className="revision-top">
-                      <span className="tiny-pill">{item.severity.toUpperCase()}</span>
-                      <strong>{item.title}</strong>
-                    </div>
-                    <div className="action-row">
-                      <QuickJump label="Investigate" route={item.route.replace(/^#\/?/, "")} onNavigate={onNavigate} />
-                      <QuickJump label="Open in Hunting Room" route="hunting-room" onNavigate={onNavigate} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
-
-      {currentUser && <ThreatWorldMap threats={mapThreats} onNavigate={onNavigate} />}
-
       <div className="bento-card bento-header-card">
         <div className="status-header bento-header-inner">
           <div>
@@ -563,6 +426,17 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
           </div>
           {currentUser && data && (
             <div className="action-row">
+              <button
+                type="button"
+                className="btn-neon btn-neon-emerald"
+                onClick={() => setDrawer("health")}
+                aria-label="Open Feed Health details"
+              >
+                <span>Feed Health</span>
+                <span className="tiny-pill tiny-pill-muted">
+                  {data.kpis.failing_sources > 0 ? "Attention" : "Healthy"}
+                </span>
+              </button>
               <button
                 type="button"
                 className="btn-neon btn-neon-rose"
@@ -962,6 +836,153 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               </div>
             </div>
           </details>
+
+          {/* Compact Single-Row Global Search + Optional Threat Heatmap Toggle */}
+          <div className="sub-card" aria-label="Global search and threat heatmap">
+            <div className="status-header" style={{ alignItems: "center", gap: "0.75rem" }}>
+              <form
+                className="hero-search-form"
+                style={{ flex: 1 }}
+                onSubmit={(e) => void handleHeroSearch(e)}
+              >
+                <input
+                  type="text"
+                  className="filter-input hero-search-input"
+                  aria-label="Hero global search"
+                  placeholder="Search any IP, Domain, Hash, CVE, Threat Actor, or Advisory..."
+                  value={heroQuery}
+                  onChange={(e) => setHeroQuery(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="action-btn action-btn-compact"
+                  disabled={heroBusy || !heroQuery.trim()}
+                >
+                  {heroBusy ? "Searching..." : "Search"}
+                </button>
+                {heroResults !== null && (
+                  <button
+                    type="button"
+                    className="action-btn action-btn-secondary action-btn-compact"
+                    onClick={() => {
+                      setHeroResults(null);
+                      setHeroQuery("");
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </form>
+              <div className="tab-list" role="tablist" aria-label="Dashboard view mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashTab === "overview"}
+                  className={`tab-btn ${dashTab === "overview" ? "tab-btn-active" : ""}`}
+                  onClick={() => setDashTab("overview")}
+                >
+                  Overview
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashTab === "heatmap"}
+                  className={`tab-btn ${dashTab === "heatmap" ? "tab-btn-active" : ""}`}
+                  onClick={() => setDashTab("heatmap")}
+                >
+                  Threat Heatmap
+                </button>
+              </div>
+            </div>
+
+            {heroError && (
+              <div className="error-box" role="alert">
+                {heroError}
+              </div>
+            )}
+
+            {heroResults !== null && (
+              <div className="hero-search-results">
+                {heroResults.length === 0 ? (
+                  <p className="muted-line">No matching intelligence items found.</p>
+                ) : (
+                  <ul className="revision-list">
+                    {heroResults.map((item) => (
+                      <li key={`${item.entity_type}-${item.id}`} className="revision-item">
+                        <div className="revision-top">
+                          <span className="tiny-pill tiny-pill-muted">{item.entity_type.toUpperCase()}</span>
+                          <span className="tiny-pill">{item.severity.toUpperCase()}</span>
+                          <strong>{item.title}</strong>
+                        </div>
+                        <div className="action-row">
+                          <QuickJump label="Inspect" route={item.route.replace(/^#\/?/, "")} onNavigate={onNavigate} />
+                          <QuickJump label="Open in Hunting Room" route="hunting-room" onNavigate={onNavigate} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
+          {dashTab === "heatmap" && (
+            <ThreatWorldMap threats={mapThreats} onNavigate={onNavigate} />
+          )}
+
+          {(() => {
+            const crit = Math.max(0, data.kpis.critical_high_certin_advisories);
+            const highIoc = Math.max(0, data.kpis.high_critical_iocs);
+            const pending = Math.max(0, data.kpis.pending_processing_items);
+            const processed = Math.max(0, data.kpis.processed_intel_items);
+            const hasDist = crit + highIoc + pending + processed > 0;
+            const hasQueue = priorityQueue.length > 0;
+            if (!hasDist && !hasQueue) return null;
+            const total = Math.max(1, crit + highIoc + pending + processed);
+            return (
+              <div className="dashboard-action-grid">
+                {hasDist && (
+                  <div className="sub-card" aria-label="Severity distribution bar">
+                    <h3 className="sub-card-title">Distribution</h3>
+                    <div className="stacked-bar" role="img" aria-label="Horizontal stacked severity distribution">
+                      {crit > 0 && <span style={{ width: `${(crit / total) * 100}%`, background: "#dc2626" }} title={`Critical Advisories: ${crit}`} />}
+                      {highIoc > 0 && <span style={{ width: `${(highIoc / total) * 100}%`, background: "#ea580c" }} title={`High IOCs: ${highIoc}`} />}
+                      {pending > 0 && <span style={{ width: `${(pending / total) * 100}%`, background: "#d97706" }} title={`Pending Triage: ${pending}`} />}
+                      {processed > 0 && <span style={{ width: `${(processed / total) * 100}%`, background: "#0f766e" }} title={`Processed: ${processed}`} />}
+                    </div>
+                    <div className="flag-row">
+                      {crit > 0 && <span className="tiny-pill">Critical Advisories: {crit}</span>}
+                      {highIoc > 0 && <span className="tiny-pill">High IOCs: {highIoc}</span>}
+                      {pending > 0 && <span className="tiny-pill">Pending Triage: {pending}</span>}
+                      {processed > 0 && <span className="tiny-pill">Processed: {processed}</span>}
+                    </div>
+                  </div>
+                )}
+                {hasQueue && (
+                  <div className="sub-card" aria-label="Today's Priority Queue">
+                    <div className="sub-card-header">
+                      <h3 className="sub-card-title">Today&rsquo;s Priority Queue</h3>
+                      <QuickJump label="View All" route="certin" onNavigate={onNavigate} />
+                    </div>
+                    <ul className="revision-list">
+                      {priorityQueue.slice(0, 4).map((item) => (
+                        <li key={`${item.entity_type}-${item.id}`} className="revision-item">
+                          <div className="revision-top">
+                            <span className="tiny-pill">{item.severity.toUpperCase()}</span>
+                            <strong>{item.title}</strong>
+                          </div>
+                          <div className="action-row">
+                            <QuickJump label="Investigate" route={item.route.replace(/^#\/?/, "")} onNavigate={onNavigate} />
+                            <QuickJump label="Open in Hunting Room" route="hunting-room" onNavigate={onNavigate} />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </>
       )}
 
@@ -976,12 +997,22 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
             className="slide-drawer-panel bento-drawer"
             role="dialog"
             aria-modal="true"
-            aria-label={drawer === "audit" ? "Recent Audit Events" : "System Schema Status"}
+            aria-label={
+              drawer === "audit"
+                ? "Recent Audit Events"
+                : drawer === "health"
+                  ? "Feed Health Details"
+                  : "System Schema Status"
+            }
             onClick={(e) => e.stopPropagation()}
           >
             <div className="status-header">
               <h3 className="sub-card-title">
-                {drawer === "audit" ? "Recent Audit Events" : "System & Schema Status"}
+                {drawer === "audit"
+                  ? "Recent Audit Events"
+                  : drawer === "health"
+                    ? "Feed Health & Sync"
+                    : "System & Schema Status"}
               </h3>
               <button
                 type="button"
@@ -993,6 +1024,44 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
                 Close
               </button>
             </div>
+
+            {drawer === "health" && (
+              <div className="auth-form">
+                <dl className="compact-dl">
+                  <div>
+                    <dt>Enabled Sources</dt>
+                    <dd>{data.kpis.enabled_sources}</dd>
+                  </div>
+                  <div>
+                    <dt>Failing Sources</dt>
+                    <dd>{data.kpis.failing_sources}</dd>
+                  </div>
+                  <div>
+                    <dt>Stale Sources</dt>
+                    <dd>{data.kpis.stale_sources}</dd>
+                  </div>
+                  <div>
+                    <dt>Last Sync</dt>
+                    <dd>
+                      {data.generated_at_utc
+                        ? new Date(data.generated_at_utc).toLocaleTimeString()
+                        : "Ready"}
+                    </dd>
+                  </div>
+                </dl>
+                {syncNotice && <p className="muted-line">{syncNotice}</p>}
+                <div className="action-row">
+                  <button
+                    type="button"
+                    className="action-btn action-btn-compact"
+                    onClick={() => void handleSyncAll()}
+                  >
+                    Sync All
+                  </button>
+                  <QuickJump label="Manage Sources" route="sources" onNavigate={onNavigate} />
+                </div>
+              </div>
+            )}
 
             {drawer === "schema" && (
               <dl className="compact-dl">
