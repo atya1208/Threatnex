@@ -57,6 +57,14 @@ interface FeedsViewProps {
 
 type FeedTab = "items" | "runs" | "sources";
 
+function classifyNewsCardTone(title: string, summary: string | null): "red" | "amber" | "purple" | "sky" {
+  const text = `${title} ${summary ?? ""}`.toLowerCase();
+  if (/breach|leak|ransomware|stolen|attack|extort|wiper/.test(text)) return "red";
+  if (/backdoor|zero-click|zero-day|cve-|exploit|vulnerab|rce|flaw/.test(text)) return "amber";
+  if (/advisory|cert-in|certin|\bapt\b|malware|trojan|phishing|botnet/.test(text)) return "purple";
+  return "sky";
+}
+
 function safeExternalUrl(raw: string): string | null {
   try {
     const parsed = new URL(raw);
@@ -412,7 +420,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
       <div className="status-header">
         <div>
           <h2 id="feeds-heading" className="panel-title">
-            Threat Feed Ingestion (M12)
+            Threat Feed Ingestion
           </h2>
           <p className="panel-subtitle">
             SSRF-guarded RSS, Atom, and JSON feeds with SHA-256 deduplication and provenance snapshots.
@@ -689,10 +697,11 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                   {pagedItems.map((item) => {
                     const href = safeExternalUrl(item.canonical_url);
                     const active = selectedItem?.id === item.id;
+                    const tone = classifyNewsCardTone(item.title, item.summary);
                     return (
                       <article
                         key={item.id}
-                        className={`feed-news-card${active ? " feed-news-card-active" : ""}`}
+                        className={`feed-news-card feed-tone-${tone}${active ? " feed-news-card-active" : ""}`}
                         onClick={() => setSelectedItem(item)}
                       >
                         <div className="feed-news-card-top">
