@@ -5,11 +5,12 @@
 | **Project** | THREATNEX — AI-Powered Cyber Threat Intelligence Analyst Workbench |
 | **Tagline** | Investigate. Correlate. Hunt. Understand. |
 | **Repository** | `https://github.com/atya1208/Threatnex.git` |
-| **Active Verification Branch** | `feat/m47-cli-scheduler-deploy` (stacked on `feat/m46-detection-rules-workbench` @ `b154616`; `main` untouched by this push) |
+| **Active Verification Branch** | `main` @ `213e0d4` (tags `v1.5.7` & `v1.5.8` published); this reconciliation on `chore/blk05-roadmap-status-v158` |
 | **Checkout Version Baseline** | `0.2.2` (`backend/pyproject.toml` and `frontend/package.json`) |
-| **Last Updated (UTC)** | `2026-12-20` |
-| **First Incomplete Module** | **None — M01–M47 & OPS-01 Complete (Ready for Review / Merge)** |
-| **Archive Reconciliation Note** | Live Git (`feat/m02-lockfile-verification` @ `62f92b4`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
+| **Last Updated (UTC)** | `2026-12-27` |
+| **First Incomplete Module** | **None — M01–M47 & OPS-01 Complete (`v1.5.8` Verified)** |
+| **Schema Baseline** | **`77` public tables, `74` RLS enabled, `74` FORCE RLS (migrations `20261217_0001`–`20261225_0043`)** |
+| **Archive Reconciliation Note** | Live Git (`main` @ `213e0d4`, tags `v1.5.7` & `v1.5.8`) is the authoritative baseline. Earlier standalone references to `THREATNEX-v0.7.1-M04-COMPLETE.zip` (`145` files), `v0.6.0`, `v0.6.1`, and `v0.7.0-preverify` are **not present on disk** and cannot be verified. |
 
 > **Governance Rule:** No module is marked `COMPLETE` until all mandatory runtime, test, database, build, and security gates have passed with real execution evidence.
 
@@ -114,7 +115,26 @@ Additive consolidation of v1.0, v1.1, and v1.2 (preserving all M01–M45 IDs, co
 ---
 
 ## Dependency Risk Register Reference
-See [M02-Testing-Report.md](modules/M02-database-migration/M02-Testing-Report.md) (`Section 2.2`) for open dev-only npm advisories `DEP-001` (`@vitest/mocker`), `DEP-002` (`vitest`), and `DEP-003` (`tinypool`). `npm audit fix --force` was **not** run; `0` newly discovered vulnerabilities during Task 2.
+See [M02-Testing-Report.md](modules/M02-database-migration/M02-Testing-Report.md) (`Section 2.2`) for historical dev-only npm advisories. Re-audited read-only on `2026-12-27` (`BLK-03`):
+- **Production / Runtime (`npm audit --omit=dev`):** **`0` vulnerabilities**.
+- **Dev-only (`npm audit`):** `5` advisories (`1` moderate, `2` high, `2` critical) — `@vitest/mocker` (moderate, transitive), `tinypool` (critical, transitive), `vitest` (critical, direct; fix requires `vitest@5.1.2` major), `parse5` (high, transitive), and `jsdom` (high, direct; fix requires `jsdom@31.3.0` major). `npm audit fix --force` was **not** run.
+
+---
+
+## v1.5.8 Verification & Blocker Closure Evidence (2026-12-27)
+- **Release Baseline:** `main` @ `213e0d4`, tags `v1.5.7` and `v1.5.8` published.
+- **Schema Baseline:** `77` public tables, `74` RLS enabled, `74` `FORCE ROW LEVEL SECURITY` (Alembic migrations `0001`–`0043`).
+- **Core Modules (M01–M43):** All core modules verified end-to-end with zero stubs or mock fallbacks in production UI, including:
+  - **M27–M29** (`vulnerabilities`, `mitre`, `threat_correlation`): **19** backend pytest passed, **11 / 11** frontend Vitest passed (combined w/ M40–M41).
+  - **M36–M37** (Report Studio & Export Engine — 17 templates, immutable Draft→Review→Approve versioning, unlocked A4 DOCX w/ left-aligned `PAGE`/`NUMPAGES` footer & defanged IOCs, A4 PDF, HTML): **7** backend pytest passed, **4 / 4** frontend Vitest passed.
+  - **M38–M39** (AI Research Assistant & Local AI — `openai_compatible_local` aligned across `_try_local_llm` & `/ai-assistant/health`, `viewer` `403` RBAC tightened on mutating chat routes): **26** backend pytest passed, **7 / 7** frontend Vitest passed.
+  - **M40–M41** (STIX 2.1 & TAXII 2.1): covered in combined **19** backend pytest passed and **3 / 3** `StixTaxiiView` Vitest passed.
+- **Blockers Status:**
+  - **`BLK-01` (`NOBYPASSRLS` 2-Org RLS Isolation):** **CLOSED** — verified `threatnex_app` (`NOBYPASSRLS`), `unset_guc_rows = 0`, and 2-org synthetic probe passed (`1/0` and `0/1` on `threat_reports`).
+  - **`BLK-02` (Live `pg_dump` / `pg_restore` Backup & Restore):** **CLOSED** — verified `pg_dump`/`pg_restore` with `946` TOC entries, `77` tables / `74` RLS / `74` `FORCE RLS`. **SOP note:** run full `pg_dump` as `postgres`/admin role due to `FORCE RLS` on `ai_assistant_runs`.
+  - **`BLK-05` (Verification Cleanup & Roadmap Reconciliation):** **CLOSED** — scratch DB `threatnex_verify_rls` dropped, `/tmp` dump removed, and `docs/ROADMAP-STATUS.md` reconciled to `v1.5.8`.
+  - **`BLK-03` (Dev-only `npm audit` findings):** **Open (Low / Non-blocking)** — `0` runtime vulnerabilities; `5` dev-only advisories (`vitest`, `@vitest/mocker`, `tinypool`, `jsdom`, `parse5`) require explicit semver-major dev-dep upgrades (`vitest@5.1.2`, `jsdom@31.3.0`).
+  - **`BLK-04` (Vite circular chunk warning):** **Open (Low / Non-blocking)** — `Circular chunk: phase3-iocs -> phase2-feeds -> phase3-iocs`; `0` chunks `>500 kB`.
 
 ---
 
