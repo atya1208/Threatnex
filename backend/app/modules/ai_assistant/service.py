@@ -445,7 +445,7 @@ def run_ai_assistant_task(
         redact_emails=is_external,
     )
     redaction_summary = redaction.to_summary_dict()
-    safe_text = redaction.redacted_text if is_external else redaction.redacted_text
+    safe_text = redaction.redacted_text
 
     input_sha256 = hashlib.sha256(combined_raw.encode("utf-8")).hexdigest()
     input_preview = redaction.redacted_text[:500]

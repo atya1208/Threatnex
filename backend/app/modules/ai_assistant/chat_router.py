@@ -157,7 +157,7 @@ def _get_accessible_conversation(
 def post_chat_query(
     payload: ChatQueryRequest,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.INTEL_READ, enforce_csrf=True)
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> dict[str, Any]:
@@ -290,7 +290,7 @@ def list_conversations(
 def create_conversation(
     payload: ConversationCreateRequest,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.INTEL_READ, enforce_csrf=True)
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> ConversationResponse:
@@ -343,7 +343,7 @@ def update_conversation(
     conversation_id: UUID,
     payload: ConversationUpdateRequest,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.INTEL_READ, enforce_csrf=True)
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> ConversationResponse:
@@ -363,7 +363,7 @@ def update_conversation(
 def delete_conversation(
     conversation_id: UUID,
     auth: tuple[UserSession, User] = Depends(  # noqa: B008
-        require_permission(Permission.INTEL_READ, enforce_csrf=True)
+        require_permission(Permission.CASES_MANAGE, enforce_csrf=True)
     ),
     db: Session = Depends(get_auth_db_session),  # noqa: B008
 ) -> None:

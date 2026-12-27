@@ -280,3 +280,126 @@ def test_four_modes_tlp_gates_isolation_and_actions(monkeypatch: pytest.MonkeyPa
     assert conv_resp.status_code == 200
     assert conv_resp.json()["reused"] is False
     assert any(a.action == "ai.chat_query" for a in db.audits)
+
+
+def test_viewer_blocked_from_mutating_chat_routes(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = _ChatMemoryDB()
+    org_id = uuid4()
+    hdrs = {CSRF_HEADER_NAME: "csrf-chat"}
+    monkeypatch.setattr(chat_mod, "set_tenant_context", lambda *_a, **_kw: None)
+
+    viewer, _uid_v = _client(db, org_id=org_id, role="viewer")
+    fake_id = uuid4()
+
+    # Read routes remain accessible to viewer
+    assert viewer.get("/api/v1/ai-assistant/chat/conversations").status_code == 200
+
+    # All mutating chat routes must return 403 for viewer
+    assert (
+        viewer.post(
+            "/api/v1/ai-assistant/chat/query",
+            json={"query": "test", "mode": "intel_search"},
+            headers=hdrs,
+        ).status_code
+        == 403
+    )
+    assert (
+        viewer.post(
+            "/api/v1/ai-assistant/chat/conversations",
+            json={"title": "Blocked thread"},
+            headers=hdrs,
+        ).status_code
+        == 403
+    )
+    assert (
+        viewer.patch(
+            f"/api/v1/ai-assistant/chat/conversations/{fake_id}",
+            json={"title": "Renamed"},
+            headers=hdrs,
+        ).status_code
+        == 403
+    )
+    assert (
+        viewer.delete(
+            f"/api/v1/ai-assistant/chat/conversations/{fake_id}",
+            headers=hdrs,
+        ).status_code
+        == 403
+    )
+    assert (
+        viewer.post(
+            f"/api/v1/ai-assistant/chat/conversations/{fake_id}/save-to-research",
+            headers=hdrs,
+        ).status_code
+        == 403
+    )
+    assert (
+        viewer.post(
+            f"/api/v1/ai-assistant/chat/conversations/{fake_id}/send-iocs-to-manager",
+            json={},
+            headers=hdrs,
+        ).status_code
+        == 403
+    )
+    assert (
+        viewer.post(
+            f"/api/v1/ai-assistant/chat/conversations/{fake_id}/convert-to-investigation",
+            json={"priority": "medium"},
+            headers=hdrs,
+        ).status_code
+        == 403
+    )
+
+
+def test_try_local_llm_recognizes_openai_compatible_local() -> None:
+    import httpx
+
+    from app.db.models import AIProviderConfig
+    from app.modules.ai_assistant.chat_search import _try_local_llm
+
+    org_id = uuid4()
+    cfg = AIProviderConfig(
+        id=uuid4(),
+        organization_id=org_id,
+        provider_key="openai_compatible_local",
+        display_name="Local OpenAI-Compatible",
+        execution_mode="local_loopback",
+        base_url="http://127.0.0.1:8080",
+        default_model="local-test-model",
+        auth_mode="none",
+        is_enabled=True,
+        is_default=False,
+        timeout_seconds=10,
+        max_input_chars=4000,
+        max_output_tokens=256,
+        allow_confidential_tlp=False,
+        last_health_status="healthy",
+    )
+
+    class _ProviderDB:
+        def execute(self, stmt: Any) -> _ExecRes:
+            stmt_str = str(stmt.compile(compile_kwargs={"literal_binds": True}))
+            assert "openai_compatible_local" in stmt_str
+            return _ExecRes([cfg])
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "http://127.0.0.1:8080/v1/chat/completions"
+        return httpx.Response(
+            200,
+            json={
+                "model": "local-test-model",
+                "choices": [{"message": {"content": "Local synthesis ok"}}],
+            },
+        )
+
+    text_out, provider_used, is_fallback = _try_local_llm(
+        _ProviderDB(),  # type: ignore[arg-type]
+        org_id=org_id,
+        prompt="Summarize indicator context",
+        citations=[],
+        task_type="summarize",
+        transport=httpx.MockTransport(_handler),
+    )
+    assert provider_used == "openai_compatible_local"
+    assert is_fallback is False
+    assert "Local synthesis ok" in text_out

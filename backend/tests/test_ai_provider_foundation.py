@@ -301,7 +301,7 @@ def test_model_registry_crud_rbac_and_cross_org_isolation(monkeypatch: Any) -> N
     admin_client, org_a, _ = _build_client(db, role="admin", csrf_plain="csrf-a")
     headers = {CSRF_HEADER_NAME: "csrf-a"}
 
-    # Health endpoint returns all 3 local/offline runtimes
+    # Health endpoint returns all 4 local/offline runtimes
     health_resp = admin_client.get("/api/v1/ai-assistant/health")
     assert health_resp.status_code == 200
     health_items = health_resp.json()
@@ -309,6 +309,7 @@ def test_model_registry_crud_rbac_and_cross_org_isolation(monkeypatch: Any) -> N
         "offline_deterministic",
         "ollama_local",
         "llamacpp_local",
+        "openai_compatible_local",
     ]
 
     # Create model

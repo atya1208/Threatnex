@@ -438,7 +438,9 @@ def _try_local_llm(
     cfg = db.execute(
         select(AIProviderConfig).where(
             AIProviderConfig.organization_id == org_id,
-            AIProviderConfig.provider_key.in_(("ollama_local", "llamacpp_local")),
+            AIProviderConfig.provider_key.in_(
+                ("ollama_local", "llamacpp_local", "openai_compatible_local")
+            ),
             AIProviderConfig.is_enabled.is_(True),
         )
     ).scalar_one_or_none()

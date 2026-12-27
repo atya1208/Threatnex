@@ -430,7 +430,12 @@ def get_local_runtimes_health(
     providers = ensure_starter_providers(db, user.organization_id)
     base_by_key = {p.provider_key: p.base_url for p in providers}
     items: list[LocalRuntimeHealthItem] = []
-    for key in ("offline_deterministic", "ollama_local", "llamacpp_local"):
+    for key in (
+        "offline_deterministic",
+        "ollama_local",
+        "llamacpp_local",
+        "openai_compatible_local",
+    ):
         res = check_local_runtime_health(
             provider=key,
             base_url=base_by_key.get(key),
