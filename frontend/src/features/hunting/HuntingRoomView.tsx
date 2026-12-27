@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { EpistemicBadge, TlpBadge } from "../../components/ui/Badge";
 import { IconClose } from "../../components/ui/Icons";
 import { EmptyState, ErrorBanner } from "../../components/ui/StateViews";
@@ -1085,71 +1086,118 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
         </div>
       )}
 
-      {/* + New Hunt Modal */}
-      {newHuntOpen && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setNewHuntOpen(false)}
-          role="presentation"
-        >
+      {/* + New Hunt Modal (portaled directly to document.body) */}
+      {newHuntOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="modal-card bento-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Create new hunt case"
-            onClick={(e) => e.stopPropagation()}
+            className="modal-backdrop"
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 9999,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "rgba(15, 23, 42, 0.55)",
+              backdropFilter: "blur(4px)",
+              padding: "24px",
+            }}
+            onClick={() => setNewHuntOpen(false)}
+            role="presentation"
           >
-            <div className="status-header">
-              <h3 className="sub-card-title">New Hunt Case</h3>
-              <button
-                type="button"
-                className="action-btn action-btn-secondary action-btn-compact"
-                onClick={() => setNewHuntOpen(false)}
-              >
-                <IconClose size={14} />
-                Close
-              </button>
+            <div
+              className="hunt-modal-card"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Create new hunt case"
+              style={{
+                position: "relative",
+                width: "100%",
+                maxWidth: "620px",
+                maxHeight: "85vh",
+                overflowY: "auto",
+                background: "#FFFFFF",
+                color: "#0F172A",
+                border: "1px solid #CBD5E1",
+                borderRadius: "14px",
+                boxShadow: "0 24px 48px rgba(15, 23, 42, 0.25)",
+                padding: "24px",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="status-header" style={{ marginBottom: "16px" }}>
+                <h3
+                  className="sub-card-title"
+                  style={{ color: "#0F172A", margin: 0, fontSize: "1.1rem", fontWeight: 700 }}
+                >
+                  New Hunt Case
+                </h3>
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary action-btn-compact"
+                  style={{ color: "#0F172A", background: "#F8FAFC", border: "1px solid #CBD5E1" }}
+                  onClick={() => setNewHuntOpen(false)}
+                >
+                  <IconClose size={14} />
+                  Close
+                </button>
+              </div>
+              <form className="auth-form" onSubmit={(e) => void handleCreateCase(e)}>
+                {seedType && seedId && (
+                  <div className="flag-row">
+                    <span className="tiny-pill" style={{ color: "#0F172A", background: "#F1F5F9" }}>
+                      Seed: {seedType} · {seedId.slice(0, 8)}
+                    </span>
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary action-btn-compact"
+                      style={{ color: "#0F172A", background: "#F8FAFC", border: "1px solid #CBD5E1" }}
+                      onClick={() => {
+                        setSeedType("");
+                        setSeedId("");
+                      }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+                <label className="form-field" style={{ color: "#0F172A" }}>
+                  <span style={{ color: "#0F172A", fontWeight: 600 }}>Hunt Title</span>
+                  <input
+                    type="text"
+                    className="filter-input"
+                    style={{ background: "#F8FAFC", color: "#0F172A", border: "1px solid #CBD5E1" }}
+                    placeholder="Hunt title"
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    required
+                  />
+                </label>
+                <label className="form-field" style={{ color: "#0F172A" }}>
+                  <span style={{ color: "#0F172A", fontWeight: 600 }}>Initial Hypothesis</span>
+                  <input
+                    type="text"
+                    className="filter-input"
+                    style={{ background: "#F8FAFC", color: "#0F172A", border: "1px solid #CBD5E1" }}
+                    placeholder="Initial hypothesis"
+                    value={newHypothesis}
+                    onChange={(e) => setNewHypothesis(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="action-btn"
+                  style={{ background: "#0F766E", color: "#FFFFFF", border: "none", fontWeight: 600 }}
+                  disabled={busy}
+                >
+                  Open Hunt Case
+                </button>
+              </form>
             </div>
-            <form className="auth-form" onSubmit={(e) => void handleCreateCase(e)}>
-              {seedType && seedId && (
-                <div className="flag-row">
-                  <span className="tiny-pill">
-                    Seed: {seedType} · {seedId.slice(0, 8)}
-                  </span>
-                  <button
-                    type="button"
-                    className="action-btn action-btn-secondary action-btn-compact"
-                    onClick={() => {
-                      setSeedType("");
-                      setSeedId("");
-                    }}
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
-              <input
-                type="text"
-                className="filter-input"
-                placeholder="Hunt title"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                required
-              />
-              <input
-                type="text"
-                className="filter-input"
-                placeholder="Initial hypothesis"
-                value={newHypothesis}
-                onChange={(e) => setNewHypothesis(e.target.value)}
-              />
-              <button type="submit" className="btn-neon btn-neon-emerald" disabled={busy}>
-                Open Hunt Case
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </section>
   );
 }
