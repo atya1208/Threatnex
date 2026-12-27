@@ -325,6 +325,7 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
       setNotice(`Created draft ${created.report_number} v${created.version_number}.`);
       setNewTitle("");
       setSelectedId(created.id);
+      setFullScreenEditor(true);
       if (typeof globalThis.scrollTo === "function") {
         globalThis.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -631,9 +632,11 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
       }
       if (!isMountedRef.current) return;
       setDeleteTarget(null);
+      setReports((prev) => prev.filter((item) => item.id !== report.id));
       if (selectedId === report.id) {
         setSelectedId("");
         setDetail(null);
+        setFullScreenEditor(false);
       }
       setNotice(`Deleted report "${report.title}".`);
       await loadAll();
@@ -841,7 +844,7 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
             </form>
           )}
 
-          <div className="summary-split">
+          <div>
             <div className="sub-card">
               <h3 className="sub-card-title">Reports ({reports.length})</h3>
               {reports.length === 0 ? (
@@ -888,21 +891,103 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                 </ul>
               )}
             </div>
+          </div>
 
-            <div className="sub-card">
-              {!detail ? (
-                <p className="muted-line">Select a report to edit, review, preview, or export.</p>
-              ) : (
-                <>
-                  <div className="sub-card-header">
-                    <div>
-                      <h3 className="sub-card-title">
-                        {detail.title} ({detail.report_number} v{detail.version_number})
-                      </h3>
-                      <div className="flag-row" style={{ marginTop: "0.25rem" }}>
-                        <TlpBadge level={detail.classification} />
-                        <EpistemicBadge label={detail.epistemic_label} />
-                        <span className="tiny-pill">{detail.workflow_status}</span>
+          {fullScreenEditor &&
+            detail &&
+            createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${detail.title} Report Workbench`}
+                style={{
+                  position: "fixed",
+                  inset: 0,
+                  zIndex: 9500,
+                  overflow: "hidden",
+                  display: "flex",
+                  flexDirection: "column",
+                  background: "var(--bg-canvas)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <div
+                  style={{
+                    height: "60px",
+                    flexShrink: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "1rem",
+                    padding: "0 20px",
+                    borderBottom: "1px solid var(--border-subtle)",
+                    background: "var(--bg-surface)",
+                    backdropFilter: "blur(8px)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}>
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary action-btn-compact"
+                      onClick={() => setFullScreenEditor(false)}
+                    >
+                      ← Back to Reports
+                    </button>
+                    <span
+                      className="mono-strong"
+                      style={{
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {detail.title}
+                    </span>
+                    <TlpBadge level={detail.classification} />
+                    <span className="tiny-pill">{detail.workflow_status}</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexShrink: 0 }}>
+                    {canExportThis && (
+                      <>
+                        <button
+                          type="button"
+                          className="action-btn action-btn-compact"
+                          onClick={() => void handleExport("docx")}
+                          disabled={busy}
+                        >
+                          Export DOCX
+                        </button>
+                        <button
+                          type="button"
+                          className="action-btn action-btn-secondary action-btn-compact"
+                          onClick={() => void handleExport("pdf")}
+                          disabled={busy}
+                        >
+                          Export PDF
+                        </button>
+                        <button
+                          type="button"
+                          className="action-btn action-btn-secondary action-btn-compact"
+                          onClick={() => void handleExport("html")}
+                          disabled={busy}
+                        >
+                          Export HTML
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div style={{ flex: 1, overflowY: "auto", padding: "24px" }}>
+                  <div className="sub-card" style={{ maxWidth: "1200px", margin: "0 auto" }}>
+                    <div className="sub-card-header">
+                      <div>
+                        <h3 className="sub-card-title">
+                          {detail.title} ({detail.report_number} v{detail.version_number})
+                        </h3>
+                        <div className="flag-row" style={{ marginTop: "0.25rem" }}>
+                          <TlpBadge level={detail.classification} />
+                          <EpistemicBadge label={detail.epistemic_label} />
+                          <span className="tiny-pill">{detail.workflow_status}</span>
                       </div>
                     </div>
                     <select
@@ -1364,10 +1449,11 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                       </div>
                     )}
                   </div>
-                </>
-              )}
-            </div>
-          </div>
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )}
         </>
       )}
       {deleteTarget &&
