@@ -171,9 +171,13 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
       const data = body as { items: GlobalFeedItem[]; freshness: FreshnessSummary };
       if (!isMountedRef.current) return;
       const sorted = [...data.items].sort((a, b) => {
-        const ta = new Date(a.published_at || a.collected_at || 0).getTime();
-        const tb = new Date(b.published_at || b.collected_at || 0).getTime();
-        return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+        const aPub = a.published_at ? new Date(a.published_at).getTime() : Infinity;
+        const aCol = a.collected_at ? new Date(a.collected_at).getTime() : 0;
+        const bPub = b.published_at ? new Date(b.published_at).getTime() : Infinity;
+        const bCol = b.collected_at ? new Date(b.collected_at).getTime() : 0;
+        const ta = Math.min(Number.isNaN(aPub) ? Infinity : aPub, Number.isNaN(aCol) ? 0 : aCol);
+        const tb = Math.min(Number.isNaN(bPub) ? Infinity : bPub, Number.isNaN(bCol) ? 0 : bCol);
+        return tb - ta;
       });
       setItems(sorted);
       setFreshness(data.freshness);

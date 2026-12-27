@@ -16,7 +16,7 @@ USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 THREATNEX/2.4"
 )
-TIMEOUT_SECONDS = 15.0
+TIMEOUT_SECONDS = 8.0
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB hard cap
 MAX_GOV_ADVISORY_BYTES = 6 * 1024 * 1024  # 6 MiB cap for trusted cert_advisory/gov feeds
 MAX_REDIRECTS = 5

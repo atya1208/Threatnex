@@ -249,7 +249,17 @@ _VERIFIED_REPAIR_URLS: dict[str, tuple[str, str]] = {
 
 _DISABLE_BY_DEFAULT_NAMES: frozenset[str] = frozenset(
     {
+        "malwarebazaar",
         "alienvault otx",
+        "greynoise community",
+        "cve.org",
+        "abuse.ch",
+        "censys blog",
+        "cyware news",
+        "cisa advisories & kev",
+        "eset research",
+        "google threat intelligence / mandiant blog",
+        "hendry adrian cyber news",
         "nciipc",
         "qpulse",
         "netsecops",

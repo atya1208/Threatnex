@@ -352,9 +352,13 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
       );
     })
     .sort((a, b) => {
-      const ta = new Date(a.published_at || a.collected_at || 0).getTime();
-      const tb = new Date(b.published_at || b.collected_at || 0).getTime();
-      return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+      const aPub = a.published_at ? new Date(a.published_at).getTime() : Infinity;
+      const aCol = a.collected_at ? new Date(a.collected_at).getTime() : 0;
+      const bPub = b.published_at ? new Date(b.published_at).getTime() : Infinity;
+      const bCol = b.collected_at ? new Date(b.collected_at).getTime() : 0;
+      const ta = Math.min(Number.isNaN(aPub) ? Infinity : aPub, Number.isNaN(aCol) ? 0 : aCol);
+      const tb = Math.min(Number.isNaN(bPub) ? Infinity : bPub, Number.isNaN(bCol) ? 0 : bCol);
+      return tb - ta;
     });
   const totalPages = Math.max(1, Math.ceil(visibleItems.length / pageSize));
   const currentPage = Math.min(page, totalPages - 1);
@@ -555,22 +559,6 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
             >
               {timezone}
             </button>
-            <label className="form-field" style={{ flex: "0 1 130px" }}>
-              <span>Rows per page</span>
-              <select
-                className="filter-input"
-                aria-label="Rows per page"
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value) as 20 | 50 | 100);
-                  setPage(0);
-                }}
-              >
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-            </label>
             <button
               type="button"
               className="action-btn action-btn-secondary action-btn-compact"
@@ -579,15 +567,25 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
             >
               {compactDates ? "Compact Time" : "Full Time"}
             </button>
-            {(searchQuery || sourceFilter || runStatusFilter || fromDate || toDate) && (
-              <button
-                type="button"
-                className="action-btn action-btn-secondary action-btn-compact"
-                onClick={handleResetFilters}
-              >
-                Reset Filters
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn-neon btn-neon-cyan"
+              style={{ padding: "0.35rem 0.75rem", fontSize: "0.78rem" }}
+              onClick={() => {
+                setPage(0);
+                void loadFeeds();
+              }}
+              disabled={loading}
+            >
+              Apply / Search
+            </button>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={handleResetFilters}
+            >
+              Reset Filters
+            </button>
             {canManageOrg && selectedSourceObj && (
               <button
                 type="button"
