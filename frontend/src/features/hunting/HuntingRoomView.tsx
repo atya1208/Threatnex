@@ -367,8 +367,12 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
       } | null;
       if (!resp.ok) throw new Error(`Pivot failed (HTTP ${resp.status}).`);
       if (!isMountedRef.current) return;
+      const createdNodes = body?.nodes_created ?? 0;
+      const createdEdges = body?.edges_created ?? 0;
       setNotice(
-        `Pivot ${body?.status ?? "done"}: ${body?.nodes_created ?? 0} nodes, ${body?.edges_created ?? 0} edges added.`
+        createdNodes === 0
+          ? "No matching local pivots found in database for this indicator — use '+ Add Pivot' to add a hypothesis node."
+          : `Pivot ${body?.status ?? "done"}: ${createdNodes} nodes, ${createdEdges} edges added.`
       );
       await loadCaseDetail(detail.id);
     } catch (err: unknown) {

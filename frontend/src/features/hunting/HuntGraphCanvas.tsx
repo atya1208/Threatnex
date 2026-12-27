@@ -30,27 +30,27 @@ interface HuntGraphCanvasProps {
   onSeedFirstNode?: () => void;
 }
 
-const NODE_STYLE: Record<string, { color: string; short: string }> = {
-  ioc: { color: "#2563EB", short: "IOC" },
-  ip: { color: "#2563EB", short: "IP" },
-  ipv4: { color: "#2563EB", short: "IP" },
-  ipv6: { color: "#2563EB", short: "IP" },
-  domain: { color: "#2563EB", short: "DOM" },
-  url: { color: "#2563EB", short: "URL" },
-  hash: { color: "#DC2626", short: "HASH" },
-  malware: { color: "#DC2626", short: "MAL" },
-  threat_actor: { color: "#7C3AED", short: "APT" },
-  actor: { color: "#7C3AED", short: "APT" },
-  vulnerability: { color: "#EA580C", short: "CVE" },
-  cve: { color: "#EA580C", short: "CVE" },
-  advisory: { color: "#EA580C", short: "ADV" },
-  campaign: { color: "#0D9488", short: "CMP" },
-  hunt_case: { color: "#0D9488", short: "HUNT" },
+const NODE_STYLE: Record<string, { color: string; bg: string; short: string }> = {
+  ioc: { color: "#2563EB", bg: "#DBEAFE", short: "IOC" },
+  ip: { color: "#2563EB", bg: "#DBEAFE", short: "IP" },
+  ipv4: { color: "#2563EB", bg: "#DBEAFE", short: "IP" },
+  ipv6: { color: "#2563EB", bg: "#DBEAFE", short: "IP" },
+  domain: { color: "#2563EB", bg: "#DBEAFE", short: "DOM" },
+  url: { color: "#2563EB", bg: "#DBEAFE", short: "URL" },
+  hash: { color: "#DC2626", bg: "#FEE2E2", short: "HASH" },
+  malware: { color: "#DC2626", bg: "#FEE2E2", short: "MAL" },
+  threat_actor: { color: "#7C3AED", bg: "#EDE9FE", short: "APT" },
+  actor: { color: "#7C3AED", bg: "#EDE9FE", short: "APT" },
+  vulnerability: { color: "#EA580C", bg: "#FFEDD5", short: "CVE" },
+  cve: { color: "#EA580C", bg: "#FFEDD5", short: "CVE" },
+  advisory: { color: "#EA580C", bg: "#FFEDD5", short: "ADV" },
+  campaign: { color: "#0D9488", bg: "#CCFBF1", short: "CMP" },
+  hunt_case: { color: "#0D9488", bg: "#CCFBF1", short: "HUNT" },
 };
 
-function getNodeMeta(nodeType: string): { color: string; short: string } {
+function getNodeMeta(nodeType: string): { color: string; bg: string; short: string } {
   const key = nodeType.toLowerCase();
-  return NODE_STYLE[key] ?? { color: "#14b8a6", short: key.slice(0, 3).toUpperCase() };
+  return NODE_STYLE[key] ?? { color: "#0D9488", bg: "#CCFBF1", short: key.slice(0, 3).toUpperCase() };
 }
 
 export function HuntGraphCanvas({
@@ -334,9 +334,9 @@ export function HuntGraphCanvas({
                       cx={pos.x}
                       cy={pos.y - 6}
                       r={selected ? 23 : 20}
-                      fill="#FFFFFF"
+                      fill={meta.bg}
                       stroke={selected ? "#0F172A" : meta.color}
-                      strokeWidth={selected ? 3 : 2.2}
+                      strokeWidth={selected ? 3 : 2.4}
                     />
                     <text
                       x={pos.x}
@@ -376,16 +376,17 @@ export function HuntGraphCanvas({
                       width={116}
                       height={19}
                       rx={9}
-                      fill="rgba(7, 11, 18, 0.88)"
-                      stroke={selected ? "var(--accent)" : "rgba(148,163,184,0.22)"}
-                      strokeWidth={0.9}
+                      fill="#0F172A"
+                      stroke={selected ? meta.color : "#334155"}
+                      strokeWidth={selected ? 1.5 : 0.9}
                     />
                     <text
                       x={pos.x}
                       y={pos.y + 29}
                       fontSize={9.5}
+                      fontWeight={600}
                       textAnchor="middle"
-                      fill="var(--text-primary)"
+                      fill="#FFFFFF"
                     >
                       {node.label.slice(0, 18)}
                     </text>
@@ -419,6 +420,7 @@ export function HuntGraphCanvas({
   );
 
   if (fullscreen && typeof document !== "undefined") {
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
     return createPortal(
       <div
         role="dialog"
@@ -427,11 +429,12 @@ export function HuntGraphCanvas({
         style={{
           position: "fixed",
           inset: 0,
-          zIndex: 9500,
+          zIndex: 99999,
+          opacity: 1,
           display: "flex",
           flexDirection: "column",
-          background: "var(--bg-canvas, #0B1220)",
-          color: "var(--text-primary)",
+          background: isLight ? "#F8FAFC" : "#0B1220",
+          color: isLight ? "#0F172A" : "#F8FAFC",
         }}
       >
         <div
@@ -442,8 +445,8 @@ export function HuntGraphCanvas({
             alignItems: "center",
             justifyContent: "space-between",
             padding: "0 20px",
-            borderBottom: "1px solid var(--border-subtle)",
-            background: "var(--bg-surface)",
+            borderBottom: isLight ? "1px solid #CBD5E1" : "1px solid #334155",
+            background: isLight ? "#FFFFFF" : "#0F172A",
           }}
         >
           <button
