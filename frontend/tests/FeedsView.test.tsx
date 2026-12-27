@@ -125,9 +125,11 @@ describe("M12 FeedsView", () => {
     await waitFor(() => {
       expect(screen.getByText("Critical Vulnerability Alert")).toBeInTheDocument();
     });
-    const link = screen.getByRole("link", { name: "Critical Vulnerability Alert" });
+    const link = screen.getByRole("link", { name: "Read Article →" });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByText("source_claim")).toBeInTheDocument();
+    // Switch to Table view to verify table-specific timestamp fallback
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(screen.getByText(/Published: Not provided/i)).toBeInTheDocument();
 
     // Open provenance slide-over drawer on row click and verify Save / Investigate / Escape close

@@ -105,8 +105,9 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
   const canManageOrg = currentUser?.role === "admin" || currentUser?.role === "analyst";
 
   const [activeTab, setActiveTab] = useState<FeedTab>("items");
+  const [itemsViewMode, setItemsViewMode] = useState<"cards" | "table">("cards");
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState<20 | 50 | 100>(50);
+  const [pageSize, setPageSize] = useState<50 | 100 | 200 | 500>(100);
   const [items, setItems] = useState<IntelligenceItem[]>([]);
   const [runs, setRuns] = useState<FeedFetchRun[]>([]);
   const [sources, setSources] = useState<SourceSummary[]>([]);
@@ -542,13 +543,14 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 aria-label="Rows per page"
                 value={pageSize}
                 onChange={(e) => {
-                  setPageSize(Number(e.target.value) as 20 | 50 | 100);
+                  setPageSize(Number(e.target.value) as 50 | 100 | 200 | 500);
                   setPage(0);
                 }}
               >
-                <option value={20}>20</option>
                 <option value={50}>50</option>
                 <option value={100}>100</option>
+                <option value={200}>200</option>
+                <option value={500}>500</option>
               </select>
             </label>
             <button
@@ -630,10 +632,30 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
 
           {activeTab === "items" && (
             <div className="sub-card">
-              <div className="sub-card-header">
-                <h3 className="sub-card-title">
-                  Ingested Intelligence Items ({visibleItems.length})
-                </h3>
+              <div className="sub-card-header" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <h3 className="sub-card-title">
+                    Ingested Intelligence Items ({visibleItems.length})
+                  </h3>
+                  <div role="group" aria-label="Items view mode" style={{ display: "inline-flex", gap: "0.25rem" }}>
+                    <button
+                      type="button"
+                      className={`action-btn action-btn-compact ${itemsViewMode === "cards" ? "" : "action-btn-secondary"}`}
+                      onClick={() => setItemsViewMode("cards")}
+                      aria-pressed={itemsViewMode === "cards"}
+                    >
+                      Cards
+                    </button>
+                    <button
+                      type="button"
+                      className={`action-btn action-btn-compact ${itemsViewMode === "table" ? "" : "action-btn-secondary"}`}
+                      onClick={() => setItemsViewMode("table")}
+                      aria-pressed={itemsViewMode === "table"}
+                    >
+                      Table
+                    </button>
+                  </div>
+                </div>
                 {visibleItems.length > pageSize && (
                   <div className="feeds-pagination">
                     <button
@@ -662,6 +684,54 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 <p className="muted-line">Loading intelligence items...</p>
               ) : pagedItems.length === 0 ? (
                 <p className="muted-line">No intelligence items collected yet.</p>
+              ) : itemsViewMode === "cards" ? (
+                <div className="feed-news-grid">
+                  {pagedItems.map((item) => {
+                    const href = safeExternalUrl(item.canonical_url);
+                    const active = selectedItem?.id === item.id;
+                    return (
+                      <article
+                        key={item.id}
+                        className={`feed-news-card${active ? " feed-news-card-active" : ""}`}
+                        onClick={() => setSelectedItem(item)}
+                      >
+                        <div className="feed-news-card-top">
+                          <span className="tiny-pill">{item.source_name_snapshot}</span>
+                          <span className="epistemic-badge epistemic-claim">
+                            {item.epistemic_label}
+                          </span>
+                        </div>
+                        <div className="feed-news-card-body">
+                          <h4 className="feed-news-card-title">{item.title}</h4>
+                          {item.summary && (
+                            <p className="feed-news-card-summary">{item.summary}</p>
+                          )}
+                        </div>
+                        <div className="feed-news-card-footer">
+                          <span className="feed-news-card-meta">
+                            {formatTimestamp(item.published_at ?? item.collected_at, timezone, {
+                              compact: true,
+                              fallback: "—",
+                            })}
+                          </span>
+                          {href ? (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="feed-read-btn"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              Read Article →
+                            </a>
+                          ) : (
+                            <span className="feed-news-card-meta">No URL</span>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
               ) : (
                 <div className="table-scroll">
                   <table className="schema-table" style={{ fontSize: "12.5px" }}>

@@ -74,7 +74,7 @@ def _run_to_response(run: FeedFetchRun) -> FeedFetchRunResponse:
 @router.get("/items", response_model=IntelligenceItemListResponse)
 def list_intel_items(
     source_id: UUID | None = Query(default=None),  # noqa: B008
-    limit: int = Query(default=50, ge=1, le=100),  # noqa: B008
+    limit: int = Query(default=100, ge=1, le=500),  # noqa: B008
     offset: int = Query(default=0, ge=0),  # noqa: B008
     auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
     db: Session = Depends(get_auth_db_session),  # noqa: B008
@@ -134,7 +134,7 @@ def list_intel_items(
 def list_fetch_runs(
     source_id: UUID | None = Query(default=None),  # noqa: B008
     status: FetchRunStatus | None = Query(default=None),  # noqa: B008
-    limit: int = Query(default=50, ge=1, le=100),  # noqa: B008
+    limit: int = Query(default=100, ge=1, le=500),  # noqa: B008
     offset: int = Query(default=0, ge=0),  # noqa: B008
     auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
     db: Session = Depends(get_auth_db_session),  # noqa: B008
