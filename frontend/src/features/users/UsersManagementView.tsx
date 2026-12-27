@@ -173,7 +173,7 @@ export function UsersManagementView({ currentUser, csrfToken }: UsersManagementV
       <div className="status-header">
         <div>
           <h2 id="users-mgmt-heading" className="panel-title">
-            User &amp; Role Management (M04)
+            User &amp; Role Management
           </h2>
           <p className="panel-subtitle">
             Organization-scoped RBAC (admin / analyst / viewer), fail-closed PostgreSQL RLS,

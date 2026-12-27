@@ -31,7 +31,7 @@ describe("M45 PWA Release & Offline Safety", () => {
   it("enforces explicit network-only bypass for /api/ and non-GET requests in sw.js", () => {
     expect(swCode).toContain('url.pathname.startsWith("/api/")');
     expect(swCode).toContain('req.method !== "GET"');
-    expect(swCode).toContain("threatnex-shell-v1");
+    expect(swCode).toContain("threatnex-shell-v2");
   });
 
   it("keeps zero auth tokens in localStorage by default", () => {

@@ -281,7 +281,7 @@ export function SettingsView({
       <div className="status-header">
         <div>
           <h2 id="settings-heading" className="panel-title">
-            User Settings (M10)
+            User Settings
           </h2>
           <p className="panel-subtitle">
             Persisted analyst preferences (theme, IANA timezone, density, ambient motion, IOC

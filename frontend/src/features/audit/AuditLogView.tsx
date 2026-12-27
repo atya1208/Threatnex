@@ -95,7 +95,7 @@ export function AuditLogView({ currentUser }: AuditLogViewProps) {
       <div className="status-header">
         <div>
           <h2 id="audit-heading" className="panel-title">
-            Activity Audit Log (M08)
+            Activity Audit Log
           </h2>
           <p className="panel-subtitle">
             Read-only, organization-scoped security events with secret-redacted metadata and

@@ -1396,7 +1396,31 @@ body {
 }
 
 .shell-sidebar,
-.shell-topbar,
+.shell-topbar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.shell-sidebar {
+  background: #0f172a !important;
+  border-right: 1px solid #334155 !important;
+}
+
+.shell-topbar {
+  background: #111827 !important;
+  border-bottom: 1px solid #334155 !important;
+}
+
+[data-theme="light"] .shell-sidebar {
+  background: #f1f5f9 !important;
+  border-right: 1px solid #cbd5e1 !important;
+}
+
+[data-theme="light"] .shell-topbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #cbd5e1 !important;
+}
+
 .status-card,
 .sub-card,
 .card,
@@ -2102,12 +2126,29 @@ body {
   max-width: 620px !important;
   max-height: 85vh !important;
   overflow-y: auto !important;
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border: 1px solid #334155 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.45) !important;
+  padding: 24px !important;
+}
+
+[data-theme="light"] .modal-card {
   background: #ffffff !important;
   color: #0f172a !important;
   border: 1px solid #cbd5e1 !important;
-  border-radius: 14px !important;
   box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25) !important;
-  padding: 24px !important;
+}
+
+.modal-card .action-btn:not(.action-btn-secondary) {
+  background: #0d9488 !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+}
+
+.modal-card .action-btn:not(.action-btn-secondary):hover {
+  background: #0f766e !important;
 }
 
 .sidebar-nav-btn {

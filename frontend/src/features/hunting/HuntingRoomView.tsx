@@ -664,7 +664,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
       <div className="status-header" style={{ alignItems: "center" }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.6rem" }}>
           <h2 id="hunting-heading" className="panel-title" style={{ marginRight: "0.25rem" }}>
-            Threat Hunting Room (M30–M35)
+            Threat Hunting Room
           </h2>
           {currentUser && (
             <>

@@ -1,6 +1,6 @@
 // THREATNEX Safe Offline App-Shell Service Worker (M45)
 // SECURITY RULE: NEVER cache /api/, auth, or non-GET threat intelligence payloads.
-const SHELL_CACHE = "threatnex-shell-v1";
+const SHELL_CACHE = "threatnex-shell-v2";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -38,6 +38,22 @@ self.addEventListener("fetch", (event) => {
   const isShellAsset =
     SHELL_ASSETS.includes(url.pathname) || url.pathname.startsWith("/assets/");
   if (!isShellAsset) {
+    return;
+  }
+
+  // Network-first for HTML shell so browsers always pick up the latest built bundle.
+  if (url.pathname === "/" || url.pathname === "/index.html") {
+    event.respondWith(
+      fetch(req)
+        .then((resp) => {
+          if (resp && resp.ok && resp.type === "basic") {
+            const clone = resp.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put(req, clone));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(req))
+    );
     return;
   }
 
