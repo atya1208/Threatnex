@@ -186,6 +186,7 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
   // Create form
   const initialCtx = parseHashContext();
   const [newTemplate, setNewTemplate] = useState("daily_weekly_brief");
+  const [templateLevelFilter, setTemplateLevelFilter] = useState<string>("");
   const [newTitle, setNewTitle] = useState("");
   const [newCtxType, setNewCtxType] = useState(initialCtx.contextType);
   const [newCtxId, setNewCtxId] = useState(initialCtx.contextId);
@@ -689,6 +690,18 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                   </button>
                 ))}
               </div>
+              <div className="flag-row" role="group" aria-label="CTI report levels" style={{ marginTop: "0.25rem" }}>
+                {(["", "Strategic", "Operational", "Tactical", "Technical"] as const).map((lvl) => (
+                  <button
+                    key={lvl || "all"}
+                    type="button"
+                    className={`tab-btn ${templateLevelFilter === lvl ? "tab-btn-active" : ""}`}
+                    onClick={() => setTemplateLevelFilter(lvl)}
+                  >
+                    {lvl || "All Levels"}
+                  </button>
+                ))}
+              </div>
               <div className="filter-row">
                 <label className="form-field">
                   <span>Template</span>
@@ -697,11 +710,34 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                     value={newTemplate}
                     onChange={(e) => setNewTemplate(e.target.value)}
                   >
-                    {templates.map((t) => (
-                      <option key={t.key} value={t.key}>
-                        {t.name} ({t.category})
-                      </option>
-                    ))}
+                    {(["Strategic", "Operational", "Tactical", "Technical"] as const)
+                      .filter((lvl) => !templateLevelFilter || templateLevelFilter === lvl)
+                      .map((lvl) => {
+                        const group = templates.filter((t) => t.category === lvl);
+                        if (group.length === 0) return null;
+                        return (
+                          <optgroup key={lvl} label={`${lvl} Level`}>
+                            {group.map((t) => (
+                              <option key={t.key} value={t.key}>
+                                {t.name} ({t.category})
+                              </option>
+                            ))}
+                          </optgroup>
+                        );
+                      })}
+                    {!templateLevelFilter &&
+                      templates
+                        .filter(
+                          (t) =>
+                            !["Strategic", "Operational", "Tactical", "Technical"].includes(
+                              t.category
+                            )
+                        )
+                        .map((t) => (
+                          <option key={t.key} value={t.key}>
+                            {t.name} ({t.category})
+                          </option>
+                        ))}
                   </select>
                 </label>
                 <label className="form-field">

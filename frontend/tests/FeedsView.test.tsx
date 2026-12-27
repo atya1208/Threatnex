@@ -154,7 +154,10 @@ describe("M12 FeedsView", () => {
 
     // Switch to Fetch Runs tab
     fireEvent.click(screen.getByRole("tab", { name: /Fetch Runs/i }));
-    expect(screen.getByText("rate_limited")).toBeInTheDocument();
+    expect(screen.getByText("Unavailable")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("rate_limited");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     // Switch to Sources Status tab
     fireEvent.click(screen.getByRole("tab", { name: /Sources Status/i }));
@@ -186,5 +189,48 @@ describe("M12 FeedsView", () => {
       expect(screen.getByText(/Read-only viewer access/i)).toBeInTheDocument();
     });
     expect(screen.queryByRole("button", { name: "Fetch Enabled" })).not.toBeInTheDocument();
+  });
+
+  it("sorts items strictly newest-first (2026-12-27 before 2026-11-05)", async () => {
+    const baseItem = {
+      source_id: "src-1",
+      source_name_snapshot: "CISA Advisories",
+      canonical_url: "https://www.cisa.gov/advisory/example",
+      summary: "Summary",
+      content_hash: "abc123",
+      raw_categories: [],
+      epistemic_label: "source_claim",
+      collected_at: "2026-12-27T14:05:00Z",
+    };
+    const olderItem = {
+      ...baseItem,
+      id: "item-old",
+      title: "Older November Advisory",
+      published_at: "2026-11-05T10:00:00Z",
+    };
+    const newerItem = {
+      ...baseItem,
+      id: "item-new",
+      title: "Latest December Advisory",
+      published_at: "2026-12-27T14:00:00Z",
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      const u = String(url);
+      if (u.includes("/feeds/items")) {
+        return Promise.resolve(
+          mockJsonResponse({ items: [olderItem, newerItem], total: 2, limit: 50, offset: 0 })
+        );
+      }
+      return Promise.resolve(mockJsonResponse({ items: [], total: 0, limit: 50, offset: 0 }));
+    });
+
+    render(<FeedsView currentUser={ADMIN_USER} csrfToken="csrf-sort" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Latest December Advisory")).toBeInTheDocument();
+    });
+    const newerEl = screen.getByText("Latest December Advisory");
+    const olderEl = screen.getByText("Older November Advisory");
+    expect(newerEl.compareDocumentPosition(olderEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

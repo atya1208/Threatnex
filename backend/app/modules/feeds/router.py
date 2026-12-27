@@ -99,7 +99,23 @@ def list_intel_items(
         db.execute(
             select(IntelligenceItem)
             .where(*conditions)
-            .order_by(IntelligenceItem.collected_at.desc(), IntelligenceItem.id.desc())
+            .order_by(
+                func.least(
+                    func.coalesce(
+                        IntelligenceItem.published_at,
+                        IntelligenceItem.collected_at,
+                        IntelligenceItem.created_at,
+                    ),
+                    func.coalesce(
+                        IntelligenceItem.collected_at,
+                        IntelligenceItem.created_at,
+                        func.now(),
+                    ),
+                )
+                .desc()
+                .nulls_last(),
+                IntelligenceItem.id.desc(),
+            )
             .limit(limit)
             .offset(offset)
         )
@@ -226,8 +242,11 @@ def trigger_fetch_enabled(
                 IntelligenceSource.is_enabled.is_(True),
                 IntelligenceSource.source_type != "manual",
             )
-            .order_by(IntelligenceSource.name.asc())
-            .limit(25)
+            .order_by(
+                IntelligenceSource.last_fetched_at.asc().nulls_first(),
+                IntelligenceSource.name.asc(),
+            )
+            .limit(100)
         )
         .scalars()
         .all()

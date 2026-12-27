@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { getFrontendEnv } from "../../lib/env";
 import { extractSafeApiError, sanitizeUserError } from "../../lib/errorSafety";
 import type { AuthUser } from "../auth/types";
@@ -112,6 +113,7 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [detailSource, setDetailSource] = useState<IntelligenceSource | null>(null);
 
   // Filters
   const [categoryFilter, setCategoryFilter] = useState<"" | SourceCategory>("");
@@ -383,6 +385,76 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
     setErrorMessage(null);
   };
 
+  const handleRepairCatalog = async () => {
+    if (!csrfToken) {
+      setErrorMessage("Missing CSRF token. Please refresh your session.");
+      return;
+    }
+    setSaving(true);
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/sources/repair-catalog`, {
+        method: "POST",
+        headers: { Accept: "application/json", "X-CSRF-Token": csrfToken },
+        credentials: "include",
+      });
+      const body = await resp.json().catch(() => null);
+      if (!resp.ok) throw new Error(extractApiError(body, resp.status));
+      const data = body as {
+        checked: number;
+        updated_urls: number;
+        activated_count: number;
+        disabled_count: number;
+      };
+      if (!isMountedRef.current) return;
+      setNotice(
+        `Sync complete: ${data.updated_urls} URLs repaired, ${data.activated_count} working feeds activated, ${data.disabled_count} non-RSS disabled.`
+      );
+      await loadSources();
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setErrorMessage(sanitizeUserError(err, "Failed to sync and activate working feeds."));
+      }
+    } finally {
+      if (isMountedRef.current) setSaving(false);
+    }
+  };
+
+  const handleExportCatalog60 = async () => {
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/sources/catalog-60/export.csv`, {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => null);
+        throw new Error(extractApiError(body, resp.status));
+      }
+      const csvText = await resp.text();
+      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "threatnex-sources-catalog-60.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      if (isMountedRef.current) {
+        setNotice("Exported 60-source curated CTI catalog CSV.");
+      }
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setErrorMessage(sanitizeUserError(err, "Failed to export 60-source catalog CSV."));
+      }
+    }
+  };
+
   return (
     <section className="status-card" aria-labelledby="sources-heading">
       <div className="status-header">
@@ -398,6 +470,24 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
         </div>
         {currentUser && (
           <div className="action-row">
+            {isAdmin && (
+              <button
+                type="button"
+                className="action-btn action-btn-secondary"
+                onClick={() => void handleRepairCatalog()}
+                disabled={saving}
+              >
+                Sync &amp; Activate Working Feeds
+              </button>
+            )}
+            <button
+              type="button"
+              className="action-btn action-btn-secondary"
+              onClick={() => void handleExportCatalog60()}
+              disabled={saving}
+            >
+              Export 60-Source Catalog CSV
+            </button>
             {isAdmin && (
               <button
                 type="button"
@@ -686,51 +776,35 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
               <table className="schema-table">
                 <thead>
                   <tr>
-                    <th>Name &amp; URL</th>
-                    <th>Scope</th>
-                    <th>Type / Category</th>
-                    <th>Region</th>
-                    <th>Reliability</th>
-                    <th>Fetch Status</th>
+                    <th>Source Name</th>
+                    <th>Region / Category</th>
+                    <th>Health Status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sources.map((src) => {
-                    const tier = TIER_META[src.reliability_tier];
                     const editable = canModifySource(src);
+                    const badge = getSourceStatusBadge(src);
                     return (
                       <tr key={src.id}>
                         <td>
                           <div className="mono-strong">{src.name}</div>
-                          <div className="revision-meta">{src.url}</div>
                         </td>
                         <td>
-                          <span className="tiny-pill tiny-pill-muted">{src.scope}</span>
-                        </td>
-                        <td>
-                          <div>{src.source_type}</div>
-                          <div className="revision-meta">{src.category}</div>
-                        </td>
-                        <td>{src.region}</td>
-                        <td>
-                          <span className={tier.className} title={tier.label}>
-                            Tier {tier.short}
-                          </span>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", alignItems: "center" }}>
+                            <span className="tiny-pill tiny-pill-muted">{src.region}</span>
+                            <span className="tiny-pill tiny-pill-muted">{formatLabel(src.category)}</span>
+                          </div>
                         </td>
                         <td>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", alignItems: "center" }}>
-                            {(() => {
-                              const badge = getSourceStatusBadge(src);
-                              return (
-                                <span
-                                  className={badge.className}
-                                  title={src.last_error ? sanitizeUserError(src.last_error, "Feed unavailable.") : undefined}
-                                >
-                                  {badge.label}
-                                </span>
-                              );
-                            })()}
+                            <span
+                              className={badge.className}
+                              title={src.last_error ? sanitizeUserError(src.last_error, "Feed unavailable.") : undefined}
+                            >
+                              {badge.label}
+                            </span>
                             {(src.is_backing_off || (src.consecutive_failures ?? 0) > 0) && (
                               <span
                                 className={
@@ -745,46 +819,26 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
                               </span>
                             )}
                           </div>
-                          <div className="revision-meta">
-                            {src.is_enabled ? "Enabled" : "Disabled"} · {src.poll_interval_minutes}m
-                            {src.auth_mode && src.auth_mode !== "none" ? ` · ${formatLabel(src.auth_mode)}` : ""}
-                            {src.privacy_classification ? ` · ${formatLabel(src.privacy_classification)}` : ""}
-                            {src.last_health_status && src.last_health_status !== "unknown"
-                              ? ` · ${formatLabel(src.last_health_status)}`
-                              : ""}
-                          </div>
-                          {src.next_retry_at && (
-                            <div className="revision-meta">Next retry: {src.next_retry_at}</div>
-                          )}
                         </td>
                         <td>
-                          {editable ? (
-                            <div className="action-row">
+                          <div className="action-row">
+                            {editable && (
                               <button
                                 type="button"
-                                className="action-btn action-btn-secondary"
+                                className="action-btn action-btn-secondary action-btn-compact"
                                 onClick={() => void handleToggle(src)}
                               >
                                 {src.is_enabled ? "Disable" : "Enable"}
                               </button>
-                              <button
-                                type="button"
-                                className="action-btn action-btn-secondary"
-                                onClick={() => startEdit(src)}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="action-btn action-btn-secondary"
-                                onClick={() => void handleDelete(src)}
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="revision-meta">Read-only</span>
-                          )}
+                            )}
+                            <button
+                              type="button"
+                              className="action-btn action-btn-secondary action-btn-compact"
+                              onClick={() => setDetailSource(src)}
+                            >
+                              Details
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -793,6 +847,101 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
               </table>
             </div>
           )}
+
+          {detailSource &&
+            createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${detailSource.name} details`}
+                style={{
+                  position: "fixed",
+                  inset: 0,
+                  zIndex: 9999,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "rgba(15, 23, 42, 0.55)",
+                  backdropFilter: "blur(4px)",
+                  padding: "24px",
+                }}
+                onClick={() => setDetailSource(null)}
+              >
+                <div
+                  className="sub-card"
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    maxWidth: "560px",
+                    maxHeight: "85vh",
+                    overflowY: "auto",
+                    padding: "1.25rem",
+                    gap: "0.75rem",
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="status-header">
+                    <div>
+                      <h3 className="sub-card-title">{detailSource.name}</h3>
+                      <p className="muted-line">{detailSource.region} · {formatLabel(detailSource.category)} · {detailSource.source_type}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary action-btn-compact"
+                      onClick={() => setDetailSource(null)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="meta-grid">
+                    <div className="meta-item"><dt>Scope</dt><dd>{detailSource.scope}</dd></div>
+                    <div className="meta-item"><dt>Status</dt><dd>{detailSource.is_enabled ? "Enabled" : "Disabled"}</dd></div>
+                    <div className="meta-item"><dt>Poll Interval</dt><dd>{detailSource.poll_interval_minutes}m</dd></div>
+                    <div className="meta-item"><dt>Reliability</dt><dd>{TIER_META[detailSource.reliability_tier].label}</dd></div>
+                  </div>
+                  <div className="invite-block">
+                    <div className="revision-meta">Feed URL</div>
+                    <div className="mono-strong" style={{ wordBreak: "break-all" }}>{detailSource.url}</div>
+                  </div>
+                  {detailSource.last_error && (
+                    <div className="error-box">
+                      <strong>Last Fetch Note:</strong> {sanitizeUserError(detailSource.last_error, "Feed unavailable.")}
+                    </div>
+                  )}
+                  {detailSource.next_retry_at && (
+                    <p className="muted-line">Next retry: {detailSource.next_retry_at}</p>
+                  )}
+                  {detailSource.reliability_notes && (
+                    <p className="muted-line">{detailSource.reliability_notes}</p>
+                  )}
+                  {canModifySource(detailSource) && (
+                    <div className="action-row">
+                      <button
+                        type="button"
+                        className="action-btn action-btn-secondary"
+                        onClick={() => {
+                          startEdit(detailSource);
+                          setDetailSource(null);
+                        }}
+                      >
+                        Edit Source
+                      </button>
+                      <button
+                        type="button"
+                        className="action-btn action-btn-secondary"
+                        onClick={() => {
+                          void handleDelete(detailSource);
+                          setDetailSource(null);
+                        }}
+                      >
+                        Delete Source
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>,
+              document.body
+            )}
         </>
       )}
     </section>

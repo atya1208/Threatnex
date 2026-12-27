@@ -12,11 +12,14 @@ from app.modules.security.ssrf import (
     validate_redirect_target,
 )
 
-USER_AGENT = "THREATNEX/0.2"
-TIMEOUT_SECONDS = 10.0
+USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 THREATNEX/2.4"
+)
+TIMEOUT_SECONDS = 8.0
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB hard cap
 MAX_GOV_ADVISORY_BYTES = 6 * 1024 * 1024  # 6 MiB cap for trusted cert_advisory/gov feeds
-MAX_REDIRECTS = 3
+MAX_REDIRECTS = 5
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 
 
@@ -51,6 +54,8 @@ def fetch_feed_safely(
     timeout_seconds: float = TIMEOUT_SECONDS,
     max_bytes: int = MAX_RESPONSE_BYTES,
     max_redirects: int = MAX_REDIRECTS,
+    etag: str | None = None,
+    if_modified_since: str | None = None,
 ) -> FetchedFeedPayload:
     """Fetch a remote feed with manual SSRF-validated redirects, timeout, and size cap."""
     try:
@@ -59,7 +64,17 @@ def fetch_feed_safely(
         raise FeedFetchError(f"SSRF blocked: {exc}", status_kind="ssrf_blocked") from None
 
     current_url = validated.url
-    headers = {"User-Agent": USER_AGENT, "Accept": "application/xml, application/json, */*"}
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": (
+            "application/rss+xml, application/atom+xml, application/xml, "
+            "text/xml;q=0.9, application/json;q=0.8, text/plain;q=0.7, */*;q=0.5"
+        ),
+    }
+    if etag:
+        headers["If-None-Match"] = etag
+    if if_modified_since:
+        headers["If-Modified-Since"] = if_modified_since
 
     try:
         with httpx.Client(

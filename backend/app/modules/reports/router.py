@@ -107,6 +107,29 @@ def _to_summary(
     )
 
 
+@router.get("/templates/grouped")
+def list_templates_grouped(
+    _auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
+) -> dict[str, list[TemplateInfoResponse]]:
+    """Return report templates grouped under the 4 standard CTI levels."""
+    levels = ("Strategic", "Operational", "Tactical", "Technical")
+    grouped: dict[str, list[TemplateInfoResponse]] = {lvl: [] for lvl in levels}
+    for t in REPORT_TEMPLATES:
+        bucket = t.category if t.category in grouped else "Operational"
+        grouped[bucket].append(
+            TemplateInfoResponse(
+                key=t.key,
+                name=t.name,
+                category=t.category,
+                description=t.description,
+                recommended_contexts=list(t.recommended_contexts),
+                default_visuals=dict(t.default_visuals),
+                section_count=len(t.sections),
+            )
+        )
+    return grouped
+
+
 @router.get("/templates", response_model=list[TemplateInfoResponse])
 def list_templates(
     _auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
@@ -612,9 +635,7 @@ def post_report_plain_english_docx(
             continue
         ev_type = str(getattr(ev, "entity_type", None) or "record")
         label = str(
-            getattr(ev, "title_snapshot", None)
-            or getattr(ev, "source_name_snapshot", None)
-            or ""
+            getattr(ev, "title_snapshot", None) or getattr(ev, "source_name_snapshot", None) or ""
         )
         ev_refs.append(
             {

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://threatnex.local/schemas/threat-hunting-room-module.schema.json",
+  "title": "THREATNEX Threat Hunting Room Case Schema",
+  "type": "object",
+  "required": ["case_code", "title", "status", "classification", "nodes", "edges"],
+  "properties": {
+    "case_code": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "status": { "type": "string", "enum": ["open", "active", "closed", "archived"] },
+    "classification": {
+      "type": "string",
+      "enum": ["tlp_clear", "tlp_green", "tlp_amber", "tlp_amber_strict", "tlp_red"]
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "node_type", "label"],
+        "properties": {
+          "id": { "type": "string" },
+          "node_type": { "type": "string" },
+          "label": { "type": "string" },
+          "defanged_value": { "type": ["string", "null"] },
+          "epistemic_label": { "type": "string" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 100 }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source_node_id", "target_node_id", "relation_type"],
+        "properties": {
+          "source_node_id": { "type": "string" },
+          "target_node_id": { "type": "string" },
+          "relation_type": { "type": "string" },
+          "is_hypothesis": { "type": "boolean" }
+        }
+      }
+    },
+    "recommended_next_pivots": { "type": "array" },
+    "suggested_internal_searches": { "type": "array" }
+  }
+}

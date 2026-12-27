@@ -137,8 +137,20 @@ def list_global_feed_items(
         .join(IntelligenceSource, IntelligenceItem.source_id == IntelligenceSource.id)
         .where(*conditions)
         .order_by(
-            IntelligenceItem.published_at.desc().nulls_last(),
-            IntelligenceItem.collected_at.desc(),
+            func.least(
+                func.coalesce(
+                    IntelligenceItem.published_at,
+                    IntelligenceItem.collected_at,
+                    IntelligenceItem.created_at,
+                ),
+                func.coalesce(
+                    IntelligenceItem.collected_at,
+                    IntelligenceItem.created_at,
+                    func.now(),
+                ),
+            )
+            .desc()
+            .nulls_last(),
             IntelligenceItem.id.desc(),
         )
         .limit(limit)

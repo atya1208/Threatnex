@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
+import { downloadCsvFile } from "../../lib/csvExport";
 import { getFrontendEnv } from "../../lib/env";
 import type { AuthUser } from "../auth/types";
 
@@ -121,6 +122,7 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
   const [severityFilter, setSeverityFilter] = useState<"" | SeverityHint>("");
   const [triageFilter, setTriageFilter] = useState<"" | GlobalTriageStatus>("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [pageSize, setPageSize] = useState<20 | 50 | 100>(50);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -143,6 +145,7 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
     try {
       const params = new URLSearchParams();
       params.set("scope", scope);
+      params.set("limit", String(pageSize));
       if (regionFilter.trim()) params.set("region", regionFilter.trim().toLowerCase());
       if (categoryFilter) params.set("category", categoryFilter);
       if (threatFilter) params.set("threat_type", threatFilter);
@@ -167,7 +170,16 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
       if (!resp.ok) throw new Error(extractApiError(body, resp.status));
       const data = body as { items: GlobalFeedItem[]; freshness: FreshnessSummary };
       if (!isMountedRef.current) return;
-      setItems(data.items);
+      const sorted = [...data.items].sort((a, b) => {
+        const aPub = a.published_at ? new Date(a.published_at).getTime() : Infinity;
+        const aCol = a.collected_at ? new Date(a.collected_at).getTime() : 0;
+        const bPub = b.published_at ? new Date(b.published_at).getTime() : Infinity;
+        const bCol = b.collected_at ? new Date(b.collected_at).getTime() : 0;
+        const ta = Math.min(Number.isNaN(aPub) ? Infinity : aPub, Number.isNaN(aCol) ? 0 : aCol);
+        const tb = Math.min(Number.isNaN(bPub) ? Infinity : bPub, Number.isNaN(bCol) ? 0 : bCol);
+        return tb - ta;
+      });
+      setItems(sorted);
       setFreshness(data.freshness);
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
@@ -191,6 +203,7 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
     severityFilter,
     triageFilter,
     searchQuery,
+    pageSize,
   ]);
 
   useEffect(() => {
@@ -336,6 +349,27 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
             <button
               type="button"
               className="action-btn action-btn-secondary"
+              disabled={items.length === 0}
+              onClick={() =>
+                downloadCsvFile(
+                  "global-feed.csv",
+                  ["Title", "Source", "Category", "Severity", "Triage", "Published"],
+                  items.map((it) => [
+                    it.title,
+                    it.source_name_snapshot,
+                    it.category,
+                    it.severity_hint,
+                    it.triage_status,
+                    it.published_at ?? "",
+                  ])
+                )
+              }
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary"
               onClick={() => void loadFeed()}
               disabled={loading}
             >
@@ -465,6 +499,20 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
                 <option value="low">low</option>
                 <option value="info">info</option>
                 <option value="unknown">unknown</option>
+              </select>
+            </label>
+
+            <label className="form-field" style={{ flex: "0 1 130px" }}>
+              <span>Rows per page</span>
+              <select
+                className="filter-input"
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value) as 20 | 50 | 100)}
+              >
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
               </select>
             </label>
 
