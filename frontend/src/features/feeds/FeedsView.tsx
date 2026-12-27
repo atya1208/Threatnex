@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { IconClose } from "../../components/ui/Icons";
 import {
   formatTimestamp,
@@ -69,6 +70,12 @@ function safeExternalUrl(raw: string): string | null {
   }
 }
 
+function statusLabel(status: string): string {
+  if (status === "ok") return "Live";
+  if (status === "never_fetched") return "Pending";
+  return "Unavailable";
+}
+
 function statusBadgeClass(status: string): string {
   if (status === "ok") return "epistemic-badge epistemic-fact";
   if (status === "rate_limited") return "epistemic-badge epistemic-assessment";
@@ -113,6 +120,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
   const [compactDates, setCompactDates] = useState(false);
   const [savingBookmark, setSavingBookmark] = useState(false);
   const [selectedItem, setSelectedItem] = useState<IntelligenceItem | null>(null);
+  const [selectedRun, setSelectedRun] = useState<FeedFetchRun | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -218,7 +226,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
           credentials: "include",
           signal: controller.signal,
         }),
-        globalThis.fetch(`${apiBaseUrl}/sources`, {
+        globalThis.fetch(`${apiBaseUrl}/sources?limit=100`, {
           method: "GET",
           headers: { Accept: "application/json" },
           credentials: "include",
@@ -353,6 +361,37 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
     return true;
   });
 
+  const handleRepairCatalog = async () => {
+    if (!csrfToken) {
+      setErrorMessage("Missing CSRF token. Please refresh your session.");
+      return;
+    }
+    setFetching(true);
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/sources/repair-catalog`, {
+        method: "POST",
+        headers: { Accept: "application/json", "X-CSRF-Token": csrfToken },
+        credentials: "include",
+      });
+      const body = await resp.json().catch(() => null);
+      if (!resp.ok) throw new Error(extractApiError(body, resp.status));
+      const data = body as { checked: number; updated: number; disabled: number };
+      if (!isMountedRef.current) return;
+      setNotice(
+        `Catalog sync complete: checked ${data.checked}, updated ${data.updated} URLs, disabled ${data.disabled} non-RSS sources.`
+      );
+      await loadFeeds();
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setErrorMessage(err instanceof Error ? err.message : "Catalog repair failed.");
+    } finally {
+      if (isMountedRef.current) setFetching(false);
+    }
+  };
+
   return (
     <section className="status-card" aria-labelledby="feeds-heading">
       <div className="status-header">
@@ -366,6 +405,16 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
         </div>
         {currentUser && (
           <div className="action-row">
+            {isAdmin && (
+              <button
+                type="button"
+                className="action-btn action-btn-secondary"
+                onClick={() => void handleRepairCatalog()}
+                disabled={fetching}
+              >
+                Sync Catalog URLs
+              </button>
+            )}
             {canManageOrg && (
               <button
                 type="button"
@@ -695,7 +744,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                         <th>HTTP</th>
                         <th>Fetched / Created / Skipped</th>
                         <th>Duration</th>
-                        <th>Error (Redacted)</th>
+                        <th>Details</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -703,14 +752,24 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                         <tr key={run.id}>
                           <td>{sourceNameById.get(run.source_id) ?? run.source_id}</td>
                           <td>
-                            <span className={statusBadgeClass(run.status)}>{run.status}</span>
+                            <span className={statusBadgeClass(run.status)}>
+                              {statusLabel(run.status)}
+                            </span>
                           </td>
                           <td style={{ fontFamily: "var(--font-mono)" }}>{run.http_status ?? "—"}</td>
                           <td style={{ fontFamily: "var(--font-mono)" }}>
                             {run.items_fetched} / {run.items_created} / {run.items_skipped}
                           </td>
                           <td style={{ fontFamily: "var(--font-mono)" }}>{run.duration_ms} ms</td>
-                          <td>{run.error_message ?? "—"}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="action-btn action-btn-secondary action-btn-compact"
+                              onClick={() => setSelectedRun(run)}
+                            >
+                              Details
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -749,7 +808,7 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                           <td>{src.is_enabled ? "Yes" : "No"}</td>
                           <td>
                             <span className={statusBadgeClass(src.last_status)}>
-                              {src.last_status}
+                              {statusLabel(src.last_status)}
                             </span>
                           </td>
                           {canManageOrg && (
@@ -877,6 +936,66 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
           </aside>
         </div>
       )}
+
+      {selectedRun &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Fetch run technical details"
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 9999,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "rgba(15, 23, 42, 0.55)",
+              backdropFilter: "blur(4px)",
+              padding: "24px",
+            }}
+            onClick={() => setSelectedRun(null)}
+          >
+            <div
+              className="sub-card"
+              style={{
+                position: "relative",
+                width: "100%",
+                maxWidth: "520px",
+                maxHeight: "85vh",
+                overflowY: "auto",
+                padding: "1.25rem",
+                gap: "0.75rem",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="status-header">
+                <h3 className="sub-card-title">
+                  {sourceNameById.get(selectedRun.source_id) ?? "Fetch Run Details"}
+                </h3>
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary action-btn-compact"
+                  onClick={() => setSelectedRun(null)}
+                >
+                  Close
+                </button>
+              </div>
+              <div className="meta-grid">
+                <div className="meta-item"><dt>Status</dt><dd>{statusLabel(selectedRun.status)} ({selectedRun.status})</dd></div>
+                <div className="meta-item"><dt>HTTP</dt><dd>{selectedRun.http_status ?? "—"}</dd></div>
+                <div className="meta-item"><dt>Duration</dt><dd>{selectedRun.duration_ms} ms</dd></div>
+                <div className="meta-item"><dt>Items</dt><dd>{selectedRun.items_fetched} / {selectedRun.items_created} / {selectedRun.items_skipped}</dd></div>
+              </div>
+              {selectedRun.error_message && (
+                <div className="error-box">
+                  <strong>Redacted Log:</strong> {selectedRun.error_message}
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </section>
   );
 }

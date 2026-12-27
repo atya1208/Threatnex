@@ -140,7 +140,7 @@ def list_sources(
     region: str | None = Query(default=None, max_length=64),  # noqa: B008
     last_status: SourceStatus | None = Query(default=None),  # noqa: B008
     is_enabled: bool | None = Query(default=None),  # noqa: B008
-    limit: int = Query(default=50, ge=1, le=100),  # noqa: B008
+    limit: int = Query(default=100, ge=1, le=100),  # noqa: B008
     offset: int = Query(default=0, ge=0),  # noqa: B008
     auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
     db: Session = Depends(get_auth_db_session),  # noqa: B008
@@ -217,6 +217,92 @@ def list_osint_pivots(
         "total": len(items),
         "items": items,
     }
+
+
+_VERIFIED_REPAIR_URLS: dict[str, tuple[str, str]] = {
+    "microsoft security blog": (
+        "https://www.microsoft.com/en-us/security/blog/feed/",
+        "rss",
+    ),
+    "securityweek": ("https://feeds.feedburner.com/securityweek", "rss"),
+    "security affairs": ("https://securityaffairs.com/feed", "rss"),
+    "rapid7": ("https://www.rapid7.com/blog/rss/", "rss"),
+    "rapid7 blog": ("https://www.rapid7.com/blog/rss/", "rss"),
+    "eset research": ("https://www.welivesecurity.com/en/rss/feed/", "rss"),
+    "google threat intelligence / mandiant blog": (
+        "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/",
+        "rss",
+    ),
+    "cybersecurity news": ("https://cybersecuritynews.com/feed/", "rss"),
+    "hendry adrian cyber news": ("https://cyber.hendryaadrian.com/feed/", "rss"),
+    "bleepingcomputer": ("https://www.bleepingcomputer.com/feed/", "rss"),
+    "the hacker news": ("https://feeds.feedburner.com/TheHackersNews", "rss"),
+    "dark reading": ("https://www.darkreading.com/rss.xml", "rss"),
+    "cisco talos": ("https://blog.talosintelligence.com/rss/", "rss"),
+    "unit 42": ("https://unit42.paloaltonetworks.com/feed/", "rss"),
+    "palo alto unit 42": ("https://unit42.paloaltonetworks.com/feed/", "rss"),
+    "cisa advisories": ("https://www.cisa.gov/cybersecurity-advisories/all.xml", "rss"),
+    "cisa advisories & kev": ("https://www.cisa.gov/cybersecurity-advisories/all.xml", "rss"),
+    "pib": ("https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3", "rss"),
+    "rbi": ("https://www.rbi.org.in/notifications_rss.xml", "rss"),
+}
+
+_DISABLE_BY_DEFAULT_NAMES: frozenset[str] = frozenset(
+    {
+        "alienvault otx",
+        "nciipc",
+        "qpulse",
+        "netsecops",
+    }
+)
+
+
+@router.post("/repair-catalog")
+def repair_catalog_sources(
+    auth: tuple[UserSession, User] = Depends(  # noqa: B008
+        require_permission(Permission.USERS_MANAGE, enforce_csrf=True)
+    ),
+    db: Session = Depends(get_auth_db_session),  # noqa: B008
+) -> dict[str, int]:
+    """Reconcile existing DB source URLs against verified presets and disable broken RSS."""
+    _sess, user = auth
+    assert user.organization_id is not None
+    _bind_context(db, user)
+
+    preset_by_name = {
+        p["name"].strip().lower(): (p["url"], p["source_type"]) for p in PUBLIC_SOURCE_PRESETS
+    }
+    rows = list(
+        db.execute(
+            select(IntelligenceSource).where(
+                or_(
+                    IntelligenceSource.organization_id.is_(None),
+                    IntelligenceSource.organization_id == user.organization_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    updated = 0
+    disabled = 0
+    for src in rows:
+        key = src.name.strip().lower()
+        target = _VERIFIED_REPAIR_URLS.get(key) or preset_by_name.get(key)
+        if target is not None:
+            new_url, new_type = target
+            if src.url != new_url or src.source_type != new_type:
+                src.url = new_url
+                src.source_type = new_type
+                updated += 1
+        if key in _DISABLE_BY_DEFAULT_NAMES or src.source_type == "manual":
+            if src.is_enabled:
+                src.is_enabled = False
+                disabled += 1
+
+    db.commit()
+    return {"checked": len(rows), "updated": updated, "disabled": disabled}
 
 
 @router.post("/presets/seed", response_model=SeedPresetsResponse)

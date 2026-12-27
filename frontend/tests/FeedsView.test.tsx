@@ -154,7 +154,10 @@ describe("M12 FeedsView", () => {
 
     // Switch to Fetch Runs tab
     fireEvent.click(screen.getByRole("tab", { name: /Fetch Runs/i }));
-    expect(screen.getByText("rate_limited")).toBeInTheDocument();
+    expect(screen.getByText("Unavailable")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("rate_limited");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     // Switch to Sources Status tab
     fireEvent.click(screen.getByRole("tab", { name: /Sources Status/i }));

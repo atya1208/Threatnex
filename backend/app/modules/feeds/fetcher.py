@@ -16,10 +16,10 @@ USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 THREATNEX/2.4"
 )
-TIMEOUT_SECONDS = 10.0
+TIMEOUT_SECONDS = 15.0
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB hard cap
 MAX_GOV_ADVISORY_BYTES = 6 * 1024 * 1024  # 6 MiB cap for trusted cert_advisory/gov feeds
-MAX_REDIRECTS = 3
+MAX_REDIRECTS = 5
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 
 
@@ -68,7 +68,7 @@ def fetch_feed_safely(
         "User-Agent": USER_AGENT,
         "Accept": (
             "application/rss+xml, application/atom+xml, application/xml, "
-            "text/xml;q=0.9, */*;q=0.8"
+            "text/xml;q=0.9, application/json;q=0.8, text/plain;q=0.7, */*;q=0.5"
         ),
     }
     if etag:

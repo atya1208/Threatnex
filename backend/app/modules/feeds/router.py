@@ -236,7 +236,7 @@ def trigger_fetch_enabled(
                 IntelligenceSource.source_type != "manual",
             )
             .order_by(IntelligenceSource.name.asc())
-            .limit(25)
+            .limit(100)
         )
         .scalars()
         .all()
