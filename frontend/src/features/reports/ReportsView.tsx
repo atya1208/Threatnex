@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { EpistemicBadge, TlpBadge } from "../../components/ui/Badge";
 import { EmptyState, ErrorBanner } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
@@ -188,11 +189,12 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
   // Create form
   const initialCtx = parseHashContext();
   const [newTemplate, setNewTemplate] = useState("daily_weekly_brief");
-  const [templateLevelFilter, setTemplateLevelFilter] = useState<string>("");
+  const [templateLevelFilter, setTemplateLevelFilter] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ReportSummary | null>(null);
   const [newTitle, setNewTitle] = useState("");
-  const [newCtxType, setNewCtxType] = useState(initialCtx.contextType);
-  const [newCtxId, setNewCtxId] = useState(initialCtx.contextId);
-  const [newTlp, setNewTlp] = useState<Classification>("tlp_amber");
+  const [newCtxType] = useState(initialCtx.contextType);
+  const [newCtxId] = useState(initialCtx.contextId);
+  const [newTlp] = useState<Classification>("tlp_amber");
 
   // Editable sections & artifacts
   const [draftSections, setDraftSections] = useState<ReportSection[]>([]);
@@ -604,6 +606,46 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
     }
   };
 
+  const handleDeleteReport = async (report: ReportSummary) => {
+    if (!csrfToken) {
+      setErrorMessage("Missing CSRF token. Please refresh your session.");
+      return;
+    }
+    setBusy(true);
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/reports/${report.id}`, {
+        method: "DELETE",
+        headers: { "X-CSRF-Token": csrfToken },
+        credentials: "include",
+      });
+      if (!resp.ok && resp.status !== 204) {
+        const body = await resp.json().catch(() => null);
+        const msg =
+          body && typeof body === "object" && "detail" in body
+            ? String((body as { detail: unknown }).detail)
+            : `Failed to delete report (HTTP ${resp.status}).`;
+        throw new Error(msg);
+      }
+      if (!isMountedRef.current) return;
+      setDeleteTarget(null);
+      if (selectedId === report.id) {
+        setSelectedId("");
+        setDetail(null);
+      }
+      setNotice(`Deleted report "${report.title}".`);
+      await loadAll();
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setErrorMessage(err instanceof Error ? err.message : "Failed to delete report.");
+      }
+    } finally {
+      if (isMountedRef.current) setBusy(false);
+    }
+  };
+
   const canExportThis = detail
     ? canManage || detail.workflow_status === "approved"
     : false;
@@ -684,38 +726,29 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
           {canManage && (
             <form className="sub-card auth-form" onSubmit={(e) => void handleCreate(e)}>
               <h3 className="sub-card-title">Create Report from Template Gallery ({templates.length} templates)</h3>
-              <div className="flag-row" role="group" aria-label="Executive report presets">
-                {[
-                  { label: "APT Strategic Assessment", key: "apt_assessment", title: "APT Strategic Assessment" },
-                  { label: "Weekly CTI Briefing", key: "daily_weekly_brief", title: "Weekly CTI Briefing" },
-                  { label: "CERT-In Executive Alert", key: "security_advisory_certin", title: "CERT-In Executive Alert" },
-                  { label: "IOC Triage Report", key: "ioc_infrastructure", title: "IOC Triage Report" },
-                ].map((preset) => (
-                  <button
-                    key={preset.key}
-                    type="button"
-                    className={`tab-btn ${newTemplate === preset.key ? "tab-btn-active" : ""}`}
-                    onClick={() => {
-                      setNewTemplate(preset.key);
-                      setNewTitle(preset.title);
-                    }}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flag-row" role="group" aria-label="CTI report levels" style={{ marginTop: "0.25rem", justifyContent: "space-between", alignItems: "center" }}>
+              <div className="flag-row" role="group" aria-label="CTI report levels" style={{ justifyContent: "space-between", alignItems: "center" }}>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
-                  {(["", "Strategic", "Operational", "Tactical", "Technical"] as const).map((lvl) => (
+                  {(["Strategic", "Operational", "Tactical", "Technical", "All"] as const).map((lvl) => (
                     <button
-                      key={lvl || "all"}
+                      key={lvl}
                       type="button"
                       className={`tab-btn ${templateLevelFilter === lvl ? "tab-btn-active" : ""}`}
-                      onClick={() => setTemplateLevelFilter(lvl)}
+                      onClick={() =>
+                        setTemplateLevelFilter((prev) => (prev === lvl ? null : lvl))
+                      }
                     >
-                      {lvl || "All"}
+                      {lvl}
                     </button>
                   ))}
+                  {templateLevelFilter !== null && (
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary action-btn-compact"
+                      onClick={() => setTemplateLevelFilter(null)}
+                    >
+                      Close ✕
+                    </button>
+                  )}
                 </div>
                 <input
                   type="search"
@@ -724,165 +757,83 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                   placeholder="Search templates..."
                   aria-label="Search templates"
                   value={studioSearch}
-                  onChange={(e) => setStudioSearch(e.target.value)}
+                  onChange={(e) => {
+                    setStudioSearch(e.target.value);
+                    if (e.target.value.trim() && templateLevelFilter === null) {
+                      setTemplateLevelFilter("All");
+                    }
+                  }}
                 />
               </div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-                  gap: "0.55rem",
-                  marginTop: "0.45rem",
-                }}
-                aria-label="Compact template cards"
-              >
-                {templates
-                  .filter((t) => !templateLevelFilter || t.category === templateLevelFilter)
-                  .filter(
-                    (t) =>
-                      !studioSearch.trim() ||
-                      t.name.toLowerCase().includes(studioSearch.trim().toLowerCase()) ||
-                      t.category.toLowerCase().includes(studioSearch.trim().toLowerCase())
-                  )
-                  .slice(0, 8)
-                  .map((t) => {
-                    const audience =
-                      t.category === "Strategic"
-                        ? "CISO / Leadership"
-                        : t.category === "Tactical"
-                          ? "SOC / Detection"
-                          : t.category === "Technical"
-                            ? "IR / Vulnerability"
-                            : "CTI Operations";
-                    return (
-                      <div
-                        key={t.key}
-                        className="invite-block"
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          justifyContent: "space-between",
-                          gap: "0.35rem",
-                          padding: "0.6rem 0.7rem",
-                        }}
-                      >
-                        <div>
-                          <div className="mono-strong" style={{ fontSize: "0.82rem" }}>
-                            {t.name}
-                          </div>
-                          <div className="flag-row" style={{ marginTop: "0.25rem" }}>
-                            <span className="tiny-pill tiny-pill-muted">{t.category}</span>
-                            <span className="revision-meta">{audience}</span>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          className="action-btn action-btn-secondary action-btn-compact"
-                          onClick={() => {
-                            setNewTemplate(t.key);
-                            setNewTitle(t.name);
-                            setFullScreenEditor(true);
+              {templateLevelFilter !== null && (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+                    gap: "0.55rem",
+                    marginTop: "0.45rem",
+                  }}
+                  aria-label="Compact template cards"
+                >
+                  {templates
+                    .filter(
+                      (t) =>
+                        templateLevelFilter === "All" || t.category === templateLevelFilter
+                    )
+                    .filter(
+                      (t) =>
+                        !studioSearch.trim() ||
+                        t.name.toLowerCase().includes(studioSearch.trim().toLowerCase()) ||
+                        t.category.toLowerCase().includes(studioSearch.trim().toLowerCase())
+                    )
+                    .map((t) => {
+                      const audience =
+                        t.category === "Strategic"
+                          ? "CISO / Leadership"
+                          : t.category === "Tactical"
+                            ? "SOC / Detection"
+                            : t.category === "Technical"
+                              ? "IR / Vulnerability"
+                              : "CTI Operations";
+                      return (
+                        <div
+                          key={t.key}
+                          className="invite-block"
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "space-between",
+                            gap: "0.35rem",
+                            padding: "0.6rem 0.7rem",
                           }}
                         >
-                          Use Template
-                        </button>
-                      </div>
-                    );
-                  })}
-              </div>
-              <div className="filter-row">
-                <label className="form-field">
-                  <span>Template</span>
-                  <select
-                    className="filter-input"
-                    value={newTemplate}
-                    onChange={(e) => setNewTemplate(e.target.value)}
-                  >
-                    {(["Strategic", "Operational", "Tactical", "Technical"] as const)
-                      .filter((lvl) => !templateLevelFilter || templateLevelFilter === lvl)
-                      .map((lvl) => {
-                        const group = templates.filter((t) => t.category === lvl);
-                        if (group.length === 0) return null;
-                        return (
-                          <optgroup key={lvl} label={`${lvl} Level`}>
-                            {group.map((t) => (
-                              <option key={t.key} value={t.key}>
-                                {t.name} ({t.category})
-                              </option>
-                            ))}
-                          </optgroup>
-                        );
-                      })}
-                    {!templateLevelFilter &&
-                      templates
-                        .filter(
-                          (t) =>
-                            !["Strategic", "Operational", "Tactical", "Technical"].includes(
-                              t.category
-                            )
-                        )
-                        .map((t) => (
-                          <option key={t.key} value={t.key}>
-                            {t.name} ({t.category})
-                          </option>
-                        ))}
-                  </select>
-                </label>
-                <label className="form-field">
-                  <span>Title (optional)</span>
-                  <input
-                    type="text"
-                    className="filter-input"
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Auto-filled from source entity"
-                  />
-                </label>
-                <label className="form-field">
-                  <span>Classification</span>
-                  <select
-                    className="filter-input"
-                    value={newTlp}
-                    onChange={(e) => setNewTlp(e.target.value as Classification)}
-                  >
-                    <option value="tlp_clear">TLP:CLEAR</option>
-                    <option value="tlp_green">TLP:GREEN</option>
-                    <option value="tlp_amber">TLP:AMBER</option>
-                    <option value="tlp_amber_strict">TLP:AMBER+STRICT</option>
-                    <option value="tlp_red">TLP:RED</option>
-                  </select>
-                </label>
-                <label className="form-field">
-                  <span>Source Context</span>
-                  <select
-                    className="filter-input"
-                    value={newCtxType}
-                    onChange={(e) => setNewCtxType(e.target.value)}
-                  >
-                    <option value="blank">Blank</option>
-                    <option value="ioc">IOC</option>
-                    <option value="threat_actor">Threat Actor</option>
-                    <option value="malware">Malware</option>
-                    <option value="campaign">Campaign</option>
-                    <option value="vulnerability">Vulnerability (CVE)</option>
-                    <option value="certin_advisory">CERT-In Advisory</option>
-                    <option value="intel_item">Intel Item</option>
-                  </select>
-                </label>
-                {newCtxType !== "blank" && (
-                  <label className="form-field">
-                    <span>Source Record UUID</span>
-                    <input
-                      type="text"
-                      className="filter-input"
-                      value={newCtxId}
-                      onChange={(e) => setNewCtxId(e.target.value)}
-                      placeholder="UUID"
-                    />
-                  </label>
-                )}
-              </div>
-              <div className="action-row">
+                          <div>
+                            <div className="mono-strong" style={{ fontSize: "0.82rem" }}>
+                              {t.name}
+                            </div>
+                            <div className="flag-row" style={{ marginTop: "0.25rem" }}>
+                              <span className="tiny-pill tiny-pill-muted">{t.category}</span>
+                              <span className="revision-meta">{audience}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="action-btn action-btn-secondary action-btn-compact"
+                            onClick={() => {
+                              setNewTemplate(t.key);
+                              setNewTitle(t.name);
+                              setTemplateLevelFilter(null);
+                              setFullScreenEditor(true);
+                            }}
+                          >
+                            Use Template
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+              <div className="action-row" style={{ marginTop: "0.35rem" }}>
                 <button type="submit" className="action-btn" disabled={busy}>
                   Create Report Draft
                 </button>
@@ -899,20 +850,36 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                 <ul className="revision-list">
                   {reports.map((r) => (
                     <li key={r.id} className="revision-item">
-                      <div className="revision-top">
-                        <button
-                          type="button"
-                          className={`action-btn action-btn-compact ${
-                            r.id === selectedId ? "" : "action-btn-secondary"
-                          }`}
-                          onClick={() => setSelectedId(r.id)}
-                        >
-                          {r.report_number} v{r.version_number}
-                        </button>
-                        <TlpBadge level={r.classification} />
-                        <span className="tiny-pill tiny-pill-muted">{r.workflow_status}</span>
+                      <div className="revision-top" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: "0.4rem" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
+                          <span className="mono-strong">{r.title}</span>
+                          <TlpBadge level={r.classification} />
+                          <span className="tiny-pill tiny-pill-muted">{r.workflow_status}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: "0.3rem" }}>
+                          <button
+                            type="button"
+                            className={`action-btn action-btn-compact ${
+                              r.id === selectedId ? "" : "action-btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedId(r.id);
+                              setFullScreenEditor(true);
+                            }}
+                          >
+                            Open / Edit
+                          </button>
+                          {canManage && r.workflow_status === "draft" && (
+                            <button
+                              type="button"
+                              className="action-btn action-btn-secondary action-btn-compact"
+                              onClick={() => setDeleteTarget(r)}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="revision-desc">{r.title}</div>
                       <div className="revision-meta">
                         {r.template_key} · {r.evidence_count} citations · {r.export_count} exports
                       </div>
@@ -1403,6 +1370,63 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
           </div>
         </>
       )}
+      {deleteTarget &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm report deletion"
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 9999,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "rgba(15, 23, 42, 0.55)",
+              backdropFilter: "blur(4px)",
+              padding: "24px",
+            }}
+            onClick={() => setDeleteTarget(null)}
+          >
+            <div
+              className="sub-card"
+              style={{
+                position: "relative",
+                width: "100%",
+                maxWidth: "460px",
+                padding: "1.25rem",
+                gap: "0.75rem",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="sub-card-title">Delete Report Draft?</h3>
+              <p className="muted-line">
+                Are you sure you want to permanently delete <strong>{deleteTarget.title}</strong>?
+                This action cannot be undone.
+              </p>
+              <div className="action-row" style={{ justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="action-btn"
+                  onClick={() => void handleDeleteReport(deleteTarget)}
+                  disabled={busy}
+                >
+                  {busy ? "Deleting..." : "Confirm Delete"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </section>
   );
 }
