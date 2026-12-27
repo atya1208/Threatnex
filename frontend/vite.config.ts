@@ -33,6 +33,9 @@ export default defineConfig({
           if (id.includes("node_modules/")) {
             return "vendor-misc";
           }
+          if (id.includes("/src/lib/") || id.includes("/src/components/ui/")) {
+            return "shared-ui";
+          }
           if (
             id.includes("/features/vulnerabilities/") ||
             id.includes("/features/campaigns/") ||

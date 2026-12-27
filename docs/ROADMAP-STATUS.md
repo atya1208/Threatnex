@@ -134,7 +134,7 @@ See [M02-Testing-Report.md](modules/M02-database-migration/M02-Testing-Report.md
   - **`BLK-02` (Live `pg_dump` / `pg_restore` Backup & Restore):** **CLOSED** — verified `pg_dump`/`pg_restore` with `946` TOC entries, `77` tables / `74` RLS / `74` `FORCE RLS`. **SOP note:** run full `pg_dump` as `postgres`/admin role due to `FORCE RLS` on `ai_assistant_runs`.
   - **`BLK-05` (Verification Cleanup & Roadmap Reconciliation):** **CLOSED** — scratch DB `threatnex_verify_rls` dropped, `/tmp` dump removed, and `docs/ROADMAP-STATUS.md` reconciled to `v1.5.8`.
   - **`BLK-03` (Dev-only `npm audit` findings):** **Open (Low / Non-blocking)** — `0` runtime vulnerabilities; `5` dev-only advisories (`vitest`, `@vitest/mocker`, `tinypool`, `jsdom`, `parse5`) require explicit semver-major dev-dep upgrades (`vitest@5.1.2`, `jsdom@31.3.0`).
-  - **`BLK-04` (Vite circular chunk warning):** **Open (Low / Non-blocking)** — `Circular chunk: phase3-iocs -> phase2-feeds -> phase3-iocs`; `0` chunks `>500 kB`.
+  - **`BLK-04` (Vite circular chunk warning):** **CLOSED (2026-12-27)** — extracted `/src/lib/` and `/src/components/ui/` into a dedicated `shared-ui` chunk (`21.61 kB`) in `frontend/vite.config.ts`; `vite build` passes with `0` circular chunk warnings and `0` chunks `>500 kB`.
 
 ---
 
