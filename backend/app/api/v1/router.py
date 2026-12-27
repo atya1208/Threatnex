@@ -23,6 +23,7 @@ from app.modules.feeds.router import router as feeds_router
 from app.modules.global_feed.router import router as global_feed_router
 from app.modules.handovers.router import router as handovers_router
 from app.modules.hunting.router import router as hunting_router
+from app.modules.hunting.schema_tools import router as hunting_schema_router
 from app.modules.hunting.v2_router import router as hunting_v2_router
 from app.modules.ioc_classification.router import router as ioc_classification_router
 from app.modules.ioc_imports.router import router as ioc_imports_router
@@ -38,6 +39,7 @@ from app.modules.requirements.router import router as requirements_router
 from app.modules.risk_assessment.router import router as risk_assessment_router
 from app.modules.search.router import router as search_router
 from app.modules.settings.router import router as settings_router
+from app.modules.sources.catalog_60 import router as sources_catalog_60_router
 from app.modules.sources.router import router as sources_router
 from app.modules.stix_taxii.router import router as stix_taxii_router
 from app.modules.threat_actors.router import router as threat_actors_router
@@ -70,6 +72,7 @@ api_v1_router.include_router(feed_auto_scheduler_router)
 api_v1_router.include_router(global_feed_router)
 api_v1_router.include_router(handovers_router)
 api_v1_router.include_router(hunting_router)
+api_v1_router.include_router(hunting_schema_router)
 api_v1_router.include_router(hunting_v2_router)
 api_v1_router.include_router(ioc_classification_router)
 api_v1_router.include_router(ioc_imports_router)
@@ -85,6 +88,7 @@ api_v1_router.include_router(requirements_router)
 api_v1_router.include_router(risk_assessment_router)
 api_v1_router.include_router(search_router)
 api_v1_router.include_router(settings_router)
+api_v1_router.include_router(sources_catalog_60_router)
 api_v1_router.include_router(sources_router)
 api_v1_router.include_router(stix_taxii_router)
 api_v1_router.include_router(threat_actors_router)

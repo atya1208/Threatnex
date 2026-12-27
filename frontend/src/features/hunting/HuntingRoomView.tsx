@@ -108,6 +108,50 @@ function parseSeedFromHash(): { seedType: string; seedId: string } {
   return { seedType: params.get("seed_type") || "", seedId: params.get("seed_id") || "" };
 }
 
+const RELATIONSHIP_EDGES_21 = [
+  "resolves_to",
+  "hosts",
+  "communicates_with",
+  "drops",
+  "downloads_from",
+  "impersonates",
+  "linked_to_cve",
+  "exploits",
+  "shares_certificate_with",
+  "shares_asn_with",
+  "shares_nameserver_with",
+  "redirects_to",
+  "beacon_to",
+  "attributed_to",
+  "uses_malware",
+  "uses_technique",
+  "targets_sector",
+  "targets_region",
+  "seen_in_campaign",
+  "references_source",
+  "analyst_hypothesis",
+] as const;
+
+const INTERNAL_SEARCH_SOURCES = [
+  "siem",
+  "edr",
+  "dns_logs",
+  "proxy_logs",
+  "firewall_logs",
+  "email_gateway",
+  "cloud_logs",
+  "identity_logs",
+] as const;
+
+interface HuntSummaries {
+  generated_at_utc: string;
+  daily: Record<string, number>;
+  weekly: Record<string, number>;
+  top_cves: string[];
+  top_malware: string[];
+  top_actors: string[];
+}
+
 export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps) {
   const isMountedRef = useRef(true);
   const canManage = currentUser?.role === "admin" || currentUser?.role === "analyst";
@@ -135,7 +179,12 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
   const [pivotFormOpen, setPivotFormOpen] = useState(false);
   const [newHuntOpen, setNewHuntOpen] = useState(false);
   const [cyberChefOpen, setCyberChefOpen] = useState(false);
+  const [summariesOpen, setSummariesOpen] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const [relationshipEdges, setRelationshipEdges] = useState<string[]>([...RELATIONSHIP_EDGES_21]);
+  const [internalSources, setInternalSources] = useState<string[]>([...INTERNAL_SEARCH_SOURCES]);
+  const [summaries, setSummaries] = useState<HuntSummaries | null>(null);
+  const [dismissedQueueIds, setDismissedQueueIds] = useState<string[]>([]);
 
   // Replay scrubber (M35)
   const [replayStep, setReplayStep] = useState(1);
@@ -153,6 +202,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
   const [pivotType, setPivotType] = useState("domain");
   const [pivotLabel, setPivotLabel] = useState("");
   const [pivotSource, setPivotSource] = useState("Manual Analyst Observation");
+  const [pivotRelation, setPivotRelation] = useState("analyst_hypothesis");
   const [noteTitle, setNoteTitle] = useState("");
   const [noteDetails, setNoteDetails] = useState("");
 
@@ -347,7 +397,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
           epistemic_label: "hypothesis",
           is_manual_pivot: true,
           connect_from_node_id: selectedNodeId || null,
-          relation_type: "analyst_hypothesis",
+          relation_type: pivotRelation || "analyst_hypothesis",
         }),
       });
       if (!resp.ok) throw new Error(`Manual pivot failed (HTTP ${resp.status}).`);
@@ -494,6 +544,119 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
 
       {/* Active Hunt Header Bar */}
       {cyberChefOpen && <CyberChefLitePanel />}
+      {summariesOpen && (
+        <div
+          className="sub-card"
+          aria-label="Hunt Queue, Summaries, and Suggested Internal Searches"
+          style={{ marginBottom: "0.75rem", padding: "0.85rem", gap: "0.75rem" }}
+        >
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0.75rem" }}>
+            <div className="invite-block">
+              <h4 className="sub-card-title">Daily &amp; Weekly Hunt Summaries</h4>
+              <div className="flag-row">
+                <span className="tiny-pill tiny-pill-muted">
+                  Daily Sources: {summaries?.daily.sources_checked ?? 0}
+                </span>
+                <span className="tiny-pill tiny-pill-muted">
+                  Daily Refs: {summaries?.daily.references_collected ?? 0}
+                </span>
+                <span className="tiny-pill tiny-pill-muted">
+                  Weekly IOCs: {summaries?.weekly.observables_added ?? 0}
+                </span>
+                <span className="tiny-pill tiny-pill-muted">
+                  Weekly Cases: {summaries?.weekly.cases_opened ?? 0}
+                </span>
+              </div>
+              <p className="muted-line" style={{ marginTop: "0.35rem" }}>
+                Top CVEs: {(summaries?.top_cves ?? []).join(", ") || "None recorded"}
+              </p>
+            </div>
+            <div className="invite-block">
+              <h4 className="sub-card-title">Hunt Queue</h4>
+              {(() => {
+                const queueItems = [
+                  ...(summaries?.top_cves ?? []).map((cve, i) => ({
+                    id: `QUEUE-CVE-${i + 1}`,
+                    label: cve,
+                    kind: "CVE",
+                  })),
+                  ...(summaries?.top_malware ?? []).map((mw, i) => ({
+                    id: `QUEUE-MW-${i + 1}`,
+                    label: mw,
+                    kind: "Malware",
+                  })),
+                  ...(summaries?.top_actors ?? []).map((ac, i) => ({
+                    id: `QUEUE-TA-${i + 1}`,
+                    label: ac,
+                    kind: "Actor",
+                  })),
+                ].filter((q) => !dismissedQueueIds.includes(q.id));
+                if (queueItems.length === 0) {
+                  return <p className="muted-line">No pending queue candidates.</p>;
+                }
+                return (
+                  <ul className="revision-list">
+                    {queueItems.slice(0, 6).map((q) => (
+                      <li
+                        key={q.id}
+                        className="revision-meta"
+                        style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}
+                      >
+                        <span>
+                          <strong>{q.id}</strong> ({q.kind}): {q.label}
+                        </span>
+                        <span style={{ display: "flex", gap: "0.25rem" }}>
+                          <button
+                            type="button"
+                            className="action-btn action-btn-secondary action-btn-compact"
+                            onClick={() => {
+                              setNewTitle(`Hunt: ${q.label}`);
+                              setNewHypothesis(`Investigate ${q.kind} signal ${q.label} for internal exposure.`);
+                              setNewHuntOpen(true);
+                            }}
+                          >
+                            Convert
+                          </button>
+                          <button
+                            type="button"
+                            className="action-btn action-btn-secondary action-btn-compact"
+                            onClick={() => setDismissedQueueIds((prev) => [...prev, q.id])}
+                          >
+                            Dismiss
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()}
+            </div>
+            <div className="invite-block">
+              <h4 className="sub-card-title">Suggested Internal Searches (8 Log Sources)</h4>
+              <div className="flag-row">
+                {internalSources.map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    className="tiny-pill tiny-pill-muted"
+                    title={`Copy starter query for ${src}`}
+                    onClick={() => {
+                      const query = `${src}: indicator OR cve_id | stats count by host`;
+                      void navigator.clipboard?.writeText(query).catch(() => {});
+                      setNotice(`Copied ${src} starter query.`);
+                    }}
+                  >
+                    {src}
+                  </button>
+                ))}
+              </div>
+              <p className="muted-line" style={{ marginTop: "0.35rem" }}>
+                21 typed relationship edges enabled for manual pivots.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="status-header" style={{ alignItems: "center" }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.6rem" }}>
           <h2 id="hunting-heading" className="panel-title" style={{ marginRight: "0.25rem" }}>
@@ -561,6 +724,36 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
               onClick={() => setCyberChefOpen((prev) => !prev)}
             >
               {cyberChefOpen ? "Hide CyberChef-Lite" : "CyberChef-Lite"}
+            </button>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => {
+                const next = !summariesOpen;
+                setSummariesOpen(next);
+                if (next && !summaries && currentUser) {
+                  const { apiBaseUrl } = getFrontendEnv();
+                  void globalThis
+                    .fetch(`${apiBaseUrl}/hunting/schema-meta`, { credentials: "include" })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((meta: { relationship_edges?: string[]; internal_search_sources?: string[] } | null) => {
+                      if (!isMountedRef.current || !meta) return;
+                      if (meta.relationship_edges?.length) setRelationshipEdges(meta.relationship_edges);
+                      if (meta.internal_search_sources?.length) setInternalSources(meta.internal_search_sources);
+                    })
+                    .catch(() => {});
+                  void globalThis
+                    .fetch(`${apiBaseUrl}/hunting/summaries`, { credentials: "include" })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((data: HuntSummaries | null) => {
+                      if (!isMountedRef.current || !data) return;
+                      setSummaries(data);
+                    })
+                    .catch(() => {});
+                }
+              }}
+            >
+              {summariesOpen ? "Hide Queue & Summaries" : "Queue & Summaries"}
             </button>
             {detail && (
               <div style={{ position: "relative" }}>
@@ -1058,6 +1251,18 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                   <option value="asn">ASN</option>
                   <option value="certificate">Certificate</option>
                   <option value="custom_artifact">Custom Artifact</option>
+                </select>
+                <select
+                  className="filter-input"
+                  aria-label="Relationship edge type"
+                  value={pivotRelation}
+                  onChange={(e) => setPivotRelation(e.target.value)}
+                >
+                  {relationshipEdges.map((edge) => (
+                    <option key={edge} value={edge}>
+                      {edge}
+                    </option>
+                  ))}
                 </select>
                 <input
                   type="text"

@@ -383,6 +383,39 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
     setErrorMessage(null);
   };
 
+  const handleExportCatalog60 = async () => {
+    setErrorMessage(null);
+    setNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/sources/catalog-60/export.csv`, {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => null);
+        throw new Error(extractApiError(body, resp.status));
+      }
+      const csvText = await resp.text();
+      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "threatnex-sources-catalog-60.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      if (isMountedRef.current) {
+        setNotice("Exported 60-source curated CTI catalog CSV.");
+      }
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setErrorMessage(sanitizeUserError(err, "Failed to export 60-source catalog CSV."));
+      }
+    }
+  };
+
   return (
     <section className="status-card" aria-labelledby="sources-heading">
       <div className="status-header">
@@ -398,6 +431,14 @@ export function SourcesView({ currentUser, csrfToken }: SourcesViewProps) {
         </div>
         {currentUser && (
           <div className="action-row">
+            <button
+              type="button"
+              className="action-btn action-btn-secondary"
+              onClick={() => void handleExportCatalog60()}
+              disabled={saving}
+            >
+              Export 60-Source Catalog CSV
+            </button>
             {isAdmin && (
               <button
                 type="button"
