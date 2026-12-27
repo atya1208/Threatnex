@@ -103,12 +103,23 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     expect(globalThis.localStorage.length).toBe(1);
     expect(globalThis.localStorage.key(0)).toBe("threatnex-theme");
 
-    // Verify scrollable sidebar exposes Analysis & all items directly without hover flyouts
-    expect(screen.getByRole("group", { name: "Operations" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Analysis" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Admin" })).toBeInTheDocument();
+    // Verify click-to-expand accordion behavior: Admin is open for default route; Analysis starts collapsed
+    const analysisTrigger = screen.getByRole("button", { name: /^Analysis$/i });
+    const adminTrigger = screen.getByRole("button", { name: /^Admin$/i });
+    expect(adminTrigger).toHaveAttribute("aria-expanded", "true");
+    expect(analysisTrigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /MITRE ATT&CK/i })).toBeNull();
+
+    // Expanding Analysis closes Admin (single open accordion) and shows items including Playbooks
+    fireEvent.click(analysisTrigger);
+    expect(analysisTrigger).toHaveAttribute("aria-expanded", "true");
+    expect(adminTrigger).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("button", { name: /MITRE ATT&CK/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Playbooks/i })).toBeInTheDocument();
-    expect(screen.queryByRole("menu", { name: /Analysis submenu/i })).toBeNull();
+
+    // Clicking Analysis again collapses it
+    fireEvent.click(analysisTrigger);
+    expect(analysisTrigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /MITRE ATT&CK/i })).toBeNull();
   });
 });

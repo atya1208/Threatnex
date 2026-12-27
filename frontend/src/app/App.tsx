@@ -5,6 +5,7 @@ import {
   IconAlertTriangle,
   IconBookmark,
   IconBug,
+  IconChevron,
   IconClose,
   IconCrosshair,
   IconDashboard,
@@ -580,6 +581,11 @@ export function App() {
   const [route, setRoute] = useState<RouteId>(parseRouteFromHash);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [expandedGroup, setExpandedGroup] = useState<NavGroupId | null>(() => {
+    const initial = parseRouteFromHash();
+    const matched = NAV_ITEMS.find((i) => i.id === initial && i.id !== "dashboard");
+    return matched ? matched.group : null;
+  });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
@@ -895,6 +901,9 @@ export function App() {
                   : groupName === "System"
                     ? "Admin"
                     : groupName;
+              const GroupIcon = items[0].icon;
+              const groupActive = items.some((i) => i.id === route);
+              const isExpanded = expandedGroup === groupName;
               return (
                 <div
                   key={groupName}
@@ -903,31 +912,44 @@ export function App() {
                   role="group"
                   aria-label={displayLabel}
                 >
-                  {!sidebarCollapsed && (
-                    <div className="sidebar-group-heading">{displayLabel}</div>
+                  <button
+                    type="button"
+                    className={`sidebar-accordion-trigger ${groupActive ? "sidebar-accordion-trigger-active" : ""}`}
+                    aria-expanded={isExpanded}
+                    title={sidebarCollapsed ? displayLabel : undefined}
+                    onClick={() =>
+                      setExpandedGroup((cur) => (cur === groupName ? null : groupName))
+                    }
+                  >
+                    <span className="nav-item-label-inner">
+                      <GroupIcon size={15} />
+                      {!sidebarCollapsed && <span>{displayLabel}</span>}
+                    </span>
+                    {!sidebarCollapsed && <IconChevron open={isExpanded} size={12} />}
+                  </button>
+                  {isExpanded && !sidebarCollapsed && (
+                    <div className="sidebar-nav-list sidebar-accordion-body">
+                      {items.map((item) => {
+                        const active = route === item.id;
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`sidebar-nav-btn sidebar-nav-subitem ${active ? "sidebar-nav-btn-active" : ""}`}
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => navigate(item.id)}
+                          >
+                            <Icon size={14} />
+                            <span className="sidebar-nav-label">{item.label}</span>
+                            {item.protected && !currentUser && (
+                              <span className="tiny-pill tiny-pill-muted">Locked</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                  <div className="sidebar-nav-list">
-                    {items.map((item) => {
-                      const active = route === item.id;
-                      const Icon = item.icon;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`sidebar-nav-btn ${active ? "sidebar-nav-btn-active" : ""}`}
-                          aria-current={active ? "page" : undefined}
-                          title={sidebarCollapsed ? item.label : undefined}
-                          onClick={() => navigate(item.id)}
-                        >
-                          <Icon size={14} />
-                          {!sidebarCollapsed && <span className="sidebar-nav-label">{item.label}</span>}
-                          {!sidebarCollapsed && item.protected && !currentUser && (
-                            <span className="tiny-pill tiny-pill-muted">Locked</span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
               );
             })}
