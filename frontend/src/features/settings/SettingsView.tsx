@@ -93,6 +93,72 @@ export function SettingsView({
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [licenseInfo, setLicenseInfo] = useState<{
+    valid: boolean;
+    mode: string;
+    client_name: string;
+    plan: string;
+    max_users: number;
+    expires_at: string | null;
+  } | null>(null);
+  const [licenseTokenInput, setLicenseTokenInput] = useState("");
+  const [activatingLicense, setActivatingLicense] = useState(false);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const { apiBaseUrl } = getFrontendEnv();
+    void globalThis
+      .fetch(`${apiBaseUrl}/license/status`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (
+          isMountedRef.current &&
+          data &&
+          typeof data === "object" &&
+          typeof (data as { plan?: unknown }).plan === "string"
+        ) {
+          setLicenseInfo(data);
+        }
+      })
+      .catch(() => {});
+  }, [currentUser]);
+
+  const handleActivateLicense = async () => {
+    if (!csrfToken || !licenseTokenInput.trim()) return;
+    setActivatingLicense(true);
+    setErrorMessage(null);
+    setSavedNotice(null);
+    const { apiBaseUrl } = getFrontendEnv();
+    try {
+      const resp = await globalThis.fetch(`${apiBaseUrl}/license/activate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        credentials: "include",
+        body: JSON.stringify({ license_token: licenseTokenInput.trim() }),
+      });
+      const body = await resp.json().catch(() => null);
+      if (!resp.ok) {
+        const msg =
+          body && typeof body === "object" && "detail" in body
+            ? String((body as { detail: unknown }).detail)
+            : `License activation failed (HTTP ${resp.status}).`;
+        throw new Error(msg);
+      }
+      if (!isMountedRef.current) return;
+      setLicenseInfo(body);
+      setLicenseTokenInput("");
+      setSavedNotice("Offline Ed25519 license activated.");
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setErrorMessage(err instanceof Error ? err.message : "License activation failed.");
+      }
+    } finally {
+      if (isMountedRef.current) setActivatingLicense(false);
+    }
+  };
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -534,6 +600,42 @@ export function SettingsView({
               {saving ? "Saving..." : "Save Preferences"}
             </button>
           </div>
+
+          {licenseInfo && (
+            <div className="sub-card" aria-label="License and activation" style={{ marginTop: "0.75rem" }}>
+              <h3 className="sub-card-title">License &amp; Activation (Offline Ed25519)</h3>
+              <div className="meta-grid">
+                <div className="meta-item"><dt>Client</dt><dd>{licenseInfo.client_name}</dd></div>
+                <div className="meta-item"><dt>Plan</dt><dd>{(licenseInfo.plan ?? "").toUpperCase()}</dd></div>
+                <div className="meta-item"><dt>Mode</dt><dd>{licenseInfo.mode}</dd></div>
+                <div className="meta-item"><dt>Max Users</dt><dd>{licenseInfo.max_users}</dd></div>
+              </div>
+              {currentUser.role === "admin" && (
+                <div className="form-grid" style={{ marginTop: "0.5rem" }}>
+                  <label className="form-field form-field-wide">
+                    <span>Offline License Token</span>
+                    <input
+                      type="text"
+                      className="filter-input"
+                      placeholder="Paste signed Ed25519 license token..."
+                      value={licenseTokenInput}
+                      onChange={(e) => setLicenseTokenInput(e.target.value)}
+                    />
+                  </label>
+                  <div className="action-row">
+                    <button
+                      type="button"
+                      className="action-btn action-btn-secondary"
+                      disabled={activatingLicense || !licenseTokenInput.trim()}
+                      onClick={() => void handleActivateLicense()}
+                    >
+                      {activatingLicense ? "Activating..." : "Activate License"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </form>
       )}
     </section>
