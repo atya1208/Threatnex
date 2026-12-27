@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export interface GraphNode {
   id: string;
@@ -417,23 +418,73 @@ export function HuntGraphCanvas({
     </div>
   );
 
-  if (fullscreen) {
-    return (
+  if (fullscreen && typeof document !== "undefined") {
+    return createPortal(
       <div
-        className="slide-drawer-backdrop"
-        style={{ padding: "1rem", justifyContent: "center", alignItems: "stretch" }}
         role="dialog"
         aria-modal="true"
         aria-label="Fullscreen relationship graph"
-        onClick={() => setFullscreen(false)}
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 9500,
+          display: "flex",
+          flexDirection: "column",
+          background: "var(--bg-canvas, #0B1220)",
+          color: "var(--text-primary)",
+        }}
       >
         <div
-          style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column" }}
-          onClick={(e) => e.stopPropagation()}
+          style={{
+            height: "56px",
+            flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "0 20px",
+            borderBottom: "1px solid var(--border-subtle)",
+            background: "var(--bg-surface)",
+          }}
         >
+          <button
+            type="button"
+            className="action-btn action-btn-secondary action-btn-compact"
+            onClick={() => setFullscreen(false)}
+          >
+            ← Exit Fullscreen
+          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => setZoom((z) => Math.max(0.4, Number((z - 0.15).toFixed(2))))}
+            >
+              Zoom -
+            </button>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
+            >
+              Zoom +
+            </button>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact"
+              onClick={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+            >
+              Reset View
+            </button>
+          </div>
+        </div>
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "12px" }}>
           {renderGraphSurface(true)}
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 

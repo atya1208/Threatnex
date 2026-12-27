@@ -1158,20 +1158,25 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
         </div>
       )}
 
-      {/* Right Slide-Over Node Inspector Drawer */}
-      {inspectorOpen && detail && (
-        <div
-          className="slide-drawer-backdrop"
-          onClick={() => setInspectorOpen(false)}
-          role="presentation"
-        >
-          <aside
-            className="slide-drawer-panel bento-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Node Inspector drawer"
-            onClick={(e) => e.stopPropagation()}
+      {/* Right Slide-Over Node Inspector Drawer (portaled above app header) */}
+      {inspectorOpen &&
+        detail &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="slide-drawer-backdrop"
+            style={{ zIndex: 9600 }}
+            onClick={() => setInspectorOpen(false)}
+            role="presentation"
           >
+            <aside
+              className="slide-drawer-panel bento-drawer"
+              style={{ zIndex: 9601, top: "64px", maxHeight: "calc(100vh - 64px)" }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Node Inspector drawer"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="status-header">
               <h3 className="sub-card-title">Node Inspector</h3>
               <button
@@ -1298,8 +1303,9 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
               </div>
             )}
           </aside>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* + New Hunt Modal (portaled directly to document.body) */}
       {newHuntOpen &&

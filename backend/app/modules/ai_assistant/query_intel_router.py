@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -7,12 +8,14 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import (
     IOC,
     Campaign,
     CertInAdvisory,
+    HuntCase,
     IntelligenceItem,
     User,
     UserSession,
@@ -22,6 +25,7 @@ from app.modules.auth.dependencies import get_auth_db_session
 from app.modules.users.rbac import Permission, require_permission
 
 router = APIRouter(prefix="/ai", tags=["AI Intel Search"])
+logger = logging.getLogger("threatnex.ai.query_intel")
 
 _CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.IGNORECASE)
 _IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -62,6 +66,24 @@ class QueryIntelRequest(BaseModel):
 def _bind_context(db: Session, user: User) -> None:
     assert user.organization_id is not None
     set_tenant_context(db, user.organization_id, actor_user_id=user.id, actor_role=user.role)
+
+
+def _safe_scalars(db: Session, stmt: Any, user: User, *, label: str) -> list[Any]:
+    """Execute a query safely so one failing table never causes HTTP 500."""
+    try:
+        return list(db.execute(stmt).scalars().all())
+    except SQLAlchemyError as exc:
+        logger.warning("query_intel_skipped", extra={"label": label, "exc": type(exc).__name__})
+        if hasattr(db, "rollback"):
+            try:
+                db.rollback()
+            except Exception:
+                pass
+        try:
+            _bind_context(db, user)
+        except Exception:
+            pass
+        return []
 
 
 def parse_query_hints(query: str, *, now: datetime | None = None) -> dict[str, Any]:
@@ -165,20 +187,19 @@ def query_intel(
 
     # 1. Intelligence Items (skip only if user explicitly asked exclusively for CERT-In)
     if hints["source_hint"] != "certin" or "news" in payload.query.lower():
-        intel_rows = list(
-            db.execute(
-                select(IntelligenceItem)
-                .where(
-                    or_(
-                        IntelligenceItem.organization_id.is_(None),
-                        IntelligenceItem.organization_id == org_id,
-                    )
+        intel_rows = _safe_scalars(
+            db,
+            select(IntelligenceItem)
+            .where(
+                or_(
+                    IntelligenceItem.organization_id.is_(None),
+                    IntelligenceItem.organization_id == org_id,
                 )
-                .order_by(IntelligenceItem.collected_at.desc())
-                .limit(50)
             )
-            .scalars()
-            .all()
+            .order_by(IntelligenceItem.collected_at.desc())
+            .limit(50),
+            user,
+            label="intelligence_items",
         )
         added = 0
         for item in intel_rows:
@@ -210,20 +231,19 @@ def query_intel(
                 break
 
     # 2. CERT-In Advisories
-    adv_rows = list(
-        db.execute(
-            select(CertInAdvisory)
-            .where(
-                or_(
-                    CertInAdvisory.organization_id.is_(None),
-                    CertInAdvisory.organization_id == org_id,
-                )
+    adv_rows = _safe_scalars(
+        db,
+        select(CertInAdvisory)
+        .where(
+            or_(
+                CertInAdvisory.organization_id.is_(None),
+                CertInAdvisory.organization_id == org_id,
             )
-            .order_by(CertInAdvisory.collected_at.desc())
-            .limit(50)
         )
-        .scalars()
-        .all()
+        .order_by(CertInAdvisory.collected_at.desc())
+        .limit(50),
+        user,
+        label="certin_advisories",
     )
     added = 0
     for adv in adv_rows:
@@ -258,15 +278,11 @@ def query_intel(
             break
 
     # 3. IOCs
-    ioc_rows = list(
-        db.execute(
-            select(IOC)
-            .where(IOC.organization_id == org_id)
-            .order_by(IOC.created_at.desc())
-            .limit(50)
-        )
-        .scalars()
-        .all()
+    ioc_rows = _safe_scalars(
+        db,
+        select(IOC).where(IOC.organization_id == org_id).order_by(IOC.created_at.desc()).limit(50),
+        user,
+        label="iocs",
     )
     added = 0
     for ioc in ioc_rows:
@@ -302,15 +318,14 @@ def query_intel(
             break
 
     # 4. Campaigns
-    camp_rows = list(
-        db.execute(
-            select(Campaign)
-            .where(or_(Campaign.organization_id.is_(None), Campaign.organization_id == org_id))
-            .order_by(Campaign.created_at.desc())
-            .limit(30)
-        )
-        .scalars()
-        .all()
+    camp_rows = _safe_scalars(
+        db,
+        select(Campaign)
+        .where(or_(Campaign.organization_id.is_(None), Campaign.organization_id == org_id))
+        .order_by(Campaign.created_at.desc())
+        .limit(30),
+        user,
+        label="campaigns",
     )
     added = 0
     for camp in camp_rows:
@@ -337,10 +352,54 @@ def query_intel(
         if added >= per_table:
             break
 
+    # 5. Hunt Cases
+    hunt_rows = _safe_scalars(
+        db,
+        select(HuntCase)
+        .where(HuntCase.organization_id == org_id)
+        .order_by(HuntCase.created_at.desc())
+        .limit(20),
+        user,
+        label="hunt_cases",
+    )
+    added = 0
+    for hc in hunt_rows:
+        ts = getattr(hc, "created_at", None)
+        if not _in_date(ts):
+            continue
+        title = str(getattr(hc, "title", "") or "Hunt Case")
+        hyp = str(getattr(hc, "hypothesis", "") or "")
+        if not _matches_hints(f"{title} {hyp} hunt", hints):
+            continue
+        results.append(
+            {
+                "entity_type": "hunt_case",
+                "id": str(hc.id),
+                "title": title,
+                "summary": hyp[:220] or "Active threat hunting investigation.",
+                "severity": str(getattr(hc, "priority", None) or "medium").lower(),
+                "region": "global",
+                "route": "#/hunting-room",
+                "timestamp": _iso(ts),
+            }
+        )
+        added += 1
+        if added >= per_table:
+            break
+
     trimmed = results[: payload.limit]
+    summary_msg = (
+        f"Found {len(trimmed)} matching intelligence record(s)."
+        if trimmed
+        else (
+            "No matching records found. Try broader keywords, CVE IDs, "
+            "or click Fetch Enabled in Feed Engine."
+        )
+    )
     return {
         "query": payload.query,
         "mode": "offline_deterministic_intel_search",
+        "summary": summary_msg,
         "parsed_hints": {
             "date_label": hints["date_label"],
             "region": hints["region"],
