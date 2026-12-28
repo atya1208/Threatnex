@@ -693,6 +693,54 @@ export function AboutUsView() {
               </div>
             )}
           </div>
+
+          <section
+            className="sub-card"
+            aria-label="About THREATNEX Platform Overview"
+            style={{ marginTop: "1rem", display: "grid", gap: "0.75rem" }}
+          >
+            <h3 className="sub-card-title" style={{ margin: 0 }}>
+              About THREATNEX
+            </h3>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: "0.65rem",
+              }}
+            >
+              <div className="sub-card">
+                <strong>1. What THREATNEX Is</strong>
+                <p className="muted-line">
+                  An analyst-first India &amp; Global Cyber Threat Intelligence workbench.
+                </p>
+              </div>
+              <div className="sub-card">
+                <strong>2. Core Capabilities</strong>
+                <p className="muted-line">
+                  Feed intake, CERT-In advisories, IOC enrichment, hunting graphs, and reporting.
+                </p>
+              </div>
+              <div className="sub-card">
+                <strong>3. Ingestion-to-Report Workflow</strong>
+                <p className="muted-line">
+                  Collect, normalize, defang, correlate, hunt, and export TLP-marked briefings.
+                </p>
+              </div>
+              <div className="sub-card">
+                <strong>4. More Than a Feed Reader</strong>
+                <p className="muted-line">
+                  Preserves evidence, separates facts from hypotheses, and tracks gaps.
+                </p>
+              </div>
+              <div className="sub-card">
+                <strong>5. Security, RBAC &amp; Private AI</strong>
+                <p className="muted-line">
+                  PostgreSQL FORCE RLS, redacted audit logs, CSRF protection, and local/BYO AI.
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
       )}
 
