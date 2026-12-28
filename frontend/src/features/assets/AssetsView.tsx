@@ -97,7 +97,7 @@ export function AssetsView({ currentUser, csrfToken }: ViewProps) {
           <ShieldAlert className="h-5 w-5" />
         </div>
         <div>
-          <h2 className="m-0 text-base font-semibold text-slate-100">Asset & Crown-Jewel Watchlist (M50)</h2>
+          <h2 className="m-0 text-base font-semibold text-slate-100">Asset & Crown-Jewel Watchlist</h2>
           <p className="m-0 text-xs text-slate-400">Monitor sensitive domains/IPs and test incoming observables for direct exposure.</p>
         </div>
       </div>

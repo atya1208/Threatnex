@@ -549,7 +549,7 @@ export function VulnerabilitiesView({ currentUser, csrfToken }: VulnerabilitiesV
       <div className="status-header">
         <div>
           <h2 id="vuln-heading" className="panel-title">
-            Vulnerability Intelligence (M27)
+            Vulnerability Intelligence
           </h2>
           <p className="panel-subtitle">
             CVE registry, CVSS/CWE &amp; KEV status, remediation tracking, and linked advisories,

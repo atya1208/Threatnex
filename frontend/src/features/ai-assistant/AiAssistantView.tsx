@@ -674,7 +674,7 @@ export function AiAssistantView({
           <RuntimeHealthRegistryPanel currentUser={currentUser} csrfToken={csrfToken} />
 
           <div className="sub-card">
-            <h3 className="sub-card-title">Provider &amp; Local AI Controls (M39)</h3>
+            <h3 className="sub-card-title">Provider &amp; Local AI Controls</h3>
             <div className="stack-list">
               {providers.map((prov) => (
                 <article key={prov.provider_key} className="sub-card">
@@ -836,7 +836,7 @@ export function AiAssistantView({
 
           {canMutate && (
             <form className="sub-card" onSubmit={handleSubmit}>
-              <h3 className="sub-card-title">Assistant Workbench (M38)</h3>
+              <h3 className="sub-card-title">Assistant Workbench</h3>
               <div className="meta-grid">
                 <label>
                   Task

@@ -295,7 +295,7 @@ export function BookmarksView({ currentUser, csrfToken }: BookmarksViewProps) {
       <div className="status-header">
         <div>
           <h2 id="bookmarks-heading" className="panel-title">
-            Intelligence Bookmark &amp; Archive (M18)
+            Intelligence Bookmark &amp; Archive
           </h2>
           <p className="panel-subtitle">
             Org-private curated intelligence snapshots with TLP classification, tags, folders,

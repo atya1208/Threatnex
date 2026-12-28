@@ -29,6 +29,7 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -149,11 +150,11 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
       <div className="status-header">
         <div>
           <h2 id="auth-heading" className="panel-title">
-            Analyst Authentication (M03)
+            Analyst Authentication
           </h2>
           <p className="panel-subtitle">
-            Argon2id password hashing, HttpOnly server-side sessions, CSRF protection, and account
-            lockout after 5 failed attempts.
+            Authorized-access CTI workbench · India &amp; Global threat monitoring ·
+            Admin-provisioned accounts only (no public signup).
           </p>
         </div>
 
@@ -338,14 +339,25 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
               </label>
               <label className="form-field">
                 <span>Password</span>
-                <input
-                  type="password"
-                  className="filter-input"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
+                <div style={{ display: "flex", gap: "0.4rem" }}>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    className="filter-input"
+                    style={{ flex: 1 }}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="action-btn action-btn-secondary action-btn-compact"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((v) => !v)}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
               </label>
             </div>
             <div className="action-row">

@@ -41,7 +41,7 @@ export function PlaybooksView({ csrfToken }: ViewProps) {
             <BookOpen className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="m-0 text-base font-semibold text-slate-100">Investigation Playbooks (M49)</h2>
+            <h2 className="m-0 text-base font-semibold text-slate-100">Investigation Playbooks</h2>
             <p className="m-0 text-xs text-slate-400">Standardized triage SOPs and guided observable execution.</p>
           </div>
         </div>

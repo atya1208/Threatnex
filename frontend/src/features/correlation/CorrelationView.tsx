@@ -351,7 +351,7 @@ export function CorrelationView({ currentUser, csrfToken }: CorrelationViewProps
       <div className="status-header">
         <div>
           <h2 id="correlation-heading" className="panel-title">
-            Deduplication &amp; Correlation (M17)
+            Deduplication &amp; Correlation
           </h2>
           <p className="panel-subtitle">
             Transparent, deterministic links between duplicate and related intelligence items.

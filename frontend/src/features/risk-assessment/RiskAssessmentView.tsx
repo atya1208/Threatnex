@@ -340,7 +340,7 @@ export function RiskAssessmentView({ currentUser, csrfToken }: RiskAssessmentVie
       <div className="status-header">
         <div>
           <h2 id="risk-heading" className="panel-title">
-            Reputation &amp; Risk Assessment (M23)
+            Reputation &amp; Risk Assessment
           </h2>
           <p className="panel-subtitle">
             Deterministic, explainable offline risk synthesis combining M19/M21 signals,

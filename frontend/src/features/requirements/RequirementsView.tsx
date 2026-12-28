@@ -68,7 +68,7 @@ export function RequirementsView({ currentUser, csrfToken }: ViewProps) {
             <Target className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="m-0 text-base font-semibold text-slate-100">Intelligence Requirements — PIR / RFI (M48)</h2>
+            <h2 className="m-0 text-base font-semibold text-slate-100">Intelligence Requirements — PIR / RFI</h2>
             <p className="m-0 text-xs text-slate-400">Track priority collection questions and stakeholder RFIs.</p>
           </div>
         </div>

@@ -473,7 +473,7 @@ export function ThreatCorrelationView({
     <section className="panel" aria-label="Threat Correlation Engine">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Threat Correlation Engine (M29)</h2>
+          <h2 className="panel-title">Threat Correlation Engine</h2>
           <p className="panel-subtitle">
             Cross-entity provenance links and derived hypothesis overlaps across IOCs, actors,
             malware, campaigns, CVEs, advisories, intel items, and ATT&amp;CK techniques.

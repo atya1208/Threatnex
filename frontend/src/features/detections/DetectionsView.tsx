@@ -271,7 +271,7 @@ export function DetectionsView({ currentUser, csrfToken }: DetectionsViewProps) 
     <section className="panel" aria-label="Detection Engineering Workbench">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Detection Engineering Workbench (M46)</h2>
+          <h2 className="panel-title">Detection Engineering Workbench</h2>
           <p className="panel-subtitle">
             Org-private YARA, Sigma, Snort, Suricata, and KQL rule library with plain-text sanity
             checks and safe export.

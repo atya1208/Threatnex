@@ -283,7 +283,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "Intel Sources",
     protected: true,
-    subtitle: "CTI feed registry (M11)",
+    subtitle: "CTI feed registry",
     icon: IconRss,
   },
   {
@@ -291,7 +291,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "Feed Engine",
     protected: true,
-    subtitle: "Ingested items & health (M12)",
+    subtitle: "Ingested items & health",
     icon: IconActivity,
   },
   {
@@ -299,7 +299,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "CERT-In Center",
     protected: true,
-    subtitle: "India CERT advisories (M13)",
+    subtitle: "India CERT advisories",
     icon: IconShield,
   },
   {
@@ -307,7 +307,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "Global Feed",
     protected: true,
-    subtitle: "International CTI stream (M14)",
+    subtitle: "International CTI stream",
     icon: IconGlobe,
   },
   {
@@ -315,7 +315,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "Intel Search",
     protected: true,
-    subtitle: "Unified FTS & saved presets (M15)",
+    subtitle: "Unified FTS & saved presets",
     icon: IconSearch,
   },
   {
@@ -323,7 +323,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "Content Processing",
     protected: true,
-    subtitle: "Normalize & extract IOCs (M16)",
+    subtitle: "Normalize & extract IOCs",
     icon: IconLayers,
   },
   {
@@ -331,7 +331,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "Correlations",
     protected: true,
-    subtitle: "Dedup & shared signals (M17)",
+    subtitle: "Dedup & shared signals",
     icon: IconLayers,
   },
   {
@@ -339,7 +339,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "Bookmarks & Archive",
     protected: true,
-    subtitle: "Curated TLP snapshots (M18)",
+    subtitle: "Curated TLP snapshots",
     icon: IconBookmark,
   },
   // Analysis
@@ -348,7 +348,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "IOC Manager",
     protected: true,
-    subtitle: "Indicators & safe export (M19)",
+    subtitle: "Indicators & safe export",
     icon: IconCrosshair,
   },
   {
@@ -356,7 +356,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "Bulk IOC Import",
     protected: true,
-    subtitle: "TXT/CSV batch import (M20)",
+    subtitle: "TXT/CSV batch import",
     icon: IconUpload,
   },
   {
@@ -364,7 +364,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "IOC Classification",
     protected: true,
-    subtitle: "Offline scope & heuristics (M21)",
+    subtitle: "Offline scope & heuristics",
     icon: IconShield,
   },
   {
@@ -372,7 +372,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "IOC Enrichment",
     protected: true,
-    subtitle: "Zero-key passive OSINT (M22)",
+    subtitle: "Zero-key passive OSINT",
     icon: IconGlobe,
   },
   {
@@ -380,7 +380,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "Risk Assessment",
     protected: true,
-    subtitle: "Explainable risk & verdicts (M23)",
+    subtitle: "Explainable risk & verdicts",
     icon: IconAlertTriangle,
   },
   {
@@ -388,7 +388,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "Threat Actors",
     protected: true,
-    subtitle: "Adversary profiles & attribution (M24)",
+    subtitle: "Adversary profiles & attribution",
     icon: IconUsers,
   },
   {
@@ -396,7 +396,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "Malware Intel",
     protected: true,
-    subtitle: "Families, behaviours & refs (M25)",
+    subtitle: "Families, behaviours & refs",
     icon: IconBug,
   },
   {
@@ -404,7 +404,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "Campaigns",
     protected: true,
-    subtitle: "Kill-chain timelines & links (M26)",
+    subtitle: "Kill-chain timelines & links",
     icon: IconLayers,
   },
   {
@@ -412,7 +412,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "Vulnerabilities",
     protected: true,
-    subtitle: "CVE registry, KEV & links (M27)",
+    subtitle: "CVE registry, KEV & links",
     icon: IconAlertTriangle,
   },
   {
@@ -420,7 +420,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "MITRE ATT&CK",
     protected: true,
-    subtitle: "v20.1 matrix & mappings (M28)",
+    subtitle: "v20.1 matrix & mappings",
     icon: IconShield,
   },
   {
@@ -428,7 +428,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "Threat Correlation",
     protected: true,
-    subtitle: "Cross-entity links & graph (M29)",
+    subtitle: "Cross-entity links & graph",
     icon: IconLayers,
   },
   {
@@ -436,7 +436,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analysis",
     label: "AI Research Assistant",
     protected: true,
-    subtitle: "Offline & local LLM drafts (M38–M39)",
+    subtitle: "Offline & local LLM drafts",
     icon: IconCrosshair,
   },
   {
@@ -444,7 +444,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Collection",
     label: "STIX & TAXII",
     protected: true,
-    subtitle: "STIX 2.1 bundles & TAXII 2.1 (M40–M41)",
+    subtitle: "STIX 2.1 bundles & TAXII 2.1",
     icon: IconGlobe,
   },
   {
@@ -452,7 +452,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Reporting",
     label: "Analytics",
     protected: true,
-    subtitle: "Trends, reliability & CSV (M42)",
+    subtitle: "Trends, reliability & CSV",
     icon: IconActivity,
   },
   {
@@ -460,7 +460,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "System",
     label: "Notifications",
     protected: true,
-    subtitle: "Alert rules & webhooks (M43)",
+    subtitle: "Alert rules & webhooks",
     icon: IconAlertTriangle,
   },
   // Hunting
@@ -469,19 +469,19 @@ const NAV_ITEMS: NavItem[] = [
     group: "Hunting",
     label: "Threat Hunting Room",
     protected: true,
-    subtitle: "Graph, pivots & replay (M30–M35)",
+    subtitle: "Graph, pivots & replay",
     icon: IconCrosshair,
   },
-  { id: "requirements", label: "PIR / RFI", subtitle: "Requirements tracker (M48)", group: "Analysis", icon: IconCrosshair , protected: true },
-  { id: "playbooks", label: "Playbooks", subtitle: "Guided triage runs (M49)", group: "Analysis", icon: IconLayers , protected: true },
-  { id: "assets", label: "Asset Watchlist", subtitle: "Crown-jewel matching (M50)", group: "Analysis", icon: IconShield , protected: true },
-  { id: "handovers", label: "Shift Handover", subtitle: "Sitrep sign-off log (M51)", group: "Command", icon: IconWorkspace , protected: true },
+  { id: "requirements", label: "PIR / RFI", subtitle: "Requirements tracker", group: "Analysis", icon: IconCrosshair , protected: true },
+  { id: "playbooks", label: "Playbooks", subtitle: "Guided triage runs", group: "Analysis", icon: IconLayers , protected: true },
+  { id: "assets", label: "Asset Watchlist", subtitle: "Crown-jewel matching", group: "Analysis", icon: IconShield , protected: true },
+  { id: "handovers", label: "Shift Handover", subtitle: "Sitrep sign-off log", group: "Command", icon: IconWorkspace , protected: true },
   {
     id: "detections",
     group: "Hunting",
     label: "Detection Rules",
     protected: true,
-    subtitle: "YARA, Sigma, Snort & KQL (M46)",
+    subtitle: "YARA, Sigma, Snort & KQL",
     icon: IconShield,
   },
   // Reporting

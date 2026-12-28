@@ -96,7 +96,7 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     // Go to Sign In button opens AuthPanel
     fireEvent.click(screen.getByRole("button", { name: "Go to Sign In" }));
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Analyst Authentication (M03)" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Analyst Authentication" })).toBeInTheDocument();
     });
 
     // Verify zero auth tokens stored in localStorage

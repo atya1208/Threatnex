@@ -377,7 +377,7 @@ export function MitreExplorerView({ currentUser, csrfToken }: MitreExplorerViewP
       <div className="status-header">
         <div>
           <h2 id="mitre-heading" className="panel-title">
-            MITRE ATT&amp;CK Explorer (M28)
+            MITRE ATT&amp;CK Explorer
           </h2>
           <p className="panel-subtitle">
             Browse the 15 Enterprise ATT&amp;CK v20.1 tactics, inspect curated or locally imported

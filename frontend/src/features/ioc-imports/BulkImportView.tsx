@@ -316,7 +316,7 @@ export function BulkImportView({ currentUser, csrfToken }: BulkImportViewProps) 
       <div className="status-header">
         <div>
           <h2 id="bulk-import-heading" className="panel-title">
-            Bulk IOC Import (M20)
+            Bulk IOC Import
           </h2>
           <p className="panel-subtitle">
             Client-side TXT/CSV reader (max 512 KiB, max 500 indicator rows) with dry-run

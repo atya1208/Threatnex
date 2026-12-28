@@ -351,7 +351,7 @@ export function WorkspaceView({ currentUser, csrfToken }: WorkspaceViewProps) {
       <div className="status-header">
         <div>
           <h2 id="workspace-heading" className="panel-title">
-            Analyst Workspace (M07)
+            Analyst Workspace
           </h2>
           <p className="panel-subtitle">
             Org-scoped analyst tasks and epistemic notes protected by RBAC, CSRF, and fail-closed
