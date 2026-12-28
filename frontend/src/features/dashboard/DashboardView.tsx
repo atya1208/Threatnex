@@ -481,10 +481,11 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               </div>
             )}
             <div className="tnx-start-chips" role="group" aria-label="Quick actions">
-              <a href="#/certin" className="tnx-start-chip">Latest CERT-In</a>
-              <a href="#/hunting-room" className="tnx-start-chip">Active Hunts</a>
-              <a href="#/reports" className="tnx-start-chip">New Report Draft</a>
-              <a href="#/feeds" className="tnx-start-chip">Feed Engine</a>
+              <a href="#/hunting-room" className="tnx-start-chip">Open Hunt Queue</a>
+              <a href="#/iocs" className="tnx-start-chip">Search IOC</a>
+              <a href="#/certin" className="tnx-start-chip">View Advisories</a>
+              <a href="#/reports" className="tnx-start-chip">Create Report</a>
+              <a href="#/feeds" className="tnx-start-chip">Open Feeds</a>
             </div>
           </div>
 
@@ -719,6 +720,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
             <div className="bento-card">
               <div className="bento-card-head">
                 <h3 className="sub-card-title">Pipeline Trend</h3>
+                <span className="revision-meta">7-Day Threat Intake Trend</span>
                 <span className="tiny-pill">
                   Peak: {metrics.peakPoint.stage} ({metrics.peakPoint.value})
                 </span>
@@ -1065,6 +1067,17 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
                           <div className="revision-top">
                             <span className="tiny-pill">{item.severity.toUpperCase()}</span>
                             <strong>{item.title}</strong>
+                          </div>
+                          <div className="flag-row" aria-label="Normalized intelligence metadata">
+                            <span className="tiny-pill">
+                              Tier: {item.region === "India" ? "T1" : "T2"}
+                            </span>
+                            <span className="tiny-pill">
+                              Region: {item.region || "Global"}
+                            </span>
+                            <span className="tiny-pill">Confidence: Medium</span>
+                            <span className="tiny-pill">Reliability: B</span>
+                            <span className="tiny-pill">Sources: 1</span>
                           </div>
                           <div className="action-row">
                             <QuickJump label="Investigate" route={item.route.replace(/^#\/?/, "")} onNavigate={onNavigate} />
