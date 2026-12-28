@@ -28,6 +28,10 @@ npm-debug.log*
 *.sql
 *.dump
 data/
+!backend/app/data/
+backend/app/data/*
+!backend/app/data/source_catalog_v2.json
+!backend/app/data/intel_catalog_v2.json
 uploads/
 exports/
 logs/

@@ -1,0 +1,3269 @@
+{
+  "schema_version": "2.0",
+  "note": "Merged repo-existing catalogs (source_catalog_v2 92 + sources_catalog_60 + enrichment/pivot registries). Ready to append external 9-category hunting catalog without breaking IDs.",
+  "total": 149,
+  "items": [
+    {
+      "id": "INTEL-V2-001",
+      "canonical_key": "k:certin",
+      "name": "CERT-In",
+      "url": "https://www.cert-in.org.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-002",
+      "canonical_key": "k:nciipc",
+      "name": "NCIIPC",
+      "url": "https://nciipc.gov.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-003",
+      "canonical_key": "k:meity",
+      "name": "MeitY",
+      "url": "https://www.meity.gov.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-004",
+      "canonical_key": "k:rbi",
+      "name": "RBI",
+      "url": "https://www.rbi.org.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-005",
+      "canonical_key": "k:sebi",
+      "name": "SEBI",
+      "url": "https://www.sebi.gov.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-006",
+      "canonical_key": "k:irdai",
+      "name": "IRDAI",
+      "url": "https://irdai.gov.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-007",
+      "canonical_key": "k:dot",
+      "name": "DoT",
+      "url": "https://dot.gov.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-008",
+      "canonical_key": "k:trai",
+      "name": "TRAI",
+      "url": "https://www.trai.gov.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-009",
+      "canonical_key": "k:npci",
+      "name": "NPCI",
+      "url": "https://www.npci.org.in/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-010",
+      "canonical_key": "k:nse",
+      "name": "NSE",
+      "url": "https://www.nseindia.com/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-011",
+      "canonical_key": "k:bse",
+      "name": "BSE",
+      "url": "https://www.bseindia.com/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-012",
+      "canonical_key": "k:cisaalertsadvisories",
+      "name": "CISA Alerts & Advisories",
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "us",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-013",
+      "canonical_key": "k:cisakev",
+      "name": "CISA KEV",
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "us",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-014",
+      "canonical_key": "k:nistnvd",
+      "name": "NIST NVD",
+      "url": "https://nvd.nist.gov/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "us",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-015",
+      "canonical_key": "k:mitrecve",
+      "name": "MITRE CVE",
+      "url": "https://www.cve.org/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-016",
+      "canonical_key": "k:enisa",
+      "name": "ENISA",
+      "url": "https://www.enisa.europa.eu/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "regional",
+      "region_tag": "eu",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-017",
+      "canonical_key": "k:ukncsc",
+      "name": "UK NCSC",
+      "url": "https://www.ncsc.gov.uk/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "regional",
+      "region_tag": "uk",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-018",
+      "canonical_key": "k:singaporecsa",
+      "name": "Singapore CSA",
+      "url": "https://www.csa.gov.sg/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "regional",
+      "region_tag": "apac",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-019",
+      "canonical_key": "k:australiaacsc",
+      "name": "Australia ACSC",
+      "url": "https://www.cyber.gov.au/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "regional",
+      "region_tag": "apac",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-020",
+      "canonical_key": "k:jpcertcc",
+      "name": "JPCERT/CC",
+      "url": "https://www.jpcert.or.jp/english/",
+      "tiers": [
+        1
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "regional",
+      "region_tag": "apac",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-021",
+      "canonical_key": "k:msrc",
+      "name": "MSRC",
+      "url": "https://msrc.microsoft.com/update-guide/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-022",
+      "canonical_key": "k:googleandroidsecuritybulletins",
+      "name": "Google Android Security Bulletins",
+      "url": "https://source.android.com/docs/security/bulletin",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-023",
+      "canonical_key": "k:googlechromereleases",
+      "name": "Google Chrome Releases",
+      "url": "https://chromereleases.googleblog.com/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-024",
+      "canonical_key": "k:applesecurityupdates",
+      "name": "Apple Security Updates",
+      "url": "https://support.apple.com/en-us/100100",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-025",
+      "canonical_key": "k:mozillasecurityadvisories",
+      "name": "Mozilla Security Advisories",
+      "url": "https://www.mozilla.org/en-US/security/advisories/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-026",
+      "canonical_key": "k:oraclecpu",
+      "name": "Oracle CPU",
+      "url": "https://www.oracle.com/security-alerts/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-027",
+      "canonical_key": "k:sapsecuritynotes",
+      "name": "SAP Security Notes",
+      "url": "https://support.sap.com/en/my-support/knowledge-base/security-notes-news.html",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-028",
+      "canonical_key": "k:adobesecuritybulletins",
+      "name": "Adobe Security Bulletins",
+      "url": "https://helpx.adobe.com/security.html",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-029",
+      "canonical_key": "k:cisco",
+      "name": "Cisco",
+      "url": "https://sec.cloudapps.cisco.com/security/center/publicationListing.x",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-030",
+      "canonical_key": "k:fortinetpsirt",
+      "name": "Fortinet PSIRT",
+      "url": "https://www.fortiguard.com/psirt",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-031",
+      "canonical_key": "k:paloaltonetworks",
+      "name": "Palo Alto Networks",
+      "url": "https://security.paloaltonetworks.com/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-032",
+      "canonical_key": "k:juniper",
+      "name": "Juniper",
+      "url": "https://supportportal.juniper.net/s/global-search/Security%20Advisories",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-033",
+      "canonical_key": "k:ivanti",
+      "name": "Ivanti",
+      "url": "https://forums.ivanti.com/s/product-downloads",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-034",
+      "canonical_key": "k:vmwarebroadcom",
+      "name": "VMware/Broadcom",
+      "url": "https://support.broadcom.com/web/ecx/security-advisory",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-035",
+      "canonical_key": "k:atlassian",
+      "name": "Atlassian",
+      "url": "https://www.atlassian.com/trust/security/advisories",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-036",
+      "canonical_key": "k:gitlab",
+      "name": "GitLab",
+      "url": "https://about.gitlab.com/releases/categories/releases/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-037",
+      "canonical_key": "k:githubadvisories",
+      "name": "GitHub Advisories",
+      "url": "https://github.com/advisories",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-038",
+      "canonical_key": "k:redhat",
+      "name": "Red Hat",
+      "url": "https://access.redhat.com/security/security-updates/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-039",
+      "canonical_key": "k:ubuntu",
+      "name": "Ubuntu",
+      "url": "https://ubuntu.com/security/notices",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-040",
+      "canonical_key": "k:debian",
+      "name": "Debian",
+      "url": "https://www.debian.org/security/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-041",
+      "canonical_key": "k:suse",
+      "name": "SUSE",
+      "url": "https://www.suse.com/support/update/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-042",
+      "canonical_key": "k:citrix",
+      "name": "Citrix",
+      "url": "https://support.citrix.com/security-bulletins",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-043",
+      "canonical_key": "k:f5",
+      "name": "F5",
+      "url": "https://my.f5.com/manage/s/security-advisories",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-044",
+      "canonical_key": "k:sonicwall",
+      "name": "SonicWall",
+      "url": "https://psirt.global.sonicwall.com/vuln-list",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-045",
+      "canonical_key": "k:checkpoint",
+      "name": "Check Point",
+      "url": "https://advisories.checkpoint.com/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-046",
+      "canonical_key": "k:aws",
+      "name": "AWS",
+      "url": "https://aws.amazon.com/security/security-bulletins/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-047",
+      "canonical_key": "k:azureupdates",
+      "name": "Azure Updates",
+      "url": "https://azure.microsoft.com/en-us/updates/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-048",
+      "canonical_key": "k:googlecloud",
+      "name": "Google Cloud",
+      "url": "https://cloud.google.com/support/bulletins",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-049",
+      "canonical_key": "k:okta",
+      "name": "Okta",
+      "url": "https://trust.okta.com/security-advisories/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-050",
+      "canonical_key": "k:zoom",
+      "name": "Zoom",
+      "url": "https://www.zoom.com/en/trust/security-bulletin/",
+      "tiers": [
+        2
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-051",
+      "canonical_key": "k:siemensproductcert",
+      "name": "Siemens ProductCERT",
+      "url": "https://www.siemens.com/global/en/products/services/cert.html",
+      "tiers": [
+        3
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-052",
+      "canonical_key": "k:schneiderelectric",
+      "name": "Schneider Electric",
+      "url": "https://www.se.com/ww/en/work/support/cybersecurity/security-notifications.jsp",
+      "tiers": [
+        3
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-053",
+      "canonical_key": "k:rockwellautomation",
+      "name": "Rockwell Automation",
+      "url": "https://www.rockwellautomation.com/en-us/trust-center/security-advisories.html",
+      "tiers": [
+        3
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-054",
+      "canonical_key": "k:honeywell",
+      "name": "Honeywell",
+      "url": "https://www.honeywell.com/us/en/product-security",
+      "tiers": [
+        3
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-055",
+      "canonical_key": "k:abb",
+      "name": "ABB",
+      "url": "https://global.abb/group/en/technology/cyber-security/alerts-and-notifications",
+      "tiers": [
+        3
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-056",
+      "canonical_key": "k:mitsubishielectric",
+      "name": "Mitsubishi Electric",
+      "url": "https://www.mitsubishielectric.com/en/psirt/",
+      "tiers": [
+        3
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-057",
+      "canonical_key": "k:phoenixcontact",
+      "name": "Phoenix Contact",
+      "url": "https://cert.vde.com/en/advisories/",
+      "tiers": [
+        3
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-058",
+      "canonical_key": "k:exploitdb",
+      "name": "Exploit-DB",
+      "url": "https://www.exploit-db.com/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 72,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-059",
+      "canonical_key": "k:sansisc",
+      "name": "SANS ISC",
+      "url": "https://isc.sans.edu/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 48,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-060",
+      "canonical_key": "k:shadowserver",
+      "name": "Shadowserver",
+      "url": "https://www.shadowserver.org/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exposure"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 72,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-061",
+      "canonical_key": "k:urlhaus",
+      "name": "URLhaus",
+      "url": "https://urlhaus.abuse.ch/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "brand_abuse",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 48,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-062",
+      "canonical_key": "k:malwarebazaar",
+      "name": "MalwareBazaar",
+      "url": "https://bazaar.abuse.ch/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ioc_enrichment",
+        "sandbox"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 48,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60",
+        "hunting_pivot_rules"
+      ]
+    },
+    {
+      "id": "INTEL-V2-063",
+      "canonical_key": "k:feodotracker",
+      "name": "Feodo Tracker",
+      "url": "https://feodotracker.abuse.ch/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 48,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-064",
+      "canonical_key": "k:threatfox",
+      "name": "ThreatFox",
+      "url": "https://threatfox.abuse.ch/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 48,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60",
+        "osint_search"
+      ]
+    },
+    {
+      "id": "INTEL-V2-065",
+      "canonical_key": "k:openphish",
+      "name": "OpenPhish",
+      "url": "https://openphish.com/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "brand_abuse",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 48,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-066",
+      "canonical_key": "k:phishtank",
+      "name": "PhishTank",
+      "url": "https://phishtank.org/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "brand_abuse",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 48,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-067",
+      "canonical_key": "k:spamhaus",
+      "name": "Spamhaus",
+      "url": "https://www.spamhaus.org/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 72,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-068",
+      "canonical_key": "k:alienvaultotx",
+      "name": "AlienVault OTX",
+      "url": "https://otx.alienvault.com/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 72,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60",
+        "osint_search"
+      ]
+    },
+    {
+      "id": "INTEL-V2-069",
+      "canonical_key": "k:circl",
+      "name": "CIRCL",
+      "url": "https://www.circl.lu/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "regional",
+      "region_tag": "eu",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 72,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-070",
+      "canonical_key": "k:greynoise",
+      "name": "GreyNoise",
+      "url": "https://www.greynoise.io/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "exposure",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 48,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-071",
+      "canonical_key": "k:haveibeenpwned",
+      "name": "Have I Been Pwned",
+      "url": "https://haveibeenpwned.com/",
+      "tiers": [
+        4
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": 72,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-072",
+      "canonical_key": "k:googleprojectzero",
+      "name": "Google Project Zero",
+      "url": "https://googleprojectzero.blogspot.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-073",
+      "canonical_key": "k:ciscotalos",
+      "name": "Cisco Talos",
+      "url": "https://blog.talosintelligence.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-074",
+      "canonical_key": "k:googlethreatintelligencemandiant",
+      "name": "Google Threat Intelligence/Mandiant",
+      "url": "https://cloud.google.com/blog/topics/threat-intelligence",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-075",
+      "canonical_key": "k:microsoftthreatintelligence",
+      "name": "Microsoft Threat Intelligence",
+      "url": "https://www.microsoft.com/en-us/security/blog/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-076",
+      "canonical_key": "k:paloaltounit42",
+      "name": "Palo Alto Unit 42",
+      "url": "https://unit42.paloaltonetworks.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-077",
+      "canonical_key": "k:kasperskysecurelist",
+      "name": "Kaspersky Securelist",
+      "url": "https://securelist.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-078",
+      "canonical_key": "k:esetwelivesecurity",
+      "name": "ESET WeLiveSecurity",
+      "url": "https://www.welivesecurity.com/en/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-079",
+      "canonical_key": "k:trendmicroresearch",
+      "name": "Trend Micro Research",
+      "url": "https://www.trendmicro.com/en_us/research.html",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-080",
+      "canonical_key": "k:sophosxops",
+      "name": "Sophos X-Ops",
+      "url": "https://news.sophos.com/en-us/category/threat-research/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-081",
+      "canonical_key": "k:rapid7",
+      "name": "Rapid7",
+      "url": "https://www.rapid7.com/blog/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-082",
+      "canonical_key": "k:watchtowr",
+      "name": "WatchTowr",
+      "url": "https://labs.watchtowr.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-083",
+      "canonical_key": "k:bleepingcomputer",
+      "name": "BleepingComputer",
+      "url": "https://www.bleepingcomputer.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-084",
+      "canonical_key": "k:securityweek",
+      "name": "SecurityWeek",
+      "url": "https://www.securityweek.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-085",
+      "canonical_key": "k:darkreading",
+      "name": "Dark Reading",
+      "url": "https://www.darkreading.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-086",
+      "canonical_key": "k:krebsonsecurity",
+      "name": "KrebsOnSecurity",
+      "url": "https://krebsonsecurity.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-087",
+      "canonical_key": "k:thehackernews",
+      "name": "The Hacker News",
+      "url": "https://thehackernews.com/",
+      "tiers": [
+        5
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "source_catalog_v2",
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-088",
+      "canonical_key": "k:uidai",
+      "name": "UIDAI",
+      "url": "https://uidai.gov.in/",
+      "tiers": [
+        6
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": true,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-089",
+      "canonical_key": "k:digilocker",
+      "name": "DigiLocker",
+      "url": "https://www.digilocker.gov.in/",
+      "tiers": [
+        6
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": true,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-090",
+      "canonical_key": "k:gstn",
+      "name": "GSTN",
+      "url": "https://www.gstn.org.in/",
+      "tiers": [
+        6
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": true,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-091",
+      "canonical_key": "k:incometaxindia",
+      "name": "Income Tax India",
+      "url": "https://www.incometax.gov.in/",
+      "tiers": [
+        6
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": true,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-092",
+      "canonical_key": "k:nic",
+      "name": "NIC",
+      "url": "https://www.nic.in/",
+      "tiers": [
+        6
+      ],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": true,
+      "origin_sources": [
+        "source_catalog_v2"
+      ]
+    },
+    {
+      "id": "INTEL-V2-093",
+      "canonical_key": "k:certinadvisories",
+      "name": "CERT-In Advisories",
+      "url": "https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES01",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-094",
+      "canonical_key": "k:cisaadvisorieskev",
+      "name": "CISA Advisories & KEV",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-095",
+      "canonical_key": "k:nvdcvefeednist",
+      "name": "NVD CVE Feed (NIST)",
+      "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-096",
+      "canonical_key": "k:securityaffairs",
+      "name": "Security Affairs",
+      "url": "https://securityaffairs.com/feed",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-097",
+      "canonical_key": "k:pib",
+      "name": "PIB",
+      "url": "https://pib.gov.in/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-098",
+      "canonical_key": "k:seqriteblog",
+      "name": "Seqrite Blog",
+      "url": "https://www.seqrite.com/blog/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-099",
+      "canonical_key": "k:infosecguide",
+      "name": "Infosec Guide",
+      "url": "https://www.infosecguide.in/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-100",
+      "canonical_key": "k:pivotsecurityblog",
+      "name": "PIVOT Security Blog",
+      "url": "https://blogs.pivotsec.in/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-101",
+      "canonical_key": "k:cidintblog",
+      "name": "CIDINT Blog",
+      "url": "https://cidint.in/blog",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-102",
+      "canonical_key": "k:qpulse",
+      "name": "QPulse",
+      "url": "https://qpulse.quasarcybertech.com/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-103",
+      "canonical_key": "k:cyberswachhtakendra",
+      "name": "CyberSwachhta Kendra",
+      "url": "https://www.cyberswachhtakendra.gov.in/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "india",
+      "region_tag": "india",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-104",
+      "canonical_key": "k:therecord",
+      "name": "The Record",
+      "url": "https://therecord.media/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-105",
+      "canonical_key": "k:helpnetsecurity",
+      "name": "Help Net Security",
+      "url": "https://www.helpnetsecurity.com/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-106",
+      "canonical_key": "k:cyberscoop",
+      "name": "CyberScoop",
+      "url": "https://cyberscoop.com/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-107",
+      "canonical_key": "k:infosecuritymagazine",
+      "name": "Infosecurity Magazine",
+      "url": "https://www.infosecurity-magazine.com/rss/news/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-108",
+      "canonical_key": "k:scmediascworld",
+      "name": "SC Media / SC World",
+      "url": "https://www.scworld.com/feed",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-109",
+      "canonical_key": "k:cybersecuritynews",
+      "name": "Cybersecurity News",
+      "url": "https://cybersecuritynews.com/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-110",
+      "canonical_key": "k:cyberpress",
+      "name": "Cyber Press",
+      "url": "https://cyberpress.org/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-111",
+      "canonical_key": "k:cywarenews",
+      "name": "Cyware News",
+      "url": "https://cyware.com/news",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-112",
+      "canonical_key": "k:hendryadriancybernews",
+      "name": "Hendry Adrian Cyber News",
+      "url": "https://cyber.hendryaadrian.com/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-113",
+      "canonical_key": "k:ciscotalosblog",
+      "name": "Cisco Talos Blog",
+      "url": "https://blog.talosintelligence.com/rss/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-114",
+      "canonical_key": "k:unit42",
+      "name": "Unit 42",
+      "url": "https://unit42.paloaltonetworks.com/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-115",
+      "canonical_key": "k:googlethreatintelligencemandiantblog",
+      "name": "Google Threat Intelligence / Mandiant Blog",
+      "url": "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-116",
+      "canonical_key": "k:microsoftsecurityblog",
+      "name": "Microsoft Security Blog",
+      "url": "https://www.microsoft.com/en-us/security/blog/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-117",
+      "canonical_key": "k:securelist",
+      "name": "Securelist",
+      "url": "https://securelist.com/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-118",
+      "canonical_key": "k:checkpointresearch",
+      "name": "Check Point Research",
+      "url": "https://research.checkpoint.com/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-119",
+      "canonical_key": "k:proofpointthreatinsight",
+      "name": "Proofpoint Threat Insight",
+      "url": "https://www.proofpoint.com/us/blog/threat-insight/rss.xml",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-120",
+      "canonical_key": "k:rapid7blog",
+      "name": "Rapid7 Blog",
+      "url": "https://www.rapid7.com/blog/rss/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-121",
+      "canonical_key": "k:sophosxopsthreatresearch",
+      "name": "Sophos X-Ops / Threat Research",
+      "url": "https://news.sophos.com/en-us/category/threat-research/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-122",
+      "canonical_key": "k:esetresearch",
+      "name": "ESET Research",
+      "url": "https://www.welivesecurity.com/en/rss/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-123",
+      "canonical_key": "k:sentinellabs",
+      "name": "SentinelLabs",
+      "url": "https://www.sentinelone.com/labs/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-124",
+      "canonical_key": "k:zscalerthreatlabzresearch",
+      "name": "Zscaler ThreatLabz / Research",
+      "url": "https://www.zscaler.com/blogs/security-research/rss",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-125",
+      "canonical_key": "k:sekoiablog",
+      "name": "Sekoia Blog",
+      "url": "https://blog.sekoia.io/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-126",
+      "canonical_key": "k:censysblog",
+      "name": "Censys Blog",
+      "url": "https://censys.com/blog/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exposure",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-127",
+      "canonical_key": "k:socradarblog",
+      "name": "SOCRadar Blog",
+      "url": "https://socradar.io/blog/feed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-128",
+      "canonical_key": "k:upwindblog",
+      "name": "Upwind Blog",
+      "url": "https://www.upwind.io/blog/rss.xml",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-129",
+      "canonical_key": "k:huntioblogresearch",
+      "name": "Hunt.io Blog / Research",
+      "url": "https://hunt.io/blog",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-130",
+      "canonical_key": "k:netsecopscyber",
+      "name": "NetSecOps Cyber",
+      "url": "https://cyber.netsecops.io/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-131",
+      "canonical_key": "k:abusech",
+      "name": "Abuse.ch",
+      "url": "https://abuse.ch/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-132",
+      "canonical_key": "k:openphishcommunityfeed",
+      "name": "OpenPhish Community Feed",
+      "url": "https://openphish.com/feed.txt",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "brand_abuse",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-133",
+      "canonical_key": "k:greynoisecommunity",
+      "name": "GreyNoise Community",
+      "url": "https://api.greynoise.io/v3/community/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exposure",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-134",
+      "canonical_key": "k:mispprojectosintfeeds",
+      "name": "MISP project / OSINT feeds",
+      "url": "https://www.misp-project.org/feeds/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-135",
+      "canonical_key": "k:cisaknownexploitedvulnerabilities",
+      "name": "CISA Known Exploited Vulnerabilities",
+      "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-136",
+      "canonical_key": "k:cveorg",
+      "name": "CVE.org",
+      "url": "https://cveawg.mitre.org/api/cve/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-137",
+      "canonical_key": "k:certccvulnerabilitynotes",
+      "name": "CERT/CC Vulnerability Notes",
+      "url": "https://www.kb.cert.org/vulfeed/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-138",
+      "canonical_key": "k:exploitdatabase",
+      "name": "Exploit Database",
+      "url": "https://www.exploit-db.com/rss.xml",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "action_feed",
+        "exploit_intel"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "rss_or_api",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "sources_catalog_60"
+      ]
+    },
+    {
+      "id": "INTEL-V2-139",
+      "canonical_key": "k:dnsoverhttpsdnsgoogle",
+      "name": "DNS-over-HTTPS (dns.google)",
+      "url": "https://dns.google/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment",
+        "passive_dns"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "enrichment_registry"
+      ]
+    },
+    {
+      "id": "INTEL-V2-140",
+      "canonical_key": "k:rdapregistrationrdaporg",
+      "name": "RDAP Registration (rdap.org)",
+      "url": "https://rdap.org/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment",
+        "passive_dns"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "enrichment_registry"
+      ]
+    },
+    {
+      "id": "INTEL-V2-141",
+      "canonical_key": "k:teamcymrubgpasndohtxt",
+      "name": "Team Cymru BGP/ASN (DoH TXT)",
+      "url": "https://www.team-cymru.com/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment",
+        "passive_dns"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "enrichment_registry"
+      ]
+    },
+    {
+      "id": "INTEL-V2-142",
+      "canonical_key": "k:certificatetransparencycrtsh",
+      "name": "Certificate Transparency (crt.sh)",
+      "url": "https://crt.sh/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment",
+        "passive_dns"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "enrichment_registry",
+        "hunting_pivot_rules"
+      ]
+    },
+    {
+      "id": "INTEL-V2-143",
+      "canonical_key": "k:virustotaloptionalcommercial",
+      "name": "VirusTotal (Optional / Commercial)",
+      "url": "https://www.virustotal.com/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment",
+        "sandbox"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "api_gated_enrichment",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "enrichment_registry",
+        "osint_search",
+        "hunting_pivot_rules"
+      ]
+    },
+    {
+      "id": "INTEL-V2-144",
+      "canonical_key": "k:abuseipdboptional",
+      "name": "AbuseIPDB (Optional)",
+      "url": "https://www.abuseipdb.com/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "api_gated_enrichment",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "enrichment_registry",
+        "osint_search"
+      ]
+    },
+    {
+      "id": "INTEL-V2-145",
+      "canonical_key": "k:shodanoptionalcommercial",
+      "name": "Shodan (Optional / Commercial)",
+      "url": "https://www.shodan.io/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "exposure",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "api_gated_enrichment",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "enrichment_registry",
+        "osint_search",
+        "hunting_pivot_rules"
+      ]
+    },
+    {
+      "id": "INTEL-V2-146",
+      "canonical_key": "k:censysoptionalcommercial",
+      "name": "Censys (Optional / Commercial)",
+      "url": "https://search.censys.io/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "exposure",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "api_gated_enrichment",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "enrichment_registry",
+        "hunting_pivot_rules"
+      ]
+    },
+    {
+      "id": "INTEL-V2-147",
+      "canonical_key": "k:urlscanio",
+      "name": "URLScan.io",
+      "url": "https://urlscan.io/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "api_gated_enrichment",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "osint_search",
+        "hunting_pivot_rules"
+      ]
+    },
+    {
+      "id": "INTEL-V2-148",
+      "canonical_key": "k:viewdnsinfo",
+      "name": "ViewDNS.info",
+      "url": "https://viewdns.info/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "ioc_enrichment",
+        "passive_dns"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_pivot_rules"
+      ]
+    },
+    {
+      "id": "INTEL-V2-149",
+      "canonical_key": "k:greynoisevisualizer",
+      "name": "GreyNoise Visualizer",
+      "url": "https://viz.greynoise.io/",
+      "tiers": [],
+      "hunting_categories": [],
+      "capabilities": [
+        "exposure",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_pivot_rules"
+      ]
+    }
+  ]
+}
