@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
@@ -169,3 +170,124 @@ def test_edge_provenance_validation() -> None:
         headers={CSRF_HEADER_NAME: "ok"},
     )
     assert no_src.status_code == 422
+
+
+@pytest.mark.parametrize("idx", range(len(HUNT_STAGES) - 1))
+def test_all_9_adjacent_forward_transitions_allowed(idx: int) -> None:
+    from_stage = HUNT_STAGES[idx]
+    to_stage = HUNT_STAGES[idx + 1]
+    role = "admin" if to_stage == "closure_and_retrospective" else "analyst"
+    client = _make_client(role=role)
+    resp = client.post(
+        "/api/v1/hunting/workflow/validate-transition",
+        json={
+            "from_stage": from_stage,
+            "to_stage": to_stage,
+            "actor_role": role,
+        },
+        headers={CSRF_HEADER_NAME: "ok"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["allowed"] is True
+
+
+@pytest.mark.parametrize("step", [2, 3, 9])
+def test_skipped_forward_jumps_rejected_422(step: int) -> None:
+    client = _make_client(role="admin")
+    resp = client.post(
+        "/api/v1/hunting/workflow/validate-transition",
+        json={
+            "from_stage": HUNT_STAGES[0],
+            "to_stage": HUNT_STAGES[step],
+            "actor_role": "admin",
+        },
+        headers={CSRF_HEADER_NAME: "ok"},
+    )
+    assert resp.status_code == 422
+
+
+def test_backward_jump_and_unknown_stage_rejected_422() -> None:
+    client = _make_client(role="admin")
+    backward_jump = client.post(
+        "/api/v1/hunting/workflow/validate-transition",
+        json={
+            "from_stage": "evidence_pinning",
+            "to_stage": "scope_and_window",
+            "actor_role": "admin",
+        },
+        headers={CSRF_HEADER_NAME: "ok"},
+    )
+    assert backward_jump.status_code == 422
+
+    unknown = client.post(
+        "/api/v1/hunting/workflow/validate-transition",
+        json={
+            "from_stage": "hypothesis_framing",
+            "to_stage": "nonexistent_stage",
+            "actor_role": "admin",
+        },
+        headers={CSRF_HEADER_NAME: "ok"},
+    )
+    assert unknown.status_code == 422
+
+
+def test_closure_gate_super_admin_allowed_and_internal_tlp_red_allowed() -> None:
+    admin = _make_client(role="admin")
+    resp = admin.post(
+        "/api/v1/hunting/workflow/validate-transition",
+        json={
+            "from_stage": "detection_and_handoff",
+            "to_stage": "closure_and_retrospective",
+            "actor_role": "super_admin",
+            "tlp": "TLP:RED",
+            "external_share_requested": False,
+        },
+        headers={CSRF_HEADER_NAME: "ok"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["tlp"] == "TLP:RED"
+
+
+def test_missing_csrf_rejected_on_mutation() -> None:
+    settings = Settings(_env_file=None, env="test", database_url="")
+    app = create_app(settings=settings, db_manager=DatabaseManager(settings))
+    app.dependency_overrides[get_auth_db_session] = lambda: MagicMock()
+    oid, uid = uuid4(), uuid4()
+    user = User(
+        id=uid,
+        organization_id=oid,
+        email="analyst@threatnex.local",
+        display_name="Analyst",
+        password_hash="x",
+        role="analyst",
+        is_active=True,
+    )
+    sess = UserSession(
+        id=uuid4(),
+        user_id=uid,
+        organization_id=oid,
+        token_hash=hash_token_sha256("tok-csrf-check"),
+        csrf_token_hash=hash_token_sha256("expected-csrf"),
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    app.dependency_overrides[get_current_session] = lambda: (sess, user)
+    client = TestClient(app)
+
+    # Unauthenticated check on stages remains 401
+    anon = _make_client(role=None)
+    assert anon.get("/api/v1/hunting/workflow/stages").status_code == 401
+
+    # Missing CSRF header rejected
+    no_csrf = client.post(
+        "/api/v1/hunting/workflow/validate-transition",
+        json={"from_stage": "hypothesis_framing", "to_stage": "scope_and_window"},
+    )
+    assert no_csrf.status_code == 403
+
+    # Invalid CSRF header rejected
+    bad_csrf = client.post(
+        "/api/v1/hunting/workflow/validate-transition",
+        json={"from_stage": "hypothesis_framing", "to_stage": "scope_and_window"},
+        headers={CSRF_HEADER_NAME: "wrong-token"},
+    )
+    assert bad_csrf.status_code == 403
