@@ -1009,6 +1009,34 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
               >
                 Investigate in Hunting Room
               </button>
+              <a
+                href="#/threat-actors"
+                className="btn-neon btn-neon-cyan"
+                onClick={() => setSelectedItem(null)}
+              >
+                Threat Actors
+              </a>
+              <a
+                href="#/malware"
+                className="btn-neon btn-neon-cyan"
+                onClick={() => setSelectedItem(null)}
+              >
+                Malware
+              </a>
+              <a
+                href="#/vulnerabilities"
+                className="btn-neon btn-neon-cyan"
+                onClick={() => setSelectedItem(null)}
+              >
+                CVEs
+              </a>
+              <a
+                href="#/reports"
+                className="btn-neon btn-neon-emerald"
+                onClick={() => setSelectedItem(null)}
+              >
+                Report Studio
+              </a>
               {safeExternalUrl(selectedItem.canonical_url) && (
                 <a
                   href={safeExternalUrl(selectedItem.canonical_url) ?? "#"}

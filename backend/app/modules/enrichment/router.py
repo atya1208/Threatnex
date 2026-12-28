@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.crypto_vault import CIPHERTEXT_PREFIX, decrypt_secret, mask_secret
 from app.db.models import (
     IOC,
     EnrichmentProviderConfig,
@@ -568,3 +570,51 @@ async def post_shodan_lookup(
     )
     db.commit()
     return out
+
+
+_OPTIONAL_INTEGRATIONS: tuple[tuple[str, str, str, int], ...] = (
+    ("malwarebazaar", "MalwareBazaar (abuse.ch)", "ABUSECH_AUTH_KEY", 86400),
+    ("virustotal", "VirusTotal v3", "VT_API_KEY", 86400),
+    ("greynoise", "GreyNoise Community", "GREYNOISE_API_KEY", 86400),
+    ("abuseipdb", "AbuseIPDB v2", "ABUSEIPDB_API_KEY", 86400),
+)
+
+
+@router.get("/integrations-status")
+def get_integrations_status(
+    auth: tuple[UserSession, User] = Depends(require_permission(Permission.INTEL_READ)),  # noqa: B008
+) -> dict[str, object]:
+    """Return masked status and TTL metadata for optional enrichment integrations."""
+    _sess, _user = auth
+    providers: list[dict[str, object]] = []
+    for provider_id, name, env_var, ttl_seconds in _OPTIONAL_INTEGRATIONS:
+        raw_value = os.getenv(env_var, "").strip()
+        encrypted = raw_value.startswith(CIPHERTEXT_PREFIX)
+        masked: str | None = None
+        if raw_value:
+            if encrypted:
+                try:
+                    masked = mask_secret(decrypt_secret(raw_value))
+                except ValueError:
+                    masked = "****enc"
+            else:
+                masked = mask_secret(raw_value)
+        providers.append(
+            {
+                "id": provider_id,
+                "name": name,
+                "env_var_name": env_var,
+                "configured": bool(raw_value),
+                "encrypted": encrypted,
+                "masked_key": masked,
+                "cache_ttl_seconds": ttl_seconds,
+                "offline_fallback": True,
+            }
+        )
+    return {
+        "providers": providers,
+        "total": len(providers),
+        "configured_count": sum(1 for p in providers if p["configured"]),
+        "cache_ttl_seconds": 86400,
+        "offline_fallback": True,
+    }
