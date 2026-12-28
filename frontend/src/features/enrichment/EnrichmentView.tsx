@@ -6,6 +6,7 @@ import {
   getSupportedEngines,
   type ProviderRegistryEntry,
 } from "./engineMatrix";
+import { IntegrationsOverviewPanel } from "./IntegrationsOverviewPanel";
 
 type ProviderId = "dns_doh" | "reverse_dns" | "rdap" | "asn_geo_cymru" | "tls_ct_crtsh";
 type EnrichmentTab = "search" | "history" | "providers";
@@ -971,6 +972,13 @@ export function EnrichmentView({ currentUser, csrfToken }: EnrichmentViewProps) 
                   </ul>
                 </div>
               )}
+              <IntegrationsOverviewPanel
+                role={
+                  currentUser?.role === "admin" || currentUser?.role === "analyst"
+                    ? currentUser.role
+                    : "viewer"
+                }
+              />
             </div>
           )}
         </>

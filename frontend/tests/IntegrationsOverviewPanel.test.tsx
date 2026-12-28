@@ -35,4 +35,10 @@ describe("IntegrationsOverviewPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save Preview Settings" }));
     expect(screen.getByRole("status")).toHaveTextContent(/no secrets stored/i);
   });
+
+  it("exposes no clickable IOC links or plaintext secret inputs", () => {
+    const { container } = render(<IntegrationsOverviewPanel role="admin" />);
+    expect(container.querySelectorAll('input[type="password"]')).toHaveLength(0);
+    expect(container.querySelectorAll("a")).toHaveLength(0);
+  });
 });
