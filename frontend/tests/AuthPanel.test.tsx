@@ -78,7 +78,7 @@ describe("THREATNEX M03 AuthPanel", () => {
       expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText("Email"), {
+    fireEvent.change(screen.getByLabelText("Username or Email"), {
       target: { value: "analyst@threatnex.local" },
     });
     fireEvent.change(screen.getByLabelText("Password"), {
@@ -128,7 +128,7 @@ describe("THREATNEX M03 AuthPanel", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
     });
-    fireEvent.change(screen.getByLabelText("Email"), {
+    fireEvent.change(screen.getByLabelText("Username or Email"), {
       target: { value: "analyst@threatnex.local" },
     });
     fireEvent.change(screen.getByLabelText("Password"), {

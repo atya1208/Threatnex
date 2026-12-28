@@ -154,8 +154,8 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
             Analyst Authentication
           </h2>
           <p className="panel-subtitle">
-            Authorized-access CTI workbench · India &amp; Global threat monitoring ·
-            Admin-provisioned accounts only (no public signup).
+            Cyber threat intelligence operations platform. Access your intelligence workspace
+            securely. India &amp; Global threat monitoring · Admin-provisioned accounts only.
           </p>
         </div>
 
@@ -289,7 +289,7 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
                 />
               </label>
               <label className="form-field">
-                <span>Email</span>
+                <span>Username or Email</span>
                 <input
                   type="email"
                   className="filter-input"
@@ -328,7 +328,7 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
           <form className="auth-form" onSubmit={(e) => void handleLogin(e)}>
             <div className="form-grid">
               <label className="form-field">
-                <span>Email</span>
+                <span>Username or Email</span>
                 <input
                   type="email"
                   className="filter-input"
@@ -375,14 +375,14 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
                   checked={rememberDevice}
                   onChange={(e) => setRememberDevice(e.target.checked)}
                 />
-                <span>Remember this device (server session only)</span>
+                <span>Remember this device</span>
               </label>
               <a
                 href="#/about"
                 className="revision-meta"
                 style={{ fontSize: "0.82rem", textDecoration: "underline" }}
               >
-                Need access? Contact Admin
+                Contact administrator
               </a>
             </div>
             <div className="action-row">
