@@ -36,6 +36,7 @@ from app.modules.playbooks.router import router as playbooks_router
 from app.modules.processing.router import router as processing_router
 from app.modules.recommendations.router import router as recommendations_router
 from app.modules.reports.router import router as reports_router
+from app.modules.reports.workbench_schema import router as reports_workbench_router
 from app.modules.requirements.router import router as requirements_router
 from app.modules.risk_assessment.router import router as risk_assessment_router
 from app.modules.search.router import router as search_router
@@ -87,6 +88,7 @@ api_v1_router.include_router(playbooks_router)
 api_v1_router.include_router(processing_router)
 api_v1_router.include_router(recommendations_router)
 api_v1_router.include_router(reports_router)
+api_v1_router.include_router(reports_workbench_router)
 api_v1_router.include_router(requirements_router)
 api_v1_router.include_router(risk_assessment_router)
 api_v1_router.include_router(search_router)
