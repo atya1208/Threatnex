@@ -103,9 +103,14 @@ export function NotificationsView({ currentUser, csrfToken }: NotificationsViewP
       const data = (await res.json()) as {
         rules_evaluated: number;
         notifications_created: number;
+        webhooks_sent?: number;
       };
+      const webhookNote =
+        typeof data.webhooks_sent === "number"
+          ? `; delivered ${data.webhooks_sent} webhook(s)`
+          : "";
       setNotice(
-        `Evaluated ${data.rules_evaluated} rule(s); created ${data.notifications_created} notification(s).`
+        `Evaluated ${data.rules_evaluated} rule(s); created ${data.notifications_created} notification(s)${webhookNote}.`
       );
       await loadAll();
     } catch (err) {

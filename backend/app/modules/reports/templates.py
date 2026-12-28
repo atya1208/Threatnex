@@ -297,6 +297,79 @@ REPORT_TEMPLATES: tuple[ReportTemplateSpec, ...] = (
             ReportSectionSpec("actionable_mitigations", "Actionable Mitigations"),
         ),
     ),
+    ReportTemplateSpec(
+        key="daily_threat_brief",
+        name="Daily Threat Brief",
+        category="Operational",
+        description=(
+            "Daily SOC briefing summarizing top India & Global threats, active campaigns, "
+            "priority IOCs, and immediate triage actions."
+        ),
+        recommended_contexts=("intel_item", "ioc", "campaign"),
+        default_visuals=_std_visuals(process_flow=False, timeline=True, severity_chart=True),
+        sections=(
+            ReportSectionSpec("key_takeaways", "Key Takeaways (Last 24h)"),
+            ReportSectionSpec(
+                "india_global_highlights", "India & Global Highlights", "source_claim"
+            ),
+            ReportSectionSpec("priority_iocs", "Priority Defanged IOCs", "observed_fact"),
+            ReportSectionSpec("recommended_actions", "Immediate SOC Actions"),
+        ),
+    ),
+    ReportTemplateSpec(
+        key="incident_support_report",
+        name="Incident Support Report",
+        category="Tactical",
+        description=(
+            "Tactical incident-response support report with timeline, observed artifacts, "
+            "hunt findings, containment steps, and intelligence gaps."
+        ),
+        recommended_contexts=("ioc", "malware", "campaign"),
+        default_visuals=_std_visuals(process_flow=True, timeline=True, mitre_matrix=True),
+        sections=(
+            ReportSectionSpec("incident_summary", "Incident Summary & Scope"),
+            ReportSectionSpec("timeline", "Observed Activity Timeline", "observed_fact"),
+            ReportSectionSpec("indicators", "Confirmed & Defanged IOCs", "observed_fact"),
+            ReportSectionSpec("containment", "Containment & Eradication Guidance"),
+            ReportSectionSpec("intel_gaps", "Intelligence Gaps & Follow-Up", "hypothesis"),
+        ),
+    ),
+    ReportTemplateSpec(
+        key="india_advisory_digest",
+        name="India Advisory Digest",
+        category="Strategic",
+        description=(
+            "Consolidated digest of CERT-In advisories and P1 India-priority threats "
+            "mapped to affected sectors, severity, and remediation deadlines."
+        ),
+        recommended_contexts=("certin_advisory", "vulnerability", "intel_item"),
+        default_visuals=_std_visuals(process_flow=False, timeline=True, severity_chart=True),
+        sections=(
+            ReportSectionSpec("exec_overview", "Executive Overview (India Priority)"),
+            ReportSectionSpec("certin_summary", "CERT-In Advisories Covered", "source_claim"),
+            ReportSectionSpec(
+                "sector_exposure", "Affected Sectors & Exposure", "analyst_assessment"
+            ),
+            ReportSectionSpec("patch_guidance", "Remediation & Compliance Actions"),
+        ),
+    ),
+    ReportTemplateSpec(
+        key="vulnerability_impact_report",
+        name="Vulnerability Impact Report",
+        category="Technical",
+        description=(
+            "Technical vulnerability impact brief combining CVSS, CISA KEV status, "
+            "EPSS risk context, exploit indicators, and patch prioritization."
+        ),
+        recommended_contexts=("vulnerability", "certin_advisory", "ioc"),
+        default_visuals=_std_visuals(process_flow=True, severity_chart=True, mitre_matrix=False),
+        sections=(
+            ReportSectionSpec("exec_summary", "Executive Risk Summary"),
+            ReportSectionSpec("affected_tech", "Affected Products & Versions", "source_claim"),
+            ReportSectionSpec("kev_epss", "KEV / EPSS & Active Exploitation", "observed_fact"),
+            ReportSectionSpec("mitigation", "Patching & Compensating Controls"),
+        ),
+    ),
 )
 
 TEMPLATE_MAP: dict[str, ReportTemplateSpec] = {t.key: t for t in REPORT_TEMPLATES}
