@@ -3,6 +3,74 @@
 :root {
   color-scheme: light dark;
 
+  /* THREATNEX v2.0.1 Dark-First Design Token Set (mirrors tokens.json) */
+  --tnx-bg-canvas: #0b1018;
+  --tnx-bg-surface: #111827;
+  --tnx-bg-surface-alt: #162032;
+  --tnx-bg-elevated: #1e293b;
+  --tnx-text-primary: #f8fafc;
+  --tnx-text-secondary: #cbd5e1;
+  --tnx-text-muted: #94a3b8;
+  --tnx-border-subtle: #1e293b;
+  --tnx-border-default: #334155;
+  --tnx-border-focus: #22d3ee;
+  --tnx-brand-primary: #0d9488;
+  --tnx-brand-accent: #22d3ee;
+
+  --tnx-sev-critical: #ef4444;
+  --tnx-sev-high: #f97316;
+  --tnx-sev-medium: #eab308;
+  --tnx-sev-low: #3b82f6;
+  --tnx-sev-info: #06b6d4;
+  --tnx-sev-unknown: #64748b;
+
+  --tnx-entity-ip: #3b82f6;
+  --tnx-entity-domain: #06b6d4;
+  --tnx-entity-url: #0ea5e9;
+  --tnx-entity-hash: #ef4444;
+  --tnx-entity-malware: #dc2626;
+  --tnx-entity-actor: #8b5cf6;
+  --tnx-entity-campaign: #14b8a6;
+  --tnx-entity-vuln: #f97316;
+  --tnx-entity-advisory: #f59e0b;
+  --tnx-entity-hunt: #10b981;
+
+  --tnx-status-open: #38bdf8;
+  --tnx-status-active: #10b981;
+  --tnx-status-monitoring: #f59e0b;
+  --tnx-status-closed: #64748b;
+
+  --tnx-font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --tnx-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --tnx-space-1: 0.25rem;
+  --tnx-space-2: 0.5rem;
+  --tnx-space-4: 1rem;
+  --tnx-space-6: 1.5rem;
+  --tnx-radius-sm: 4px;
+  --tnx-radius-md: 8px;
+  --tnx-radius-lg: 12px;
+  --tnx-layout-sidebar: 248px;
+  --tnx-layout-topbar: 56px;
+  --tnx-layout-max: 1440px;
+  --tnx-z-topbar: 100;
+  --tnx-z-modal: 9500;
+  --tnx-z-fullscreen-graph: 99999;
+  --tnx-z-inspector: 100011;
+  --tnx-z-fullscreen-toolbar: 100012;
+
+  --tnx-graph-bg: #0b1220;
+  --tnx-graph-grid: #334155;
+  --tnx-graph-edge: #64748b;
+  --tnx-graph-edge-hypothesis: #f59e0b;
+  --tnx-graph-edge-confirmed: #14b8a6;
+
+  --tnx-chart-1: #14b8a6;
+  --tnx-chart-2: #38bdf8;
+  --tnx-chart-3: #8b5cf6;
+  --tnx-chart-4: #f59e0b;
+  --tnx-chart-5: #ef4444;
+  --tnx-chart-6: #10b981;
+
   /* Clean White + True Translucent Glassmorphism (Default Desktop Theme) */
   --bg-canvas: #f8fafc;
   --bg-surface: rgba(255, 255, 255, 0.62);
