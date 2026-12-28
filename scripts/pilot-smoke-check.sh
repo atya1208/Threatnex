@@ -12,9 +12,9 @@ BASE_URL="${BASE_URL%/}"
 
 echo "[smoke] Target: ${BASE_URL}"
 
-health_code="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/api/v1/health")"
-echo "[smoke] GET /api/v1/health -> HTTP ${health_code}"
-[[ "$health_code" == "200" ]] || { echo "[ERROR] Expected 200 from /api/v1/health" >&2; exit 1; }
+health_code="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/health")"
+echo "[smoke] GET /health -> HTTP ${health_code}"
+[[ "$health_code" == "200" ]] || { echo "[ERROR] Expected 200 from /health" >&2; exit 1; }
 
 spa_code="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/")"
 echo "[smoke] GET / -> HTTP ${spa_code}"
