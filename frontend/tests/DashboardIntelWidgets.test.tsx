@@ -64,4 +64,12 @@ describe("Dashboard intel widgets & About THREATNEX overview", () => {
     expect(screen.getByText("4. More Than a Feed Reader")).toBeInTheDocument();
     expect(screen.getByText("5. Security, RBAC & Private AI")).toBeInTheDocument();
   });
+
+  it("supports workbench sub-view rendering with reportId prop", async () => {
+    const { WorkbenchView } = await import("../src/features/reports/WorkbenchView");
+    render(<WorkbenchView initialSubView="report" reportId="TNX-RPT-42" />);
+    expect(screen.getByText(/Report TNX-RPT-42/i)).toBeInTheDocument();
+    const defanged = screen.getByTestId("defanged-ioc");
+    expect(defanged.closest("a")).toBeNull();
+  });
 });

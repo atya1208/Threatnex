@@ -17,7 +17,10 @@ import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/St
 import { getFrontendEnv } from "../../lib/env";
 import { extractSafeApiError } from "../../lib/errorSafety";
 import type { AuthUser } from "../auth/types";
+import { IntelFilterBar, type IntelFilterScope } from "./IntelFilterBar";
+import { SwitchableChartCard } from "./SwitchableChartCard";
 import { ThreatWorldMap, type MapThreatItem } from "./ThreatWorldMap";
+import { TodayBriefCard } from "./TodayBriefCard";
 
 interface DashboardSummary {
   kpis: {
@@ -156,6 +159,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   const [priorityQueue, setPriorityQueue] = useState<MapThreatItem[]>([]);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [dashTab, setDashTab] = useState<"overview" | "heatmap">("overview");
+  const [intelFilter, setIntelFilter] = useState<IntelFilterScope>("all");
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -1092,6 +1096,36 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
             );
           })()}
         </>
+      )}
+
+      {currentUser && data && (
+        <div
+          style={{
+            display: "grid",
+            gap: "var(--tnx-space-4, 1rem)",
+            marginTop: "var(--tnx-space-4, 1rem)",
+          }}
+        >
+          <IntelFilterBar value={intelFilter} onChange={setIntelFilter} />
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+              gap: "var(--tnx-space-4, 1rem)",
+            }}
+          >
+            <TodayBriefCard
+              delta24h={data.kpis.total_intel_items}
+              indiaHighAlerts={data.kpis.total_certin_advisories}
+              watchlistHits={priorityQueue.length}
+              chips={priorityQueue.slice(0, 3).map((item) => ({
+                kind: item.entity_type === "ioc" ? "ioc" : "advisory",
+                label: item.title,
+              }))}
+            />
+            <SwitchableChartCard baseTotal={Math.max(1, data.kpis.total_intel_items)} />
+          </div>
+        </div>
       )}
 
       {/* On-Demand Slide-Over Drawer: Audit Events & System Schema Status */}

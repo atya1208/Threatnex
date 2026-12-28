@@ -151,6 +151,9 @@ const TopicRecommenderView = lazy(() =>
 const ReportsView = lazy(() =>
   import("../features/reports/ReportsView").then((m) => ({ default: m.ReportsView }))
 );
+const WorkbenchView = lazy(() =>
+  import("../features/reports/WorkbenchView").then((m) => ({ default: m.WorkbenchView }))
+);
 const RiskAssessmentView = lazy(() =>
   import("../features/risk-assessment/RiskAssessmentView").then((m) => ({
     default: m.RiskAssessmentView,
@@ -224,6 +227,7 @@ type RouteId =
   | "assets"
   | "handovers"
   | "reports"
+  | "workbench"
   | "schema"
   | "auth"
   | "users"
@@ -544,7 +548,26 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-const ROUTE_IDS = new Set<string>([...NAV_ITEMS.map((item) => item.id), "about"]);
+const ROUTE_IDS = new Set<string>([...NAV_ITEMS.map((item) => item.id), "about", "workbench"]);
+
+function parseWorkbenchSubViewFromHash(): {
+  subView: "library" | "new" | "drafts" | "templates" | "report" | "exports";
+  reportId: string | null;
+} {
+  const raw = globalThis.location.hash.replace(/^#\/?/, "").split("?")[0].trim();
+  const parts = raw.split("/").filter(Boolean);
+  if (parts[0]?.toLowerCase() !== "workbench") {
+    return { subView: "library", reportId: null };
+  }
+  const seg = parts[1]?.toLowerCase();
+  if (seg === "reports" && parts[2]) {
+    return { subView: "report", reportId: parts[2] };
+  }
+  if (seg === "new" || seg === "drafts" || seg === "templates" || seg === "exports") {
+    return { subView: seg, reportId: null };
+  }
+  return { subView: "library", reportId: null };
+}
 
 function getInitialTheme(): ThemeMode {
   try {
@@ -564,6 +587,9 @@ function parseRouteFromHash(): RouteId {
     .split("?")[0]
     .trim()
     .toLowerCase();
+  if (raw === "workbench" || raw.startsWith("workbench/")) {
+    return "workbench";
+  }
   if (ROUTE_IDS.has(raw)) {
     return raw as RouteId;
   }
@@ -1334,6 +1360,15 @@ export function App() {
                   <ReportsView currentUser={currentUser} csrfToken={csrfToken} />
                 ) : (
                   renderProtectedNotice("Report Studio")
+                ))}
+              {route === "workbench" &&
+                (currentUser ? (
+                  (() => {
+                    const wb = parseWorkbenchSubViewFromHash();
+                    return <WorkbenchView initialSubView={wb.subView} reportId={wb.reportId} />;
+                  })()
+                ) : (
+                  renderProtectedNotice("Report Workbench")
                 ))}
               {route === "schema" && <SchemaInspectorPanel />}
               {route === "auth" && <div className="auth-hero-stage"><CyberIris3D /><AuthPanel onAuthChange={handleAuthChange} /></div>}
