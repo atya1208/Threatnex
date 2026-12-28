@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0",
-  "note": "Merged repo-existing catalogs (source_catalog_v2 92 + sources_catalog_60 + enrichment/pivot registries). Ready to append external 9-category hunting catalog without breaking IDs.",
-  "total": 149,
+  "note": "Merged repo-existing catalogs (source_catalog_v2 92 + sources_catalog_60 + enrichment/pivot registries) plus 9-category hunting & enrichment entries (INTEL-V2-150..158).",
+  "total": 158,
   "items": [
     {
       "id": "INTEL-V2-001",
@@ -3263,6 +3263,213 @@
       "pii_prohibited": false,
       "origin_sources": [
         "hunting_pivot_rules"
+      ]
+    },
+    {
+      "id": "INTEL-V2-150",
+      "canonical_key": "k:hypothesisdrivenhuntingplaybooks",
+      "name": "SigmaHQ Detection Rules (Hypothesis Hunting)",
+      "url": "https://sigmahq.io/",
+      "tiers": [],
+      "hunting_categories": [
+        1
+      ],
+      "capabilities": [
+        "detection_rules",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "repo_sync",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
+      ]
+    },
+    {
+      "id": "INTEL-V2-151",
+      "canonical_key": "k:behavioralpivotsyara",
+      "name": "YARA-Rules Community (Behavioral Pivots)",
+      "url": "https://github.com/Yara-Rules/rules",
+      "tiers": [],
+      "hunting_categories": [
+        2
+      ],
+      "capabilities": [
+        "detection_rules",
+        "sandbox"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "repo_sync",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
+      ]
+    },
+    {
+      "id": "INTEL-V2-152",
+      "canonical_key": "k:lolbasproject",
+      "name": "LOLBAS Project (Windows LOLBins)",
+      "url": "https://lolbas-project.github.io/",
+      "tiers": [],
+      "hunting_categories": [
+        3
+      ],
+      "capabilities": [
+        "detection_rules",
+        "ttp_graph"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "repo_sync",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
+      ]
+    },
+    {
+      "id": "INTEL-V2-153",
+      "canonical_key": "k:c2infrastructurepivoting",
+      "name": "Validin Community (C2 Infrastructure Pivoting)",
+      "url": "https://www.validin.com/",
+      "tiers": [],
+      "hunting_categories": [
+        4
+      ],
+      "capabilities": [
+        "passive_dns",
+        "exposure",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "api_gated_enrichment",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
+      ]
+    },
+    {
+      "id": "INTEL-V2-154",
+      "canonical_key": "k:passivednsrdapbgp",
+      "name": "Hurricane Electric BGP Toolkit (Passive DNS/ASN)",
+      "url": "https://bgp.he.net/",
+      "tiers": [],
+      "hunting_categories": [
+        5
+      ],
+      "capabilities": [
+        "passive_dns",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "enrichment_only",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
+      ]
+    },
+    {
+      "id": "INTEL-V2-155",
+      "canonical_key": "k:hashsandboxcorrelation",
+      "name": "Hybrid Analysis Sandbox (Hash Correlation)",
+      "url": "https://www.hybrid-analysis.com/",
+      "tiers": [],
+      "hunting_categories": [
+        6
+      ],
+      "capabilities": [
+        "sandbox",
+        "ioc_enrichment"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "api_gated_enrichment",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
+      ]
+    },
+    {
+      "id": "INTEL-V2-156",
+      "canonical_key": "k:vulnexploitchain",
+      "name": "Nuclei Templates (Exploit-Chain Enrichment)",
+      "url": "https://github.com/projectdiscovery/nuclei-templates",
+      "tiers": [],
+      "hunting_categories": [
+        7
+      ],
+      "capabilities": [
+        "exploit_intel",
+        "detection_rules"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "repo_sync",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
+      ]
+    },
+    {
+      "id": "INTEL-V2-157",
+      "canonical_key": "k:regionalindiaadjacent",
+      "name": "APCERT Regional Advisory Portal (India-Adjacent)",
+      "url": "https://www.apcert.org/",
+      "tiers": [],
+      "hunting_categories": [
+        8
+      ],
+      "capabilities": [
+        "action_feed"
+      ],
+      "region_scope": "regional",
+      "region_tag": "apac",
+      "ingestion_mode": "manual_or_api_gated",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
+      ]
+    },
+    {
+      "id": "INTEL-V2-158",
+      "canonical_key": "k:attacktechniquevalidation",
+      "name": "Atomic Red Team (ATT&CK Technique Validation)",
+      "url": "https://atomicredteam.io/",
+      "tiers": [],
+      "hunting_categories": [
+        9
+      ],
+      "capabilities": [
+        "ttp_graph",
+        "detection_rules"
+      ],
+      "region_scope": "global",
+      "region_tag": "global",
+      "ingestion_mode": "repo_sync",
+      "cache_ttl_seconds": 86400,
+      "raw_ttl_hours": null,
+      "pii_prohibited": false,
+      "origin_sources": [
+        "hunting_categories_9"
       ]
     }
   ]

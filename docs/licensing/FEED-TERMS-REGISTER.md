@@ -2,7 +2,7 @@
 
 Aligned with:
 - [source_catalog_v2.json](../../backend/app/data/source_catalog_v2.json) (**92** entries across Tiers 1–6)
-- [intel_catalog_v2.json](../../backend/app/data/intel_catalog_v2.json) (**149** deduplicated entries merged across repo catalogs & registries)
+- [intel_catalog_v2.json](../../backend/app/data/intel_catalog_v2.json) (**158** deduplicated entries merged across repo catalogs, registries & 9 hunting/enrichment categories)
 
 ---
 
