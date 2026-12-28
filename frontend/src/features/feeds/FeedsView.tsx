@@ -1003,8 +1003,9 @@ export function FeedsView({ currentUser, csrfToken }: FeedsViewProps) {
                 type="button"
                 className="btn-neon btn-neon-violet"
                 onClick={() => {
+                  const seedId = encodeURIComponent(selectedItem.id);
                   setSelectedItem(null);
-                  window.location.hash = "#/hunting-room";
+                  window.location.hash = `#/hunting-room?seed_type=intel_item&seed_id=${seedId}`;
                 }}
               >
                 Investigate in Hunting Room

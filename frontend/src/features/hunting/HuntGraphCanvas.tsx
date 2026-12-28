@@ -439,6 +439,8 @@ export function HuntGraphCanvas({
       >
         <div
           style={{
+            position: "relative",
+            zIndex: 100012,
             height: "56px",
             flexShrink: 0,
             display: "flex",

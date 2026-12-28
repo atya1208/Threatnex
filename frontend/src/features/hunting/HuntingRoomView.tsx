@@ -1169,13 +1169,13 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
         createPortal(
           <div
             className="slide-drawer-backdrop"
-            style={{ zIndex: 9600 }}
+            style={{ zIndex: 100010, top: "64px" }}
             onClick={() => setInspectorOpen(false)}
             role="presentation"
           >
             <aside
               className="slide-drawer-panel bento-drawer"
-              style={{ zIndex: 9601, top: "64px", maxHeight: "calc(100vh - 64px)" }}
+              style={{ zIndex: 100011, top: "64px", maxHeight: "calc(100vh - 64px)" }}
               role="dialog"
               aria-modal="true"
               aria-label="Node Inspector drawer"
@@ -1201,6 +1201,8 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                 <div className="flag-row">
                   <span className="tiny-pill">{formatEventLabel(selectedNode.node_type)}</span>
                   <EpistemicBadge label={selectedNode.epistemic_label} />
+                  <span className="tiny-pill">Confidence: {selectedNode.confidence}%</span>
+                  <span className="tiny-pill">Case Severity: {detail.priority.toUpperCase()}</span>
                 </div>
                 <div className="revision-desc">
                   <strong>{selectedNode.label}</strong>
@@ -1215,6 +1217,59 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                   Source: {selectedNode.source_name} · conf {selectedNode.confidence}% ·{" "}
                   {formatAnalystTimestamp(selectedNode.collected_at)}
                 </div>
+                {(() => {
+                  const connectedEdges = detail.edges.filter(
+                    (edge) =>
+                      edge.source_node_id === selectedNode.id ||
+                      edge.target_node_id === selectedNode.id
+                  );
+                  if (connectedEdges.length === 0) return null;
+                  return (
+                    <div className="masked-url-box" aria-label="Evidence-backed relationships">
+                      <span className="masked-label">
+                        Relationships ({connectedEdges.length})
+                      </span>
+                      <div style={{ display: "grid", gap: "0.35rem", marginTop: "0.35rem" }}>
+                        {connectedEdges.map((edge) => {
+                          const isOut = edge.source_node_id === selectedNode.id;
+                          const peerId = isOut ? edge.target_node_id : edge.source_node_id;
+                          const peer = detail.nodes.find((n) => n.id === peerId);
+                          return (
+                            <div
+                              key={edge.id}
+                              style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: "0.35rem",
+                                alignItems: "center",
+                                fontSize: "0.78rem",
+                              }}
+                            >
+                              <span className="tiny-pill">
+                                {isOut ? "→" : "←"} {edge.relation_type}
+                              </span>
+                              <span>{peer?.label ?? peerId.slice(0, 8)}</span>
+                              <EpistemicBadge label={edge.epistemic_label} />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+                {detail.evidence.length > 0 && (
+                  <div className="masked-url-box" aria-label="Case evidence summary">
+                    <span className="masked-label">Evidence ({detail.evidence.length})</span>
+                    <div style={{ display: "grid", gap: "0.35rem", marginTop: "0.35rem" }}>
+                      {detail.evidence.slice(0, 4).map((ev) => (
+                        <div key={ev.id} className="revision-meta" style={{ fontSize: "0.76rem" }}>
+                          <strong>{ev.title}</strong> · {ev.source_name} · conf {ev.confidence}% ·{" "}
+                          {formatAnalystTimestamp(ev.observed_at ?? ev.collected_at)}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {safeExternalUrl(selectedNode.reference_url) && (
                   <a
                     href={safeExternalUrl(selectedNode.reference_url) ?? "#"}
@@ -1226,7 +1281,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                   </a>
                 )}
                 {canManage && (
-                  <div className="action-row">
+                  <div className="action-row" style={{ flexWrap: "wrap" }}>
                     <button
                       type="button"
                       className="btn-neon btn-neon-cyan"
@@ -1242,6 +1297,20 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                     >
                       {pivotFormOpen ? "Hide Pivot Form" : "+ Add Pivot"}
                     </button>
+                    <a
+                      href="#/reports"
+                      className="btn-neon btn-neon-emerald"
+                      onClick={() => setInspectorOpen(false)}
+                    >
+                      Promote to Report Draft
+                    </a>
+                    <a
+                      href="#/assets"
+                      className="btn-neon btn-neon-violet"
+                      onClick={() => setInspectorOpen(false)}
+                    >
+                      Open Watchlist
+                    </a>
                   </div>
                 )}
               </>
