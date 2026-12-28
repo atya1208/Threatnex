@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { EpistemicBadge, TlpBadge } from "../../components/ui/Badge";
+import { EpistemicBadge, StatusBadge, TlpBadge } from "../../components/ui/Badge";
 import { IconClose } from "../../components/ui/Icons";
 import { EmptyState, ErrorBanner } from "../../components/ui/StateViews";
 import { getFrontendEnv } from "../../lib/env";
@@ -9,6 +9,11 @@ import { formatAnalystTimestamp, formatEventLabel } from "../../lib/timeFormat";
 import type { AuthUser } from "../auth/types";
 import { CyberChefLitePanel } from "./CyberChefLitePanel";
 import { HuntGraphCanvas, type GraphEdge, type GraphNode } from "./HuntGraphCanvas";
+import {
+  HUNT_WORKFLOW_STAGES,
+  isAdjacentStageTransition,
+  isDefangedIndicator,
+} from "./huntWorkflowContract";
 
 interface HuntNodeDetail extends GraphNode {
   node_key: string;
@@ -881,6 +886,56 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
           {/* Primary Full-Width Relationship Graph Stage */}
           <div style={{ width: "100%" }}>
             {detail ? (
+              <>
+                <div
+                  aria-label="10-stage hunt workflow contract"
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "0.35rem",
+                    alignItems: "center",
+                    marginBottom: "0.6rem",
+                    padding: "0.5rem 0.65rem",
+                    borderRadius: "var(--tnx-radius-md, 8px)",
+                    border: "1px solid var(--tnx-border-default, #334155)",
+                  }}
+                >
+                  {HUNT_WORKFLOW_STAGES.map((stage, idx) => {
+                    const isCurrent =
+                      detail.status === "closed"
+                        ? stage === "closure_and_retrospective"
+                        : stage === "pivot_and_correlation";
+                    const currentStage =
+                      detail.status === "closed"
+                        ? "closure_and_retrospective"
+                        : "pivot_and_correlation";
+                    const eligibleNext = isAdjacentStageTransition(currentStage, stage);
+                    return (
+                      <span
+                        key={stage}
+                        className="tiny-pill"
+                        data-workflow-stage={stage}
+                        title={
+                          stage === "closure_and_retrospective"
+                            ? "Requires admin/super_admin approval"
+                            : eligibleNext
+                              ? "Adjacent transition eligible"
+                              : "Sequential stage"
+                        }
+                        style={{
+                          fontWeight: isCurrent ? 700 : 400,
+                          opacity: isCurrent || eligibleNext ? 1 : 0.7,
+                        }}
+                      >
+                        {idx + 1}. {stage.replace(/_/g, " ")}
+                        {isCurrent ? " •" : ""}
+                      </span>
+                    );
+                  })}
+                  {!canManage && (
+                    <span className="tiny-pill">Read-only (viewer)</span>
+                  )}
+                </div>
               <HuntGraphCanvas
                 nodes={detail.nodes}
                 edges={detail.edges}
@@ -897,6 +952,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                     : undefined
                 }
               />
+              </>
             ) : (
               <EmptyState
                 title="Select or open a hunt case"
@@ -1203,6 +1259,30 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                   <EpistemicBadge label={selectedNode.epistemic_label} />
                   <span className="tiny-pill">Confidence: {selectedNode.confidence}%</span>
                   <span className="tiny-pill">Case Severity: {detail.priority.toUpperCase()}</span>
+                  <StatusBadge
+                    label={
+                      selectedNode.source_name?.trim() && selectedNode.collected_at
+                        ? "Provenance Verified"
+                        : "Unverified"
+                    }
+                    tone={
+                      selectedNode.source_name?.trim() && selectedNode.collected_at
+                        ? "ok"
+                        : "warn"
+                    }
+                  />
+                  <StatusBadge
+                    label={
+                      isDefangedIndicator(selectedNode.defanged_value ?? selectedNode.label)
+                        ? "Defanged OK"
+                        : "Raw URL Blocked"
+                    }
+                    tone={
+                      isDefangedIndicator(selectedNode.defanged_value ?? selectedNode.label)
+                        ? "ok"
+                        : "error"
+                    }
+                  />
                 </div>
                 <div className="revision-desc">
                   <strong>{selectedNode.label}</strong>

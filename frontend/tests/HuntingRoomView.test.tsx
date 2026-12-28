@@ -169,11 +169,15 @@ describe("P3 HuntingRoomView", () => {
 
     // Open Node Inspector drawer by clicking the IOC node in the graph
     fireEvent.click(await screen.findByRole("button", { name: /beacon/i }));
+    expect(screen.getByLabelText("10-stage hunt workflow contract")).toBeInTheDocument();
+    expect(screen.getByText(/1\. hypothesis framing/i)).toBeInTheDocument();
 
     // Inspector shows non-clickable defanged IOC (no anchor wrapping the indicator)
     await waitFor(() => {
       expect(screen.getByText("Defanged Indicator")).toBeInTheDocument();
     });
+    expect(screen.getByText("Provenance Verified")).toBeInTheDocument();
+    expect(screen.getByText("Defanged OK")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /beacon/i })).not.toBeInTheDocument();
 
     // Dashed hypothesis edge rendered in native SVG
