@@ -30,6 +30,7 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -359,6 +360,30 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
                   </button>
                 </div>
               </label>
+            </div>
+            <div className="action-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.4rem",
+                  fontSize: "0.82rem",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={rememberDevice}
+                  onChange={(e) => setRememberDevice(e.target.checked)}
+                />
+                <span>Remember this device (server session only)</span>
+              </label>
+              <a
+                href="#/about"
+                className="revision-meta"
+                style={{ fontSize: "0.82rem", textDecoration: "underline" }}
+              >
+                Need access? Contact Admin
+              </a>
             </div>
             <div className="action-row">
               <button type="submit" className="action-btn" disabled={submitting}>
