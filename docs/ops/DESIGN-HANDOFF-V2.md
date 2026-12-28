@@ -9,7 +9,7 @@ Database / Security Baseline: **77 PostgreSQL tables**, **74 `FORCE RLS` policie
 
 - Source of truth: [tokens.json](../../frontend/src/styles/tokens.json) and `--tnx-*` `:root` variables in [tokens.css](../../frontend/src/styles/tokens.css).
 - Drift check verified: **0** occurrences of `bg-slate-925` or raw `:entity[...]` artifacts across `frontend/src/`.
-- Shared primitives: [LayoutPrimitives.tsx](../../frontend/src/components/ui/LayoutPrimitives.tsx) (`PageHeader`, `Card`, `KpiCard`, `SeverityBadge` for `Low | Moderate | High | Critical`).
+- Shared primitives: [LayoutPrimitives.tsx](../../frontend/src/components/ui/LayoutPrimitives.tsx) (`PageHeader`, `Card`, `KpiCard`, `SeverityBadge` for `Low | Moderate | High | Critical`), plus [SectionTabs.tsx](../../frontend/src/components/ui/SectionTabs.tsx), [FilterBar.tsx](../../frontend/src/components/ui/FilterBar.tsx), [DataTable.tsx](../../frontend/src/components/ui/DataTable.tsx), [EmptyState.tsx](../../frontend/src/components/ui/EmptyState.tsx) (re-exporting `StateViews.tsx`), [StatusBadge.tsx](../../frontend/src/components/ui/StatusBadge.tsx) (re-exporting `Badge.tsx`), [ConfidenceBadge.tsx](../../frontend/src/components/ui/ConfidenceBadge.tsx) (non-color-only symbol prefix), and [EntityPill.tsx](../../frontend/src/components/ui/EntityPill.tsx) (non-clickable auto-defanged IOC display).
 
 ---
 
