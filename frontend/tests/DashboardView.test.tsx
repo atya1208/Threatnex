@@ -139,6 +139,11 @@ describe("M06 Bento DashboardView", () => {
     expect(screen.getByText("Activity Heatmap Matrix")).toBeInTheDocument();
     expect(screen.getByText("Milestones & Readiness")).toBeInTheDocument();
     expect(screen.getByText("Operational Timeline & Sync Swimlane")).toBeInTheDocument();
+    expect(screen.getByLabelText("Dashboard intelligence sections")).toBeInTheDocument();
+    expect(screen.getByText("Key Judgments")).toBeInTheDocument();
+    expect(screen.getByText("Top Threat Actors")).toBeInTheDocument();
+    expect(screen.getByText("Active Hunt Queue")).toBeInTheDocument();
+    expect(screen.getByText("Saved Analyst Tasks")).toBeInTheDocument();
 
     // Drawers stay closed by default
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

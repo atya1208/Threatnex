@@ -17,6 +17,7 @@ import { EmptyState, ErrorBanner, LoadingSkeleton } from "../../components/ui/St
 import { getFrontendEnv } from "../../lib/env";
 import { extractSafeApiError } from "../../lib/errorSafety";
 import type { AuthUser } from "../auth/types";
+import { DashboardSectionsGrid } from "./DashboardSectionsGrid";
 import { IntelFilterBar, type IntelFilterScope } from "./IntelFilterBar";
 import { SwitchableChartCard } from "./SwitchableChartCard";
 import { ThreatWorldMap, type MapThreatItem } from "./ThreatWorldMap";
@@ -1125,6 +1126,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
             />
             <SwitchableChartCard baseTotal={Math.max(1, data.kpis.total_intel_items)} />
           </div>
+          <DashboardSectionsGrid />
         </div>
       )}
 
