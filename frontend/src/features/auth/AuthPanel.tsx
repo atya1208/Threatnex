@@ -147,94 +147,18 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
   };
 
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-        gap: "1.25rem",
-        maxWidth: "980px",
-        margin: "0 auto",
-        alignItems: "stretch",
-      }}
-    >
-      <aside
-        aria-label="THREATNEX platform overview"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          gap: "1.25rem",
-          padding: "1.5rem",
-          borderRadius: "var(--tnx-radius-lg, 12px)",
-          background: "#0b1220",
-          color: "#f8fafc",
-          border: "1px solid rgba(148, 163, 184, 0.22)",
-          boxShadow: "0 24px 48px rgba(2, 6, 23, 0.55)",
-        }}
-      >
-        <div style={{ display: "grid", gap: "0.75rem" }}>
-          <div>
-            <strong
-              style={{
-                fontSize: "1.1rem",
-                letterSpacing: "0.08em",
-                color: "var(--tnx-brand-accent, #22d3ee)",
-              }}
-            >
-              THREATNEX
-            </strong>
-            <p
-              style={{
-                margin: "0.2rem 0 0",
-                fontSize: "0.82rem",
-                color: "var(--tnx-text-muted, #94a3b8)",
-              }}
-            >
-              Cyber threat intelligence operations platform
-            </p>
-          </div>
-          <h3 style={{ margin: "0.25rem 0 0", fontSize: "1.3rem", lineHeight: 1.35 }}>
-            Monitor, correlate, and investigate cyber threats with clarity.
-          </h3>
-          <ul
-            style={{
-              margin: 0,
-              paddingLeft: "1.15rem",
-              display: "grid",
-              gap: "0.45rem",
-              fontSize: "0.86rem",
-              color: "var(--tnx-text-secondary, #cbd5e1)",
-            }}
-          >
-            <li>Global and India-focused threat monitoring</li>
-            <li>IOC enrichment, correlation, and threat hunting</li>
-            <li>Reporting, STIX/TAXII, analytics, and local AI support</li>
-          </ul>
-        </div>
-        <p
-          style={{
-            margin: 0,
-            fontSize: "0.76rem",
-            color: "var(--tnx-text-muted, #94a3b8)",
-            borderTop: "1px solid var(--tnx-border-subtle, #1e293b)",
-            paddingTop: "0.75rem",
-          }}
-        >
-          Authorized access only. Activity may be monitored for security purposes.
-        </p>
-      </aside>
-
     <section
       className="status-card"
       aria-labelledby="auth-heading"
       style={{
         margin: 0,
-        backgroundColor: "#0f172a",
+        width: "100%",
+        background: "#0f172a",
         color: "#f8fafc",
-        border: "1px solid rgba(148, 163, 184, 0.22)",
-        boxShadow: "0 24px 48px rgba(2, 6, 23, 0.65)",
-        borderRadius: "var(--tnx-radius-lg, 12px)",
-        padding: "1.5rem",
+        border: "1px solid rgba(148, 163, 184, 0.24)",
+        boxShadow: "0 24px 48px rgba(2, 6, 23, 0.72)",
+        borderRadius: "16px",
+        padding: "28px",
       }}
     >
       <div className="status-header">
@@ -379,9 +303,9 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
               <label className="form-field">
                 <span>Username or Email</span>
                 <input
-                  type="email"
+                  type="text"
                   className="filter-input"
-                  autoComplete="email"
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -418,9 +342,9 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
               <label className="form-field">
                 <span>Username or Email</span>
                 <input
-                  type="email"
+                  type="text"
                   className="filter-input"
-                  autoComplete="email"
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -492,6 +416,5 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
         THREATNEX v2.0.1 &bull; Authorized users only
       </footer>
     </section>
-    </div>
   );
 }

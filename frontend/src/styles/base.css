@@ -3689,3 +3689,98 @@ input:focus, select:focus, textarea:focus {
   flex-wrap: wrap;
   gap: 1rem;
 }
+
+/* Full-Viewport Zero-Scroll Split Login Shell */
+.auth-fullscreen-shell {
+  position: relative;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(380px, 480px) 1fr;
+  background: #020817;
+  color: #f8fafc;
+}
+
+.auth-split-left {
+  position: relative;
+  z-index: 2;
+  padding: 32px 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  min-width: 0;
+  max-height: 100vh;
+  background: #020817;
+}
+
+.auth-split-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auth-split-brand strong {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #22d3ee;
+}
+
+.auth-split-brand span {
+  font-size: 0.82rem;
+  color: #94a3b8;
+}
+
+.auth-split-right {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, rgba(14, 116, 144, 0.22) 0%, #020817 68%);
+}
+
+.auth-split-right > .cyber-iris-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.auth-globe-wordmark {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  font-size: clamp(1.35rem, 2.2vw, 2.15rem);
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #e0f2fe;
+  text-shadow:
+    0 0 18px rgba(34, 211, 238, 0.85),
+    0 0 42px rgba(56, 189, 248, 0.45);
+}
+
+@media (max-width: 900px) {
+  .auth-fullscreen-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .auth-split-left {
+    padding: 24px 20px;
+    max-height: none;
+  }
+
+  .auth-split-right {
+    min-height: 260px;
+  }
+}

@@ -112,12 +112,15 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     expect(analysisTrigger).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: /MITRE ATT&CK/i })).toBeNull();
 
-    // Go to Sign In button opens full-screen AuthPanel with NO sidebar or authenticated topbar
+    // Go to Sign In button opens full-viewport split AuthPanel with NO sidebar or authenticated topbar
     fireEvent.click(screen.getByRole("button", { name: "Go to Sign In" }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Sign in to THREATNEX" })).toBeInTheDocument();
     });
-    expect(screen.getByTestId("auth-fullscreen-shell")).toBeInTheDocument();
+    const shell = screen.getByTestId("auth-fullscreen-shell");
+    expect(shell).toHaveClass("auth-fullscreen-shell");
+    expect(screen.getByTestId("cyber-iris-mock")).toBeInTheDocument();
+    expect(screen.getByTestId("auth-globe-wordmark")).toHaveTextContent("THREATNEX");
     expect(screen.queryByRole("navigation", { name: "Module navigation" })).toBeNull();
     expect(screen.getByText("Cyber Threat Intelligence Operations Platform")).toBeInTheDocument();
 

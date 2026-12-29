@@ -854,48 +854,21 @@ export function App() {
     return (
       <div
         data-testid="auth-fullscreen-shell"
-        style={{
-          position: "relative",
-          minHeight: "100vh",
-          width: "100%",
-          overflow: "hidden",
-          background: "#020617",
-          color: "#f8fafc",
-          display: "flex",
-          flexDirection: "column",
-        }}
+        className="auth-fullscreen-shell"
       >
-        <CyberIris3D />
-        <header
-          style={{
-            position: "relative",
-            zIndex: 2,
-            padding: "1.25rem 2rem",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.15rem",
-          }}
-        >
-          <strong style={{ fontSize: "1.05rem", letterSpacing: "0.1em", color: "#22d3ee" }}>
-            THREATNEX
-          </strong>
-          <span style={{ fontSize: "0.78rem", color: "#94a3b8" }}>
-            Cyber Threat Intelligence Operations Platform
-          </span>
-        </header>
-        <main
-          style={{
-            position: "relative",
-            zIndex: 2,
-            flex: 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "1rem 1.5rem 2.5rem",
-          }}
-        >
+        <div className="auth-split-left">
+          <header className="auth-split-brand">
+            <strong>THREATNEX</strong>
+            <span>Cyber Threat Intelligence Operations Platform</span>
+          </header>
           <AuthPanel onAuthChange={handleAuthChange} />
-        </main>
+        </div>
+        <div className="auth-split-right" aria-hidden="true">
+          <CyberIris3D centered />
+          <div className="auth-globe-wordmark" data-testid="auth-globe-wordmark">
+            THREATNEX
+          </div>
+        </div>
       </div>
     );
   }

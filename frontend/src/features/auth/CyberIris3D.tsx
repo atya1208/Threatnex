@@ -20,7 +20,7 @@ function createGlowTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
-export function CyberIris3D() {
+export function CyberIris3D({ centered = false }: { centered?: boolean } = {}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export function CyberIris3D() {
 
     const glowTex = createGlowTexture();
     const irisGroup = new THREE.Group();
-    irisGroup.position.x = width > 900 ? 2.35 : 0;
+    irisGroup.position.x = centered ? 0 : width > 900 ? 2.35 : 0;
     irisGroup.rotation.x = 0.36;
     irisGroup.rotation.y = -0.18;
     scene.add(irisGroup);
@@ -199,7 +199,7 @@ export function CyberIris3D() {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      irisGroup.position.x = w > 900 ? 2.35 : 0;
+      irisGroup.position.x = centered ? 0 : w > 900 ? 2.35 : 0;
     };
     globalThis.addEventListener("resize", onResize);
 
@@ -242,7 +242,7 @@ export function CyberIris3D() {
         container.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [centered]);
 
   return <div ref={containerRef} className="cyber-iris-canvas" aria-hidden="true" />;
 }

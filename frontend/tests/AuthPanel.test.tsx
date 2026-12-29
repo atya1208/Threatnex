@@ -159,7 +159,7 @@ describe("THREATNEX M03 AuthPanel", () => {
     });
   });
 
-  it("renders 2-panel enterprise copy, password toggle, zero signup link, and zero drift", async () => {
+  it("renders single opaque login card, text username/email input, password toggle, zero signup link, and zero drift", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       mockJsonResponse({
         configured: true,
@@ -176,11 +176,17 @@ describe("THREATNEX M03 AuthPanel", () => {
     });
 
     expect(
-      screen.getByText("Monitor, correlate, and investigate cyber threats with clarity.")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Global and India-focused threat monitoring")
-    ).toBeInTheDocument();
+      screen.queryByText("Monitor, correlate, and investigate cyber threats with clarity.")
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: /platform overview/i })).not.toBeInTheDocument();
+
+    const card = screen.getByRole("region", { name: "Sign in to THREATNEX" });
+    expect(card).toHaveStyle({ background: "#0f172a", borderRadius: "16px", padding: "28px" });
+
+    const userInput = screen.getByLabelText("Username or Email") as HTMLInputElement;
+    expect(userInput.type).toBe("text");
+    expect(screen.getByLabelText("Remember this device")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Contact administrator" })).toBeInTheDocument();
     expect(screen.getByText(/THREATNEX v2\.0\.1/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /sign up|register/i })).not.toBeInTheDocument();
     expect(container.innerHTML).not.toContain("bg-slate-925");
