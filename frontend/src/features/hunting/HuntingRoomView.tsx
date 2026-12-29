@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createPortal } from "react-dom";
+import { Crosshair } from "lucide-react";
 import { EpistemicBadge, StatusBadge, TlpBadge } from "../../components/ui/Badge";
 import { IconClose } from "../../components/ui/Icons";
 import { EmptyState, ErrorBanner } from "../../components/ui/StateViews";
@@ -113,6 +114,66 @@ function parseSeedFromHash(): { seedType: string; seedId: string } {
   return { seedType: params.get("seed_type") || "", seedId: params.get("seed_id") || "" };
 }
 
+const BACKEND_RELATION_TYPES = new Set([
+  "resolves_to",
+  "hosted_in_asn",
+  "uses_certificate",
+  "shares_certificate",
+  "attributed_to",
+  "delivers",
+  "part_of_campaign",
+  "exploits_cve",
+  "references",
+  "co_occurs_with",
+  "analyst_hypothesis",
+]);
+
+function toBackendRelationType(edge: string): string {
+  const normalized = edge.trim().toLowerCase();
+  if (BACKEND_RELATION_TYPES.has(normalized)) return normalized;
+  const aliasMap: Record<string, string> = {
+    shares_certificate_with: "shares_certificate",
+    linked_to_cve: "exploits_cve",
+    exploits: "exploits_cve",
+    seen_in_campaign: "part_of_campaign",
+    references_source: "references",
+    drops: "delivers",
+    downloads_from: "delivers",
+    uses_malware: "delivers",
+    hosts: "hosted_in_asn",
+    shares_asn_with: "hosted_in_asn",
+    shares_nameserver_with: "co_occurs_with",
+    communicates_with: "co_occurs_with",
+    redirects_to: "co_occurs_with",
+    beacon_to: "co_occurs_with",
+  };
+  return aliasMap[normalized] ?? "analyst_hypothesis";
+}
+
+function formatFastApiError(body: unknown, status: number, fallback: string): string {
+  if (body && typeof body === "object") {
+    const rec = body as { detail?: unknown; error?: { message?: string } };
+    if (Array.isArray(rec.detail) && rec.detail.length > 0) {
+      const parts = rec.detail.map((item) => {
+        if (item && typeof item === "object") {
+          const entry = item as { loc?: unknown[]; msg?: string };
+          const loc = Array.isArray(entry.loc) ? entry.loc.filter((p) => p !== "body").join(".") : "";
+          return loc ? `${loc}: ${entry.msg ?? "invalid"}` : (entry.msg ?? "invalid");
+        }
+        return String(item);
+      });
+      return `${fallback} (HTTP ${status}): ${parts.join("; ")}`;
+    }
+    if (typeof rec.detail === "string" && rec.detail.trim()) {
+      return `${fallback} (HTTP ${status}): ${rec.detail}`;
+    }
+    if (rec.error?.message) {
+      return `${fallback} (HTTP ${status}): ${rec.error.message}`;
+    }
+  }
+  return `${fallback} (HTTP ${status}).`;
+}
+
 const RELATIONSHIP_EDGES_21 = [
   "resolves_to",
   "hosts",
@@ -193,6 +254,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
 
   // Replay scrubber (M35)
   const [replayStep, setReplayStep] = useState(1);
+  const [expandedTimelineIds, setExpandedTimelineIds] = useState<string[]>([]);
 
   // Filters & Create form
   const initialSeed = parseSeedFromHash();
@@ -310,6 +372,30 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
     setInspectorOpen(true);
   };
 
+  const handleRemoveNode = (nodeId: string) => {
+    if (!detail) return;
+    const removed = detail.nodes.find((n) => n.id === nodeId);
+    const nextNodes = detail.nodes.filter((n) => n.id !== nodeId);
+    const nextEdges = detail.edges.filter(
+      (e) => e.source_node_id !== nodeId && e.target_node_id !== nodeId
+    );
+    setDetail({
+      ...detail,
+      nodes: nextNodes,
+      edges: nextEdges,
+      nodes_total: Math.max(0, detail.nodes_total - (removed ? 1 : 0)),
+    });
+    if (selectedNodeId === nodeId) {
+      setSelectedNodeId("");
+    }
+    setInspectorOpen(false);
+    setNotice(
+      removed
+        ? `Removed "${removed.label}" and its linked edges from the active graph view.`
+        : "Removed node from the active graph view."
+    );
+  };
+
   const handleCreateCase = async (e: FormEvent) => {
     e.preventDefault();
     if (!csrfToken) return;
@@ -394,6 +480,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
     setBusy(true);
     setErrorMessage(null);
     const { apiBaseUrl } = getFrontendEnv();
+    const resolvedRelation = toBackendRelationType(pivotRelation || "analyst_hypothesis");
     try {
       const resp = await globalThis.fetch(`${apiBaseUrl}/hunting/cases/${detail.id}/nodes`, {
         method: "POST",
@@ -406,10 +493,17 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
           epistemic_label: "hypothesis",
           is_manual_pivot: true,
           connect_from_node_id: selectedNodeId || null,
-          relation_type: pivotRelation || "analyst_hypothesis",
+          relation_type: resolvedRelation,
+          metadata:
+            pivotRelation && pivotRelation !== resolvedRelation
+              ? { requested_relation_type: pivotRelation }
+              : {},
         }),
       });
-      if (!resp.ok) throw new Error(`Manual pivot failed (HTTP ${resp.status}).`);
+      if (!resp.ok) {
+        const errBody: unknown = await resp.json().catch(() => null);
+        throw new Error(formatFastApiError(errBody, resp.status, "Manual pivot failed"));
+      }
       if (!isMountedRef.current) return;
       setPivotLabel("");
       setPivotFormOpen(false);
@@ -668,8 +762,28 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
       )}
       <div className="status-header" style={{ alignItems: "center" }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.6rem" }}>
-          <h2 id="hunting-heading" className="panel-title" style={{ marginRight: "0.25rem" }}>
-            Threat Hunting Room
+          <h2
+            id="hunting-heading"
+            className="panel-title"
+            style={{ marginRight: "0.25rem", display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "26px",
+                height: "26px",
+                borderRadius: "8px",
+                background: "rgba(6, 182, 212, 0.16)",
+                border: "1px solid rgba(34, 211, 238, 0.45)",
+                color: "#22d3ee",
+              }}
+            >
+              <Crosshair size={15} />
+            </span>
+            <span>Threat Hunting Room</span>
           </h2>
           {currentUser && (
             <>
@@ -901,15 +1015,18 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                   }}
                 >
                   {HUNT_WORKFLOW_STAGES.map((stage, idx) => {
-                    const isCurrent =
-                      detail.status === "closed"
-                        ? stage === "closure_and_retrospective"
-                        : stage === "pivot_and_correlation";
                     const currentStage =
                       detail.status === "closed"
                         ? "closure_and_retrospective"
                         : "pivot_and_correlation";
+                    const currentIdx = HUNT_WORKFLOW_STAGES.indexOf(currentStage);
+                    const isCurrent = stage === currentStage;
+                    const isCompleted = idx < currentIdx;
                     const eligibleNext = isAdjacentStageTransition(currentStage, stage);
+                    const label = stage
+                      .split("_")
+                      .map((w) => (w === "and" ? "&" : w.charAt(0).toUpperCase() + w.slice(1)))
+                      .join(" ");
                     return (
                       <span
                         key={stage}
@@ -922,12 +1039,31 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                               ? "Adjacent transition eligible"
                               : "Sequential stage"
                         }
-                        style={{
-                          fontWeight: isCurrent ? 700 : 400,
-                          opacity: isCurrent || eligibleNext ? 1 : 0.7,
-                        }}
+                        style={
+                          isCurrent
+                            ? {
+                                background: "rgba(6, 182, 212, 0.22)",
+                                border: "1px solid #22d3ee",
+                                color: "#ecfeff",
+                                fontWeight: 600,
+                                boxShadow: "0 0 12px rgba(34, 211, 238, 0.28)",
+                              }
+                            : isCompleted
+                              ? {
+                                  background: "rgba(16, 185, 129, 0.14)",
+                                  border: "1px solid rgba(52, 211, 153, 0.45)",
+                                  color: "#a7f3d0",
+                                  fontWeight: 500,
+                                }
+                              : {
+                                  background: "#0f172a",
+                                  border: "1px solid rgba(148, 163, 184, 0.28)",
+                                  color: "#cbd5e1",
+                                  fontWeight: 500,
+                                }
+                        }
                       >
-                        {idx + 1}. {stage.replace(/_/g, " ")}
+                        {idx + 1}. {label}
                         {isCurrent ? " •" : ""}
                       </span>
                     );
@@ -943,6 +1079,7 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                 truncated={detail.truncated}
                 selectedNodeId={selectedNodeId}
                 onSelectNode={handleSelectNode}
+                onRemoveNode={canManage ? handleRemoveNode : undefined}
                 onSeedFirstNode={
                   canManage
                     ? () => {
@@ -997,22 +1134,67 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
               {bottomTab === "timeline" && (
                 <div className="auth-form">
                   <ul className="revision-list">
-                    {detail.timeline_events.map((ev) => (
-                      <li key={ev.id} className="revision-item">
-                        <div className="revision-top">
-                          <span className="tiny-pill">Step {ev.step_number}</span>
-                          <span className="tiny-pill tiny-pill-muted">
-                            {formatEventLabel(ev.event_type)}
-                          </span>
-                          <EpistemicBadge label={ev.epistemic_label} />
-                          <span className="revision-meta">
-                            {formatAnalystTimestamp(ev.occurred_at)}
-                          </span>
-                        </div>
-                        <div className="revision-desc">{ev.title}</div>
-                        {ev.details && <div className="revision-meta">{ev.details}</div>}
-                      </li>
-                    ))}
+                    {detail.timeline_events.map((ev) => {
+                      const isExpanded = expandedTimelineIds.includes(ev.id);
+                      const hasDetails = Boolean(ev.details && ev.details.trim().length > 0);
+                      return (
+                        <li key={ev.id} className="revision-item" style={{ padding: "0.55rem 0.75rem" }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "0.5rem",
+                            }}
+                          >
+                            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.45rem", minWidth: 0 }}>
+                              <span className="tiny-pill">Step {ev.step_number}</span>
+                              <span className="revision-desc" style={{ margin: 0, fontWeight: 600 }}>
+                                {ev.title}
+                              </span>
+                              <span className="tiny-pill tiny-pill-muted">
+                                {formatEventLabel(ev.event_type)}
+                              </span>
+                              <EpistemicBadge label={ev.epistemic_label} />
+                            </div>
+                            <div style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+                              <span className="revision-meta">
+                                {formatAnalystTimestamp(ev.occurred_at)}
+                              </span>
+                              {hasDetails && (
+                                <button
+                                  type="button"
+                                  className="action-btn action-btn-secondary action-btn-compact"
+                                  aria-expanded={isExpanded}
+                                  onClick={() =>
+                                    setExpandedTimelineIds((prev) =>
+                                      prev.includes(ev.id)
+                                        ? prev.filter((id) => id !== ev.id)
+                                        : [...prev, ev.id]
+                                    )
+                                  }
+                                >
+                                  {isExpanded ? "Hide" : "Details"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {hasDetails && isExpanded && (
+                            <div
+                              className="revision-meta"
+                              style={{
+                                marginTop: "0.45rem",
+                                paddingTop: "0.4rem",
+                                borderTop: "1px solid rgba(148, 163, 184, 0.18)",
+                              }}
+                            >
+                              {ev.details}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                   {canManage && (
                     <form className="filter-row" onSubmit={(e) => void handleAddNote(e)}>
@@ -1144,22 +1326,46 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
         </>
       )}
 
-      {/* Collapsible Hunt Cases Drawer */}
-      {casesDrawerOpen && (
-        <div
-          className="slide-drawer-backdrop"
-          style={{ justifyContent: "flex-start" }}
-          onClick={() => setCasesDrawerOpen(false)}
-          role="presentation"
-        >
-          <aside
-            className="slide-drawer-panel bento-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Hunt Cases drawer"
-            style={{ borderLeft: "none", borderRight: "1px solid var(--border-strong)" }}
-            onClick={(e) => e.stopPropagation()}
+      {/* Collapsible Hunt Cases Drawer (portaled above sidebar) */}
+      {casesDrawerOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="slide-drawer-backdrop"
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 75,
+              background: "rgba(2, 6, 23, 0.72)",
+              justifyContent: "flex-start",
+            }}
+            onClick={() => setCasesDrawerOpen(false)}
+            role="presentation"
           >
+            <aside
+              className="slide-drawer-panel bento-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Hunt Cases drawer"
+              style={{
+                position: "fixed",
+                top: 0,
+                left: 0,
+                height: "100vh",
+                width: "340px",
+                maxWidth: "92vw",
+                zIndex: 80,
+                background:
+                  document.documentElement.getAttribute("data-theme") === "light"
+                    ? "#ffffff"
+                    : "var(--tnx-surface, #0f172a)",
+                opacity: 1,
+                borderLeft: "none",
+                borderRight: "1px solid var(--tnx-border, #334155)",
+                boxShadow: "12px 0 32px rgba(0, 0, 0, 0.55)",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="status-header">
               <h3 className="sub-card-title">Hunt Cases ({cases.length})</h3>
               <button
@@ -1215,23 +1421,36 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
               ))}
             </ul>
           </aside>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
-      {/* Right Slide-Over Node Inspector Drawer (portaled above app header) */}
+      {/* Right Slide-Over Node Inspector Drawer (portaled above fullscreen graph) */}
       {inspectorOpen &&
         detail &&
         typeof document !== "undefined" &&
         createPortal(
           <div
             className="slide-drawer-backdrop"
-            style={{ zIndex: 100010, top: "64px" }}
+            style={{ zIndex: 115, background: "rgba(2, 6, 23, 0.65)" }}
             onClick={() => setInspectorOpen(false)}
             role="presentation"
           >
             <aside
               className="slide-drawer-panel bento-drawer"
-              style={{ zIndex: 100011, top: "64px", maxHeight: "calc(100vh - 64px)" }}
+              style={{
+                zIndex: 120,
+                top: 0,
+                height: "100vh",
+                maxHeight: "100vh",
+                opacity: 1,
+                background:
+                  document.documentElement.getAttribute("data-theme") === "light"
+                    ? "#ffffff"
+                    : "#0f172a",
+                borderLeft: "1px solid var(--tnx-border, #334155)",
+                boxShadow: "-12px 0 32px rgba(0, 0, 0, 0.55)",
+              }}
               role="dialog"
               aria-modal="true"
               aria-label="Node Inspector drawer"
@@ -1391,6 +1610,18 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                     >
                       Open Watchlist
                     </a>
+                    <button
+                      type="button"
+                      className="action-btn action-btn-compact"
+                      style={{
+                        background: "transparent",
+                        color: "#f87171",
+                        border: "1px solid rgba(239, 68, 68, 0.55)",
+                      }}
+                      onClick={() => handleRemoveNode(selectedNode.id)}
+                    >
+                      Remove Node
+                    </button>
                   </div>
                 )}
               </>

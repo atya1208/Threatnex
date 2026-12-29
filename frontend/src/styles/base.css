@@ -2105,12 +2105,18 @@ body {
   background: var(--bg-surface-alt);
 }
 
-/* Phase 3: Hunting Room Light Dot-Grid Canvas & Centered Viewport Modal */
+/* Phase 3: Hunting Room Theme-Aware Dot-Grid Canvas & Centered Viewport Modal */
 .hunt-graph-wrap svg {
-  background-color: #f8fafc !important;
-  background-image: radial-gradient(#cbd5e1 1.1px, transparent 1.1px) !important;
-  background-size: 20px 20px !important;
+  background-color: #060d1a !important;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1.1px, transparent 1.1px) !important;
+  background-size: 22px 22px !important;
   border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+[data-theme="light"] .hunt-graph-wrap svg {
+  background-color: #ffffff !important;
+  background-image: radial-gradient(rgba(100, 116, 139, 0.18) 1.1px, transparent 1.1px) !important;
   border: 1px solid #cbd5e1;
 }
 
@@ -2195,11 +2201,19 @@ body {
 }
 
 .shell-topbar {
-  background: transparent !important;
-  border-bottom: 1px solid var(--glass-border) !important;
-  backdrop-filter: blur(10px) !important;
-  -webkit-backdrop-filter: blur(10px) !important;
+  background: var(--tnx-surface, #0b1220) !important;
+  border-bottom: 1px solid var(--glass-border, #1e293b) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   min-height: 52px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+[data-theme="light"] .shell-topbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #cbd5e1 !important;
 }
 
 .status-card,
