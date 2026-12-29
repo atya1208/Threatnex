@@ -64,5 +64,5 @@ def test_quarantined_presets_and_gov_byte_cap() -> None:
         "CVE.org",
     ):
         assert by_name[name]["source_type"] == "manual", f"{name} should be manual"
-    assert MAX_RESPONSE_BYTES == 2 * 1024 * 1024
-    assert MAX_GOV_ADVISORY_BYTES == 6 * 1024 * 1024
+    assert MAX_RESPONSE_BYTES == 10 * 1024 * 1024
+    assert MAX_GOV_ADVISORY_BYTES == 12 * 1024 * 1024
