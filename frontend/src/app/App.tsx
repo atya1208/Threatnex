@@ -270,7 +270,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Command",
     label: "Topic Recommender",
     protected: true,
-    subtitle: "Deterministic CTI leads (P4)",
+    subtitle: "Deterministic CTI leads",
     icon: IconCrosshair,
   },
   {
@@ -494,7 +494,7 @@ const NAV_ITEMS: NavItem[] = [
     group: "Reporting",
     label: "Report Studio",
     protected: true,
-    subtitle: "16 templates & DOCX/PDF/HTML (P2)",
+    subtitle: "Templates & DOCX/PDF/HTML exports",
     icon: IconWorkspace,
   },
   // System
@@ -1046,7 +1046,15 @@ export function App() {
             })}
           </nav>
 
-          <div className="sidebar-footer">
+          <div className="sidebar-footer" style={{ display: "flex", alignItems: "center", justifyContent: sidebarCollapsed ? "center" : "space-between", gap: "0.5rem" }}>
+            {!sidebarCollapsed && (
+              <span
+                className="revision-meta"
+                style={{ fontSize: "0.7rem", lineHeight: 1.25, color: "var(--tnx-text-muted, #94a3b8)" }}
+              >
+                THREATNEX v2.0.1 &bull; Authorized access only
+              </span>
+            )}
             <button
               type="button"
               className="action-btn action-btn-secondary action-btn-compact desktop-only-btn"

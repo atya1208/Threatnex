@@ -35,15 +35,20 @@ export function TodayBriefCard({
       aria-label="Today's Intelligence Brief"
       style={{
         display: "grid",
-        gap: "0.6rem",
+        gap: "0.65rem",
+        padding: "1rem 1.15rem",
         border: "1px solid var(--tnx-border-default, #334155)",
+        borderLeft: "3px solid var(--tnx-brand-accent, #14b8a6)",
       }}
     >
-      <div className="sub-card-header">
+      <div className="sub-card-header" style={{ alignItems: "center", gap: "0.5rem" }}>
         <h3 className="sub-card-title" style={{ margin: 0 }}>
           Today&rsquo;s Intelligence Brief
         </h3>
-        <span className="tiny-pill">{tlp}</span>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+          <span className="tiny-pill tiny-pill-muted">Local Data</span>
+          <span className="tiny-pill">{tlp}</span>
+        </div>
       </div>
 
       <div className="flag-row">

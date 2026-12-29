@@ -155,7 +155,7 @@ export function DashboardHeroCharts({ kpis, onNavigate }: DashboardHeroChartsPro
             <h3 className="m-0 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
               <Activity className="h-3.5 w-3.5 text-emerald-400" /> Feed Source Health
             </h3>
-            <span className="font-mono-ioc text-[11px] text-slate-400">M11–M12</span>
+            <span className="font-mono-ioc text-[11px] text-slate-400">Live Feed</span>
           </div>
           <div className="h-48 w-full">
             <ResponsiveContainer width="100%" height="100%" minWidth={200} minHeight={170}>

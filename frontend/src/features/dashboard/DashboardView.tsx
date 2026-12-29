@@ -519,10 +519,10 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
         <div className="status-header bento-header-inner">
           <div>
             <h2 id="dashboard-heading" className="panel-title">
-              Analyst Dashboard
+              Dashboard
             </h2>
             <p className="panel-subtitle">
-              Live org-scoped CTI flow, analytics, and operational timeline. Zero simulated data.
+              Monitor priority intelligence, review developments across global and India-specific sources, and act on items requiring analyst attention.
             </p>
           </div>
           {currentUser && data && (
@@ -615,7 +615,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
             <div className="bento-card bento-glow-emerald">
               <div className="bento-card-head">
                 <h3 className="sub-card-title">Sources &amp; Feeds</h3>
-                <span className="tiny-pill tiny-pill-muted">M11–M14</span>
+                <span className="tiny-pill tiny-pill-muted">Live Feed</span>
               </div>
               <ul className="bento-source-list">
                 <li>
