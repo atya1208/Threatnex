@@ -147,15 +147,90 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
   };
 
   return (
-    <section className="status-card" aria-labelledby="auth-heading">
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+        gap: "1.25rem",
+        maxWidth: "980px",
+        margin: "0 auto",
+        alignItems: "stretch",
+      }}
+    >
+      <aside
+        aria-label="THREATNEX platform overview"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          gap: "1.25rem",
+          padding: "1.5rem",
+          borderRadius: "var(--tnx-radius-lg, 12px)",
+          background: "var(--tnx-bg-canvas, #0b1018)",
+          color: "var(--tnx-text-primary, #f8fafc)",
+          border: "1px solid var(--tnx-border-default, #334155)",
+        }}
+      >
+        <div style={{ display: "grid", gap: "0.75rem" }}>
+          <div>
+            <strong
+              style={{
+                fontSize: "1.1rem",
+                letterSpacing: "0.08em",
+                color: "var(--tnx-brand-accent, #22d3ee)",
+              }}
+            >
+              THREATNEX
+            </strong>
+            <p
+              style={{
+                margin: "0.2rem 0 0",
+                fontSize: "0.82rem",
+                color: "var(--tnx-text-muted, #94a3b8)",
+              }}
+            >
+              Cyber threat intelligence operations platform
+            </p>
+          </div>
+          <h3 style={{ margin: "0.25rem 0 0", fontSize: "1.3rem", lineHeight: 1.35 }}>
+            Monitor, correlate, and investigate cyber threats with clarity.
+          </h3>
+          <ul
+            style={{
+              margin: 0,
+              paddingLeft: "1.15rem",
+              display: "grid",
+              gap: "0.45rem",
+              fontSize: "0.86rem",
+              color: "var(--tnx-text-secondary, #cbd5e1)",
+            }}
+          >
+            <li>Global and India-focused threat monitoring</li>
+            <li>IOC enrichment, correlation, and threat hunting</li>
+            <li>Reporting, STIX/TAXII, analytics, and local AI support</li>
+          </ul>
+        </div>
+        <p
+          style={{
+            margin: 0,
+            fontSize: "0.76rem",
+            color: "var(--tnx-text-muted, #94a3b8)",
+            borderTop: "1px solid var(--tnx-border-subtle, #1e293b)",
+            paddingTop: "0.75rem",
+          }}
+        >
+          Authorized access only. Activity may be monitored for security purposes.
+        </p>
+      </aside>
+
+    <section className="status-card" aria-labelledby="auth-heading" style={{ margin: 0 }}>
       <div className="status-header">
         <div>
           <h2 id="auth-heading" className="panel-title">
-            Analyst Authentication
+            Sign in to THREATNEX
           </h2>
           <p className="panel-subtitle">
-            Cyber threat intelligence operations platform. Access your intelligence workspace
-            securely. India &amp; Global threat monitoring · Admin-provisioned accounts only.
+            Access your intelligence workspace securely.
           </p>
         </div>
 
@@ -392,6 +467,18 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
             </div>
           </form>
         )}
+      <footer
+        className="revision-meta"
+        style={{
+          marginTop: "1rem",
+          paddingTop: "0.65rem",
+          borderTop: "1px solid var(--tnx-border-subtle, #1e293b)",
+          fontSize: "0.75rem",
+        }}
+      >
+        THREATNEX v2.0.1 &bull; Authorized users only
+      </footer>
     </section>
+    </div>
   );
 }

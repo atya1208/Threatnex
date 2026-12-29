@@ -158,4 +158,39 @@ describe("THREATNEX M03 AuthPanel", () => {
       expect(screen.getByRole("button", { name: "Initialize Workspace" })).toBeInTheDocument();
     });
   });
+
+  it("renders 2-panel enterprise copy, password toggle, zero signup link, and zero drift", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      mockJsonResponse({
+        configured: true,
+        bootstrapped: true,
+        authenticated: false,
+        user: null,
+        csrf_token: null,
+      })
+    );
+
+    const { container } = render(<AuthPanel />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Sign in to THREATNEX" })).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByText("Monitor, correlate, and investigate cyber threats with clarity.")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Global and India-focused threat monitoring")
+    ).toBeInTheDocument();
+    expect(screen.getByText(/THREATNEX v2\.0\.1/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /sign up|register/i })).not.toBeInTheDocument();
+    expect(container.innerHTML).not.toContain("bg-slate-925");
+    expect(window.localStorage.length).toBe(0);
+
+    const pwInput = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(pwInput.type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(pwInput.type).toBe("text");
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(pwInput.type).toBe("password");
+  });
 });
