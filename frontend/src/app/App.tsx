@@ -643,6 +643,17 @@ export function App() {
   const handleAuthChange = useCallback((user: AuthUser | null, token: string | null) => {
     setCurrentUser(user);
     setCsrfToken(token);
+    if (user) {
+      setRoute((prev) => {
+        if (prev === "auth") {
+          if (globalThis.location.hash !== "#/dashboard") {
+            globalThis.location.hash = "#/dashboard";
+          }
+          return "dashboard";
+        }
+        return prev;
+      });
+    }
   }, []);
 
   useEffect(() => {
@@ -747,6 +758,12 @@ export function App() {
       globalThis.location.hash = `#/${nextRoute}`;
     }
   }, []);
+
+  useEffect(() => {
+    if (currentUser && route === "auth") {
+      navigate("dashboard");
+    }
+  }, [currentUser, route, navigate]);
 
   const handleToggleSnow = useCallback(() => {
     const next: BackgroundEffect = backgroundEffect === "snow" ? "none" : "snow";
@@ -966,7 +983,7 @@ export function App() {
 
             {NAV_GROUP_ORDER.map((groupName) => {
               const items = NAV_ITEMS.filter(
-                (i) => i.group === groupName && i.id !== "dashboard"
+                (i) => i.group === groupName && i.id !== "dashboard" && !(currentUser && i.id === "auth")
               );
               if (items.length === 0) return null;
               const displayLabel =
@@ -1394,7 +1411,7 @@ export function App() {
                   renderProtectedNotice("Report Workbench")
                 ))}
               {route === "schema" && <SchemaInspectorPanel />}
-              {route === "auth" && <div className="auth-hero-stage"><CyberIris3D /><AuthPanel onAuthChange={handleAuthChange} /></div>}
+              {route === "auth" && !currentUser && <div className="auth-hero-stage"><CyberIris3D /><AuthPanel onAuthChange={handleAuthChange} /></div>}
               {route === "users" &&
                 (currentUser ? (
                   <UsersManagementView currentUser={currentUser} csrfToken={csrfToken} />

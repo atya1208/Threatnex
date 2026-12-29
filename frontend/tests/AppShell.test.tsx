@@ -128,4 +128,78 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     expect(globalThis.localStorage.length).toBe(1);
     expect(globalThis.localStorage.key(0)).toBe("threatnex-theme");
   });
+
+  it("redirects directly to dashboard after sign-in and hides redundant Authentication nav item", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/auth/status")) {
+        return Promise.resolve(
+          mockJsonResponse({
+            configured: true,
+            bootstrapped: true,
+            authenticated: false,
+            user: null,
+            csrf_token: null,
+          })
+        );
+      }
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(
+          mockJsonResponse({
+            authenticated: true,
+            csrf_token: "csrf-redirect-token",
+            user: {
+              id: "u-admin",
+              email: "admin@threatnex.local",
+              display_name: "SOC Admin",
+              organization_id: "org-1",
+              role: "admin",
+              is_active: true,
+              last_login_at: "2026-12-30T00:00:00Z",
+            },
+          })
+        );
+      }
+      if (url.endsWith("/auth/logout")) {
+        const headers = new Headers(init?.headers);
+        expect(headers.get("X-CSRF-Token")).toBe("csrf-redirect-token");
+        return Promise.resolve(mockJsonResponse({ authenticated: false, logged_out: true }));
+      }
+      return Promise.resolve(mockJsonResponse({ items: [], total: 0 }));
+    });
+
+    globalThis.location.hash = "#/auth";
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Sign in to THREATNEX" })).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Username or Email"), {
+      target: { value: "admin@threatnex.local" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "StrongPassword!123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+
+    await waitFor(() => {
+      expect(globalThis.location.hash).toBe("#/dashboard");
+      expect(screen.queryByTestId("auth-fullscreen-shell")).toBeNull();
+    });
+
+    // Redundant Authentication item is hidden inside Admin group when authenticated
+    const adminTrigger = screen.getByRole("button", { name: /^Admin$/i });
+    fireEvent.click(adminTrigger);
+    expect(screen.queryByRole("button", { name: /^Authentication$/i })).toBeNull();
+
+    // Topbar user menu Sign Out returns cleanly to #/auth
+    fireEvent.click(screen.getByRole("button", { name: "User menu for admin@threatnex.local" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign Out" }));
+
+    await waitFor(() => {
+      expect(globalThis.location.hash).toBe("#/auth");
+      expect(screen.getByTestId("auth-fullscreen-shell")).toBeInTheDocument();
+    });
+  });
 });
