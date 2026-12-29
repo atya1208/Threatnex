@@ -93,16 +93,6 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: /Audit Log/i }));
     expect(screen.getByRole("alert")).toHaveTextContent("Audit Log is a protected route");
 
-    // Go to Sign In button opens AuthPanel
-    fireEvent.click(screen.getByRole("button", { name: "Go to Sign In" }));
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Sign in to THREATNEX" })).toBeInTheDocument();
-    });
-
-    // Verify zero auth tokens stored in localStorage
-    expect(globalThis.localStorage.length).toBe(1);
-    expect(globalThis.localStorage.key(0)).toBe("threatnex-theme");
-
     // Verify click-to-expand accordion behavior: Admin is open for default route; Analysis starts collapsed
     const analysisTrigger = screen.getByRole("button", { name: /^Analysis$/i });
     const adminTrigger = screen.getByRole("button", { name: /^Admin$/i });
@@ -121,5 +111,18 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     fireEvent.click(analysisTrigger);
     expect(analysisTrigger).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: /MITRE ATT&CK/i })).toBeNull();
+
+    // Go to Sign In button opens full-screen AuthPanel with NO sidebar or authenticated topbar
+    fireEvent.click(screen.getByRole("button", { name: "Go to Sign In" }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Sign in to THREATNEX" })).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("auth-fullscreen-shell")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Module navigation" })).toBeNull();
+    expect(screen.getByText("Cyber Threat Intelligence Operations Platform")).toBeInTheDocument();
+
+    // Verify zero auth tokens stored in localStorage
+    expect(globalThis.localStorage.length).toBe(1);
+    expect(globalThis.localStorage.key(0)).toBe("threatnex-theme");
   });
 });

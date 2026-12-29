@@ -166,9 +166,10 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
           gap: "1.25rem",
           padding: "1.5rem",
           borderRadius: "var(--tnx-radius-lg, 12px)",
-          background: "var(--tnx-bg-canvas, #0b1018)",
-          color: "var(--tnx-text-primary, #f8fafc)",
-          border: "1px solid var(--tnx-border-default, #334155)",
+          background: "#0b1220",
+          color: "#f8fafc",
+          border: "1px solid rgba(148, 163, 184, 0.22)",
+          boxShadow: "0 24px 48px rgba(2, 6, 23, 0.55)",
         }}
       >
         <div style={{ display: "grid", gap: "0.75rem" }}>
@@ -223,7 +224,19 @@ export function AuthPanel({ onAuthChange }: AuthPanelProps = {}) {
         </p>
       </aside>
 
-    <section className="status-card" aria-labelledby="auth-heading" style={{ margin: 0 }}>
+    <section
+      className="status-card"
+      aria-labelledby="auth-heading"
+      style={{
+        margin: 0,
+        backgroundColor: "#0f172a",
+        color: "#f8fafc",
+        border: "1px solid rgba(148, 163, 184, 0.22)",
+        boxShadow: "0 24px 48px rgba(2, 6, 23, 0.65)",
+        borderRadius: "var(--tnx-radius-lg, 12px)",
+        padding: "1.5rem",
+      }}
+    >
       <div className="status-header">
         <div>
           <h2 id="auth-heading" className="panel-title">
