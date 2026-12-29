@@ -120,7 +120,9 @@ describe("THREATNEX M05 Application Shell & Protected Navigation", () => {
     const shell = screen.getByTestId("auth-fullscreen-shell");
     expect(shell).toHaveClass("auth-fullscreen-shell");
     expect(screen.getByTestId("cyber-iris-mock")).toBeInTheDocument();
-    expect(screen.getByTestId("auth-globe-wordmark")).toHaveTextContent("THREATNEX");
+    const globeLogo = screen.getByTestId("auth-globe-wordmark").querySelector("img");
+    expect(globeLogo).toHaveAttribute("src", "/threatnex-crest.svg");
+    expect(globeLogo).toHaveAttribute("alt", "THREATNEX");
     expect(screen.queryByRole("navigation", { name: "Module navigation" })).toBeNull();
     expect(screen.getByText("Cyber Threat Intelligence Operations Platform")).toBeInTheDocument();
 

@@ -27,7 +27,6 @@ import {
   IconUpload,
   IconUsers,
   IconWorkspace,
-  ThreatNexLogo,
 } from "../components/ui/Icons";
 import {
   SnowCanvas,
@@ -875,16 +874,31 @@ export function App() {
         className="auth-fullscreen-shell"
       >
         <div className="auth-split-left">
-          <header className="auth-split-brand">
-            <strong>THREATNEX</strong>
-            <span>Cyber Threat Intelligence Operations Platform</span>
+          <header className="auth-split-brand" style={{ flexDirection: "row", alignItems: "center", gap: "0.9rem" }}>
+            <img
+              src="/threatnex-crest.svg"
+              alt="THREATNEX Crest"
+              width={56}
+              height={56}
+              style={{ flexShrink: 0, display: "block" }}
+            />
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+              <strong>THREATNEX</strong>
+              <span>Cyber Threat Intelligence Operations Platform</span>
+            </div>
           </header>
           <AuthPanel onAuthChange={handleAuthChange} />
         </div>
         <div className="auth-split-right" aria-hidden="true">
           <CyberIris3D centered />
           <div className="auth-globe-wordmark" data-testid="auth-globe-wordmark">
-            THREATNEX
+            <img
+              src="/threatnex-crest.svg"
+              alt="THREATNEX"
+              width={136}
+              height={136}
+              className="auth-globe-crest"
+            />
           </div>
         </div>
       </div>
@@ -929,10 +943,14 @@ export function App() {
                     <img
                       src={brandConfig.customLogoUrl.trim()}
                       alt={brandConfig.brandName.trim() || "THREATNEX"}
-                      style={{ width: sidebarCollapsed ? 24 : 26, height: sidebarCollapsed ? 24 : 26, objectFit: "contain", borderRadius: 4 }}
+                      style={{ width: sidebarCollapsed ? 32 : 42, height: sidebarCollapsed ? 32 : 42, objectFit: "contain", borderRadius: 6 }}
                     />
                   ) : (
-                    <ThreatNexLogo size={sidebarCollapsed ? 24 : 26} />
+                    <img
+                      src="/threatnex-crest.svg"
+                      alt="THREATNEX"
+                      style={{ width: sidebarCollapsed ? 32 : 42, height: sidebarCollapsed ? 32 : 42, objectFit: "contain", display: "block" }}
+                    />
                   )}
                 </span>
               )}

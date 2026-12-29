@@ -3797,14 +3797,17 @@ input:focus, select:focus, textarea:focus {
   z-index: 2;
   pointer-events: none;
   user-select: none;
-  font-size: clamp(1.35rem, 2.2vw, 2.15rem);
-  font-weight: 800;
-  letter-spacing: 0.34em;
-  text-transform: uppercase;
-  color: #e0f2fe;
-  text-shadow:
-    0 0 18px rgba(34, 211, 238, 0.85),
-    0 0 42px rgba(56, 189, 248, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-globe-crest {
+  width: clamp(112px, 12vw, 152px);
+  height: clamp(112px, 12vw, 152px);
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 0 22px rgba(34, 211, 238, 0.72)) drop-shadow(0 0 46px rgba(56, 189, 248, 0.4));
 }
 
 @media (max-width: 900px) {
