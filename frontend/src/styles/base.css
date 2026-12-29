@@ -3571,18 +3571,19 @@ input:focus, select:focus, textarea:focus {
   background: #ffffff;
 }
 
-/* Team Cymru-Style Solid Enterprise Footer */
+/* Theme-Aware Enterprise Footer */
 .tnx-footer {
-  background: #0f1115;
-  color: #e5e7eb;
-  border-top: 1px solid #1f2937;
+  background: var(--tnx-surface, var(--bg-surface, #0f172a));
+  color: var(--tnx-text, var(--text-primary, #e5e7eb));
+  border-top: 1px solid var(--tnx-border, var(--border-subtle, #1f2937));
   padding: 1.5rem 2rem 1rem 2rem;
   margin-top: 2rem;
 }
 
 [data-theme="light"] .tnx-footer {
-  background: #111827;
-  color: #e5e7eb;
+  background: var(--tnx-surface, var(--bg-surface, #f8fafc));
+  color: var(--tnx-text, var(--text-primary, #0f172a));
+  border-top-color: var(--tnx-border, var(--border-subtle, #cbd5e1));
 }
 
 .tnx-footer-tagline {
@@ -3592,11 +3593,16 @@ input:focus, select:focus, textarea:focus {
   gap: 0.5rem;
   padding-bottom: 1rem;
   margin-bottom: 1.25rem;
-  border-bottom: 1px solid #1f2937;
+  border-bottom: 1px solid var(--tnx-border, var(--border-subtle, #1f2937));
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #9ca3af;
+  color: var(--tnx-text-muted, var(--text-muted, #94a3b8));
+}
+
+[data-theme="light"] .tnx-footer-tagline {
+  border-bottom-color: var(--tnx-border, var(--border-subtle, #cbd5e1));
+  color: var(--tnx-text-muted, #475569);
 }
 
 .tnx-footer-grid {
@@ -3611,7 +3617,11 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #f9fafb;
+  color: var(--tnx-text, var(--text-primary, #f9fafb));
+}
+
+[data-theme="light"] .tnx-footer-heading {
+  color: var(--tnx-text, #0f172a);
 }
 
 .tnx-footer-list {
@@ -3624,20 +3634,28 @@ input:focus, select:focus, textarea:focus {
 }
 
 .tnx-footer-link {
-  color: #9ca3af;
+  color: var(--tnx-text-muted, var(--text-muted, #94a3b8));
   text-decoration: none;
   font-size: 0.8rem;
 }
 
+[data-theme="light"] .tnx-footer-link {
+  color: var(--tnx-text-muted, #475569);
+}
+
 .tnx-footer-link:hover {
-  color: #14b8a6;
+  color: #0d9488;
 }
 
 .tnx-footer-text {
   margin: 0;
   font-size: 0.8rem;
   line-height: 1.5;
-  color: #9ca3af;
+  color: var(--tnx-text-muted, var(--text-muted, #94a3b8));
+}
+
+[data-theme="light"] .tnx-footer-text {
+  color: var(--tnx-text-muted, #475569);
 }
 
 .tnx-footer-version {
@@ -3645,7 +3663,7 @@ input:focus, select:focus, textarea:focus {
   margin-top: 0.5rem;
   font-size: 0.72rem;
   font-family: var(--font-mono);
-  color: #14b8a6;
+  color: #0d9488;
 }
 
 .tnx-footer-brand-row {
@@ -3659,16 +3677,20 @@ input:focus, select:focus, textarea:focus {
 .tnx-footer-creator {
   font-size: 0.84rem;
   font-weight: 600;
-  color: #f3f4f6;
+  color: var(--tnx-text, var(--text-primary, #f3f4f6));
+}
+
+[data-theme="light"] .tnx-footer-creator {
+  color: var(--tnx-text, #0f172a);
 }
 
 .tnx-footer-wordmark {
   font-size: 0.9rem;
   font-weight: 900;
   letter-spacing: 0.14em;
-  color: #14b8a6;
+  color: #0d9488;
   padding: 0.35rem 0.65rem;
-  border: 1px solid rgba(20, 184, 166, 0.45);
+  border: 1px solid rgba(13, 148, 136, 0.45);
   border-radius: 6px;
 }
 
@@ -3681,7 +3703,11 @@ input:focus, select:focus, textarea:focus {
   padding-top: 0.85rem;
   border-top: 2px solid #0d9488;
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--tnx-text-muted, var(--text-muted, #94a3b8));
+}
+
+[data-theme="light"] .tnx-footer-bottom {
+  color: var(--tnx-text-muted, #475569);
 }
 
 .tnx-footer-bottom-links {

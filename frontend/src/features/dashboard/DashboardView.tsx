@@ -151,7 +151,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerType>(null);
-  const [dashboardTab, setDashboardTab] = useState<"start" | "dashboard">("start");
+  const [dashboardTab, setDashboardTab] = useState<"start" | "dashboard">("dashboard");
   const [heroQuery, setHeroQuery] = useState("");
   const [heroBusy, setHeroBusy] = useState(false);
   const [heroError, setHeroError] = useState<string | null>(null);
@@ -495,10 +495,6 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
           </div>
 
           <nav className="tnx-start-rail" aria-label="Quick launch">
-            <a href="#/dashboard" className="tnx-rail-btn">
-              <span className="tnx-rail-circle">⌂</span>
-              <span>Home</span>
-            </a>
             <a href="#/hunting-room" className="tnx-rail-btn">
               <span className="tnx-rail-circle">⌖</span>
               <span>Hunting</span>

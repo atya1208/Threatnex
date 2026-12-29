@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ClipboardList, Crosshair, FileText, Rss, Search, Shield, UserCheck } from "lucide-react";
 import { CommandPalette, type PaletteCommand } from "../components/ui/CommandPalette";
 import { FloatingAiDock } from "../components/ui/FloatingAiDock";
 import {
@@ -992,7 +993,15 @@ export function App() {
                   : groupName === "System"
                     ? "Admin"
                     : groupName;
-              const GroupIcon = items[0].icon;
+              const GROUP_ICON_MAP = {
+                Command: ClipboardList,
+                Collection: Rss,
+                Analysis: Search,
+                Hunting: Crosshair,
+                Reporting: FileText,
+                System: Shield,
+              } as const;
+              const GroupIcon = GROUP_ICON_MAP[groupName];
               const groupActive = items.some((i) => i.id === route);
               const isExpanded = expandedGroup === groupName;
               return (
@@ -1146,11 +1155,30 @@ export function App() {
                     aria-haspopup="menu"
                     aria-label={`User menu for ${currentUser.email}`}
                     onClick={() => setProfileMenuOpen((open) => !open)}
+                    style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
                   >
-                    {currentUser.role
-                      ? currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1)
-                      : "User"}{" "}
-                    ▾
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        width: "20px",
+                        height: "20px",
+                        borderRadius: "9999px",
+                        background: "rgba(20, 184, 166, 0.16)",
+                        color: "var(--tnx-brand-accent, #14b8a6)",
+                        border: "1px solid rgba(20, 184, 166, 0.4)",
+                      }}
+                    >
+                      <UserCheck size={12} />
+                    </span>
+                    <span>
+                      {currentUser.role
+                        ? currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1)
+                        : "User"}{" "}
+                      ▾
+                    </span>
                   </button>
                   {profileMenuOpen && (
                     <div
