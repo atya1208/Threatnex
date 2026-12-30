@@ -479,107 +479,169 @@ export function UsersManagementView({ currentUser, csrfToken }: UsersManagementV
 
           {isAdmin && (
             <div className="sub-card" style={{ marginTop: "1rem" }}>
-              <h3 className="sub-card-title">Per-User Grant / Revoke Override</h3>
-              <div className="action-row" style={{ flexWrap: "wrap", gap: "0.45rem" }}>
-                <select
-                  aria-label="Override target user"
-                  className="filter-input compact-select"
-                  value={ovrUserId}
-                  onChange={(e) => setOvrUserId(e.target.value)}
-                >
-                  <option value="">Select user...</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.email}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Override module"
-                  className="filter-input compact-select"
-                  value={ovrModule}
-                  onChange={(e) => setOvrModule(e.target.value)}
-                >
-                  {["collection", "analysis", "hunting", "reporting", "ai_assistant", "system"].map(
-                    (mod) => (
-                      <option key={mod} value={mod}>
-                        {mod}
-                      </option>
-                    )
-                  )}
-                </select>
-                <select
-                  aria-label="Override action"
-                  className="filter-input compact-select"
-                  value={ovrAction}
-                  onChange={(e) => setOvrAction(e.target.value)}
-                >
-                  {[
-                    "view",
-                    "create",
-                    "edit",
-                    "delete",
-                    "approve",
-                    "export",
-                    "share",
-                    "manage_users",
-                    "manage_settings",
-                  ].map((act) => (
-                    <option key={act} value={act}>
-                      {act}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Override effect"
-                  className="filter-input compact-select"
-                  value={ovrEffect}
-                  onChange={(e) => setOvrEffect(e.target.value as "grant" | "revoke")}
-                >
-                  <option value="revoke">revoke</option>
-                  <option value="grant">grant</option>
-                </select>
-                <input
-                  type="text"
-                  className="filter-input"
-                  placeholder="Reason (optional)"
-                  value={ovrReason}
-                  onChange={(e) => setOvrReason(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="action-btn action-btn-secondary"
-                  disabled={mutating || !ovrUserId || !csrfToken}
-                  onClick={() => {
-                    if (!ovrUserId || !csrfToken) return;
-                    setMutating(true);
-                    void setUserPermissionOverride(
-                      ovrUserId,
-                      {
-                        module_key: ovrModule,
-                        action_key: ovrAction,
-                        effect: ovrEffect,
-                        reason: ovrReason.trim() || null,
-                      },
-                      csrfToken
-                    )
-                      .then(() => {
-                        setNoticeMessage(
-                          `Applied ${ovrEffect} override (${ovrModule}:${ovrAction}).`
-                        );
-                        setOvrReason("");
-                      })
-                      .catch((err: unknown) => {
-                        setErrorMessage(
-                          err instanceof UsersApiError ? err.message : "Override failed."
-                        );
-                      })
-                      .finally(() => setMutating(false));
-                  }}
-                >
-                  Apply Override
-                </button>
-              </div>
+              {(() => {
+                const MODULE_LABELS: Record<string, string> = {
+                  collection: "Collection & Feeds",
+                  analysis: "Analysis & Intel",
+                  hunting: "Hunting Room",
+                  reporting: "Report Studio",
+                  ai_assistant: "AI Assistant",
+                  system: "System & Admin",
+                };
+                const formatAction = (act: string) =>
+                  act
+                    .split("_")
+                    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                    .join(" ");
+                const targetMember = members.find((m) => m.id === ovrUserId);
+
+                return (
+                  <>
+                    <div className="sub-card-header" style={{ marginBottom: "0.55rem" }}>
+                      <h3 className="sub-card-title">Per-User Grant / Revoke Override</h3>
+                      <div style={{ display: "inline-flex", gap: "0.35rem" }} role="group" aria-label="Override effect">
+                        <button
+                          type="button"
+                          className={ovrEffect === "grant" ? "tiny-pill" : "tiny-pill tiny-pill-muted"}
+                          style={{ cursor: "pointer", opacity: ovrEffect === "grant" ? 1 : 0.6 }}
+                          onClick={() => setOvrEffect("grant")}
+                        >
+                          Grant ✓
+                        </button>
+                        <button
+                          type="button"
+                          className={ovrEffect === "revoke" ? "tiny-pill" : "tiny-pill tiny-pill-muted"}
+                          style={{ cursor: "pointer", opacity: ovrEffect === "revoke" ? 1 : 0.6 }}
+                          onClick={() => setOvrEffect("revoke")}
+                        >
+                          Revoke ✕
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+                        gap: "0.5rem",
+                        alignItems: "end",
+                      }}
+                    >
+                      <label style={{ display: "flex", flexDirection: "column", gap: "0.2rem", fontSize: "0.76rem" }}>
+                        <span className="muted-line">Target User</span>
+                        <select
+                          aria-label="Override target user"
+                          className="filter-input compact-select"
+                          value={ovrUserId}
+                          onChange={(e) => setOvrUserId(e.target.value)}
+                        >
+                          <option value="">Select user...</option>
+                          {members.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.email}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label style={{ display: "flex", flexDirection: "column", gap: "0.2rem", fontSize: "0.76rem" }}>
+                        <span className="muted-line">Module</span>
+                        <select
+                          aria-label="Override module"
+                          className="filter-input compact-select"
+                          value={ovrModule}
+                          onChange={(e) => setOvrModule(e.target.value)}
+                        >
+                          {Object.entries(MODULE_LABELS).map(([mod, label]) => (
+                            <option key={mod} value={mod}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label style={{ display: "flex", flexDirection: "column", gap: "0.2rem", fontSize: "0.76rem" }}>
+                        <span className="muted-line">Action</span>
+                        <select
+                          aria-label="Override action"
+                          className="filter-input compact-select"
+                          value={ovrAction}
+                          onChange={(e) => setOvrAction(e.target.value)}
+                        >
+                          {[
+                            "view",
+                            "create",
+                            "edit",
+                            "delete",
+                            "approve",
+                            "export",
+                            "share",
+                            "manage_users",
+                            "manage_settings",
+                          ].map((act) => (
+                            <option key={act} value={act}>
+                              {formatAction(act)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label style={{ display: "flex", flexDirection: "column", gap: "0.2rem", fontSize: "0.76rem" }}>
+                        <span className="muted-line">Reason (optional)</span>
+                        <input
+                          type="text"
+                          className="filter-input"
+                          placeholder="e.g., Temporary audit access"
+                          value={ovrReason}
+                          onChange={(e) => setOvrReason(e.target.value)}
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        className="action-btn action-btn-secondary"
+                        disabled={mutating || !ovrUserId || !csrfToken}
+                        onClick={() => {
+                          if (!ovrUserId || !csrfToken) return;
+                          setMutating(true);
+                          void setUserPermissionOverride(
+                            ovrUserId,
+                            {
+                              module_key: ovrModule,
+                              action_key: ovrAction,
+                              effect: ovrEffect,
+                              reason: ovrReason.trim() || null,
+                            },
+                            csrfToken
+                          )
+                            .then(() => {
+                              setNoticeMessage(
+                                `Applied ${ovrEffect.toUpperCase()} override (${MODULE_LABELS[ovrModule] ?? ovrModule} · ${formatAction(ovrAction)}) for ${targetMember?.email ?? "user"}.`
+                              );
+                              setOvrReason("");
+                            })
+                            .catch((err: unknown) => {
+                              setErrorMessage(
+                                err instanceof UsersApiError ? err.message : "Override failed."
+                              );
+                            })
+                            .finally(() => setMutating(false));
+                        }}
+                      >
+                        Apply {ovrEffect === "grant" ? "Grant" : "Revoke"}
+                      </button>
+                    </div>
+
+                    {targetMember && (
+                      <p className="muted-line" style={{ marginTop: "0.45rem", fontSize: "0.78rem" }}>
+                        Preview: <strong>{ovrEffect.toUpperCase()}</strong>{" "}
+                        <strong>{MODULE_LABELS[ovrModule] ?? ovrModule}</strong> ·{" "}
+                        <strong>{formatAction(ovrAction)}</strong> for {targetMember.email}
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           )}
 
