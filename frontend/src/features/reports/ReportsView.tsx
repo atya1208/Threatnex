@@ -179,6 +179,7 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
   });
   const [selectedId, setSelectedId] = useState("");
   const [detail, setDetail] = useState<ReportDetail | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"editor" | "evidence" | "artifacts" | "preview">(
     "editor"
   );
@@ -728,7 +729,18 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
 
           {canManage && (
             <form className="sub-card auth-form" onSubmit={(e) => void handleCreate(e)}>
-              <h3 className="sub-card-title">Create Report from Template Gallery ({templates.length} templates)</h3>
+              <div className="sub-card-header" style={{ marginBottom: galleryOpen ? "0.5rem" : 0 }}>
+                <h3 className="sub-card-title">Create Report from Template Gallery ({templates.length} templates)</h3>
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary action-btn-compact"
+                  onClick={() => setGalleryOpen((prev) => !prev)}
+                >
+                  {galleryOpen ? "Hide Gallery" : "+ New Report"}
+                </button>
+              </div>
+              {galleryOpen && (
+                <>
               <div className="flag-row" role="group" aria-label="CTI report levels" style={{ justifyContent: "space-between", alignItems: "center" }}>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
                   {(["Strategic", "Operational", "Tactical", "Technical", "All"] as const).map((lvl) => (
@@ -841,6 +853,8 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
                   Create Report Draft
                 </button>
               </div>
+                            </>
+              )}
             </form>
           )}
 

@@ -1508,7 +1508,19 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
                 </div>
                 {selectedNode.defanged_value && (
                   <div className="masked-url-box">
-                    <span className="masked-label">Defanged Indicator</span>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                      <span className="masked-label">Defanged Indicator</span>
+                      <button
+                        type="button"
+                        className="action-btn action-btn-secondary action-btn-compact"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(selectedNode.defanged_value ?? "").catch(() => {});
+                          setNotice("Copied defanged indicator.");
+                        }}
+                      >
+                        Copy
+                      </button>
+                    </div>
                     <code className="masked-value">{selectedNode.defanged_value}</code>
                   </div>
                 )}
