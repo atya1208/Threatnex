@@ -52,6 +52,7 @@ interface FreshnessSummary {
 }
 
 interface GlobalFeedViewProps {
+  mode?: "global" | "india";
   currentUser: AuthUser | null;
   csrfToken: string | null;
 }
@@ -105,7 +106,8 @@ function extractApiError(body: unknown, status: number): string {
   return `Global feed request failed (HTTP ${status}).`;
 }
 
-export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) {
+export function GlobalFeedView({ currentUser, csrfToken, mode = "global" }: GlobalFeedViewProps) {
+  const isIndiaMode = mode === "india";
   const isMountedRef = useRef(true);
   const isAdmin = currentUser?.role === "admin";
   const canManageOrg = currentUser?.role === "admin" || currentUser?.role === "analyst";
@@ -124,8 +126,13 @@ export function GlobalFeedView({ currentUser, csrfToken }: GlobalFeedViewProps) 
   const [notice, setNotice] = useState<string | null>(null);
 
   // Filters
-  const [scope, setScope] = useState<GlobalScope>("international");
-  const [regionFilter, setRegionFilter] = useState("");
+  const [scope, setScope] = useState<GlobalScope>(isIndiaMode ? "all" : "international");
+  const [regionFilter, setRegionFilter] = useState(isIndiaMode ? "india" : "");
+
+  useEffect(() => {
+    setScope(isIndiaMode ? "all" : "international");
+    setRegionFilter(isIndiaMode ? "india" : "");
+  }, [isIndiaMode]);
   const [categoryFilter, setCategoryFilter] = useState<"" | ItemCategory>("");
   const [threatFilter, setThreatFilter] = useState<"" | ThreatType>("");
   const [severityFilter, setSeverityFilter] = useState<"" | SeverityHint>("");

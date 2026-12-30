@@ -201,6 +201,7 @@ type RouteId =
   | "feeds"
   | "certin"
   | "global-feed"
+  | "india-feed"
   | "search"
   | "processing"
   | "correlations"
@@ -299,20 +300,28 @@ const NAV_ITEMS: NavItem[] = [
     icon: IconActivity,
   },
   {
-    id: "certin",
-    group: "Collection",
-    label: "CERT-In Center",
-    protected: true,
-    subtitle: "India CERT advisories",
-    icon: IconShield,
-  },
-  {
     id: "global-feed",
     group: "Collection",
     label: "Global Feed",
     protected: true,
     subtitle: "International CTI stream",
     icon: IconGlobe,
+  },
+  {
+    id: "india-feed",
+    group: "Collection",
+    label: "India Feed",
+    protected: true,
+    subtitle: "India-targeted & regional CTI",
+    icon: IconGlobe,
+  },
+  {
+    id: "certin",
+    group: "Collection",
+    label: "Advisories",
+    protected: true,
+    subtitle: "CERT-In & official security advisories",
+    icon: IconShield,
   },
   {
     id: "search",
@@ -1303,9 +1312,15 @@ export function App() {
                 ))}
               {route === "global-feed" &&
                 (currentUser ? (
-                  <GlobalFeedView currentUser={currentUser} csrfToken={csrfToken} />
+                  <GlobalFeedView currentUser={currentUser} csrfToken={csrfToken} mode="global" />
                 ) : (
                   renderProtectedNotice("Global Feed")
+                ))}
+              {route === "india-feed" &&
+                (currentUser ? (
+                  <GlobalFeedView currentUser={currentUser} csrfToken={csrfToken} mode="india" />
+                ) : (
+                  renderProtectedNotice("India Feed")
                 ))}
               {route === "search" &&
                 (currentUser ? (
