@@ -187,15 +187,15 @@ export function GlobalFeedView({ currentUser, csrfToken, mode = "global" }: Glob
       if (!resp.ok) throw new Error(extractApiError(body, resp.status));
       const data = body as { items: GlobalFeedItem[]; freshness: FreshnessSummary };
       if (!isMountedRef.current) return;
-      const sorted = [...data.items].sort((a, b) => {
-        const aPub = a.published_at ? new Date(a.published_at).getTime() : Infinity;
-        const aCol = a.collected_at ? new Date(a.collected_at).getTime() : 0;
-        const bPub = b.published_at ? new Date(b.published_at).getTime() : Infinity;
-        const bCol = b.collected_at ? new Date(b.collected_at).getTime() : 0;
-        const ta = Math.min(Number.isNaN(aPub) ? Infinity : aPub, Number.isNaN(aCol) ? 0 : aCol);
-        const tb = Math.min(Number.isNaN(bPub) ? Infinity : bPub, Number.isNaN(bCol) ? 0 : bCol);
-        return tb - ta;
-      });
+      const nowCutoff = Date.now() + 86_400_000;
+      const effectiveTs = (it: GlobalFeedItem): number => {
+        const pub = it.published_at ? new Date(it.published_at).getTime() : NaN;
+        const col = it.collected_at ? new Date(it.collected_at).getTime() : 0;
+        const safeCol = Number.isNaN(col) ? 0 : col;
+        if (!Number.isNaN(pub) && pub <= nowCutoff) return pub;
+        return safeCol;
+      };
+      const sorted = [...data.items].sort((a, b) => effectiveTs(b) - effectiveTs(a));
       setItems(sorted);
       setFreshness(data.freshness);
     } catch (err: unknown) {
@@ -333,12 +333,14 @@ export function GlobalFeedView({ currentUser, csrfToken, mode = "global" }: Glob
       <div className="status-header">
         <div>
           <h2 id="global-feed-heading" className="panel-title">
-            Global Intelligence Feed
+            {window.location.hash.includes("india-feed")
+              ? "India Threat Intelligence Feed"
+              : "Global Intelligence Feed"}
           </h2>
           <p className="panel-subtitle">
-            International CTI stream (CISA, NVD, BleepingComputer, The Hacker News, Security
-            Affairs) with deterministic threat classification, freshness visibility, and full source
-            provenance (source_claim).
+            {window.location.hash.includes("india-feed")
+              ? "India-focused CTI stream (CERT-In, NCIIPC, RBI, SEBI, MeitY & regional advisories) sorted newest-first with severity triage and source provenance."
+              : "International CTI stream (CISA, NVD, Feodo Tracker, BleepingComputer, The Hacker News) sorted newest-first with severity triage and source provenance."}
           </p>
         </div>
         {currentUser && (

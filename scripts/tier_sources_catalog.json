@@ -1,0 +1,839 @@
+[
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "CERT-In",
+    "url": "https://www.cert-in.org.in/",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "NCIIPC",
+    "url": "https://nciipc.gov.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "MeitY",
+    "url": "https://www.meity.gov.in/",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "Reserve Bank of India (RBI)",
+    "url": "https://www.rbi.org.in/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "SEBI",
+    "url": "https://www.sebi.gov.in/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "IRDAI",
+    "url": "https://irdai.gov.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "Department of Telecommunications (DoT)",
+    "url": "https://dot.gov.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "TRAI",
+    "url": "https://www.trai.gov.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "NPCI",
+    "url": "https://www.npci.org.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "NSE",
+    "url": "https://www.nseindia.com/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "portal_session",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "india",
+    "name": "BSE",
+    "url": "https://www.bseindia.com/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "portal_session",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "CISA Alerts & Advisories",
+    "url": "https://www.cisa.gov/news-events/cybersecurity-advisories",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "CISA Known Exploited Vulnerabilities (KEV)",
+    "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+    "connector_mode": "json_api",
+    "auth_mode": "none",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "NIST NVD",
+    "url": "https://nvd.nist.gov/",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "MITRE CVE",
+    "url": "https://www.cve.org/",
+    "connector_mode": "json_api",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "ENISA",
+    "url": "https://www.enisa.europa.eu/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "UK NCSC",
+    "url": "https://www.ncsc.gov.uk/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "Singapore CSA",
+    "url": "https://www.csa.gov.sg/",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "Australia ACSC",
+    "url": "https://www.cyber.gov.au/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 1,
+    "region": "global",
+    "name": "JPCERT/CC",
+    "url": "https://www.jpcert.or.jp/english/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Microsoft Security Response Center (MSRC)",
+    "url": "https://msrc.microsoft.com/update-guide/",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Google Android Security Bulletins",
+    "url": "https://source.android.com/security/bulletin",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Google Chrome Releases",
+    "url": "https://chromereleases.googleblog.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Apple Security Updates",
+    "url": "https://support.apple.com/en-in/100100",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Mozilla Foundation Security Advisories",
+    "url": "https://www.mozilla.org/en-US/security/advisories/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Oracle Critical Patch Update",
+    "url": "https://www.oracle.com/security-alerts/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "SAP Security Notes",
+    "url": "https://support.sap.com/en/my-support/knowledge-base/security-notes-news.html",
+    "connector_mode": "manual_watch",
+    "auth_mode": "portal_session",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Adobe Security Bulletins",
+    "url": "https://helpx.adobe.com/security.html",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "NVIDIA Security Bulletins / PSIRT",
+    "url": "https://www.nvidia.com/en-us/security/",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Cisco Security Advisories",
+    "url": "https://sec.cloudapps.cisco.com/security/center/publicationListing.x",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Fortinet PSIRT",
+    "url": "https://www.fortiguard.com/psirt",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Palo Alto Networks Security Advisories",
+    "url": "https://security.paloaltonetworks.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Juniper Security Advisories",
+    "url": "https://supportportal.juniper.net/s/knowledge",
+    "connector_mode": "manual_watch",
+    "auth_mode": "portal_session",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Ivanti Security Advisories",
+    "url": "https://forums.ivanti.com/s/security-advisories",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "VMware / Broadcom Security Advisories",
+    "url": "https://support.broadcom.com/web/ecx/security-advisory",
+    "connector_mode": "manual_watch",
+    "auth_mode": "portal_session",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Atlassian Security Advisories",
+    "url": "https://confluence.atlassian.com/security/public-security-advisories-1236937381.html",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "GitLab Security Releases",
+    "url": "https://about.gitlab.com/releases/categories/releases/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "GitHub Security Advisories",
+    "url": "https://github.com/advisories",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Red Hat Security Advisories",
+    "url": "https://access.redhat.com/security/security-updates/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Ubuntu Security Notices",
+    "url": "https://ubuntu.com/security/notices",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Debian Security Advisories",
+    "url": "https://www.debian.org/security/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "SUSE Security Advisories",
+    "url": "https://www.suse.com/security/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Citrix Security Bulletins",
+    "url": "https://support.citrix.com/s/article/CTX693420-citrix-security-advisories-and-bulletins?language=en_US",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "F5 Security Advisories",
+    "url": "https://my.f5.com/manage/s/article/K000137353",
+    "connector_mode": "manual_watch",
+    "auth_mode": "portal_session",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "SonicWall Security Center",
+    "url": "https://psirt.global.sonicwall.com/",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Check Point Security Advisories",
+    "url": "https://support.checkpoint.com/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "portal_session",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "AWS Security Bulletins",
+    "url": "https://aws.amazon.com/security/security-bulletins/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Microsoft Azure Updates / Security",
+    "url": "https://azure.microsoft.com/en-in/updates/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Google Cloud Security Bulletins",
+    "url": "https://cloud.google.com/support/bulletins",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Okta Security Trust Center",
+    "url": "https://trust.okta.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 2,
+    "region": "global",
+    "name": "Zoom Security Bulletins",
+    "url": "https://explore.zoom.us/en/trust/security/security-bulletin/",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "violet"
+  },
+  {
+    "tier": 3,
+    "region": "global",
+    "name": "Siemens ProductCERT",
+    "url": "https://cert-portal.siemens.com/productcert/html/ssa_advisories_en.html",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 3,
+    "region": "global",
+    "name": "Schneider Electric Security Notifications",
+    "url": "https://www.se.com/ww/en/work/support/cybersecurity/security-notifications.jsp",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 3,
+    "region": "global",
+    "name": "Rockwell Automation Security Advisories",
+    "url": "https://www.rockwellautomation.com/en-us/trust-center/security-advisories.html",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 3,
+    "region": "global",
+    "name": "Honeywell Product Security",
+    "url": "https://www.honeywell.com/us/en/product-security",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 3,
+    "region": "global",
+    "name": "ABB Cyber Security Alerts",
+    "url": "https://new.abb.com/cyber-security",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 3,
+    "region": "global",
+    "name": "Mitsubishi Electric Security Information",
+    "url": "https://www.mitsubishielectric.com/en/psirt/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 3,
+    "region": "global",
+    "name": "Phoenix Contact PSIRT",
+    "url": "https://www.phoenixcontact.com/en-pc/products/product-security",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "Exploit-DB",
+    "url": "https://www.exploit-db.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "SANS Internet Storm Center",
+    "url": "https://isc.sans.edu/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "Shadowserver",
+    "url": "https://www.shadowserver.org/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "api_key_env",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "URLhaus (abuse.ch)",
+    "url": "https://urlhaus.abuse.ch/",
+    "connector_mode": "json_api",
+    "auth_mode": "none",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "MalwareBazaar (abuse.ch)",
+    "url": "https://bazaar.abuse.ch/",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "Feodo Tracker (abuse.ch)",
+    "url": "https://feodotracker.abuse.ch/",
+    "connector_mode": "json_api",
+    "auth_mode": "none",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "ThreatFox (abuse.ch)",
+    "url": "https://threatfox.abuse.ch/",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "crimson"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "OpenPhish",
+    "url": "https://openphish.com/",
+    "connector_mode": "html_parser",
+    "auth_mode": "none",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "PhishTank",
+    "url": "https://phishtank.org/",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "Spamhaus",
+    "url": "https://www.spamhaus.org/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "api_key_env",
+    "badge_tone": "amber"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "AlienVault OTX",
+    "url": "https://otx.alienvault.com/",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "CIRCL",
+    "url": "https://www.circl.lu/",
+    "connector_mode": "json_api",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "GreyNoise",
+    "url": "https://www.greynoise.io/",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 4,
+    "region": "global",
+    "name": "Have I Been Pwned",
+    "url": "https://haveibeenpwned.com/",
+    "connector_mode": "json_api",
+    "auth_mode": "api_key_env",
+    "badge_tone": "slate"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Google Project Zero",
+    "url": "https://googleprojectzero.blogspot.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Cisco Talos Intelligence",
+    "url": "https://blog.talosintelligence.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Google Threat Intelligence / Mandiant blog",
+    "url": "https://cloud.google.com/blog/topics/threat-intelligence",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Microsoft Threat Intelligence",
+    "url": "https://www.microsoft.com/en-us/security/blog/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Palo Alto Unit 42",
+    "url": "https://unit42.paloaltonetworks.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Kaspersky Securelist",
+    "url": "https://securelist.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "ESET WeLiveSecurity",
+    "url": "https://www.welivesecurity.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Trend Micro Research",
+    "url": "https://www.trendmicro.com/en_in/research.html",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Sophos X-Ops",
+    "url": "https://news.sophos.com/en-us/category/threat-research/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Rapid7 Research",
+    "url": "https://www.rapid7.com/blog/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "WatchTowr",
+    "url": "https://labs.watchtowr.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "BleepingComputer",
+    "url": "https://www.bleepingcomputer.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "SecurityWeek",
+    "url": "https://www.securityweek.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "Dark Reading",
+    "url": "https://www.darkreading.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "KrebsOnSecurity",
+    "url": "https://krebsonsecurity.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 5,
+    "region": "global",
+    "name": "The Hacker News",
+    "url": "https://thehackernews.com/",
+    "connector_mode": "rss",
+    "auth_mode": "none",
+    "badge_tone": "emerald"
+  },
+  {
+    "tier": 6,
+    "region": "india",
+    "name": "UIDAI",
+    "url": "https://uidai.gov.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 6,
+    "region": "india",
+    "name": "DigiLocker",
+    "url": "https://www.digilocker.gov.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 6,
+    "region": "india",
+    "name": "GSTN",
+    "url": "https://www.gstn.org.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 6,
+    "region": "india",
+    "name": "Income Tax India",
+    "url": "https://www.incometax.gov.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  },
+  {
+    "tier": 6,
+    "region": "india",
+    "name": "National Informatics Centre (NIC)",
+    "url": "https://www.nic.in/",
+    "connector_mode": "manual_watch",
+    "auth_mode": "none",
+    "badge_tone": "cyan"
+  }
+]

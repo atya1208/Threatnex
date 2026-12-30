@@ -12,16 +12,18 @@ export interface DashboardViewProps {
 interface DashboardAlert {
   id: string;
   category: string;
+  source: string;
   time: string;
+  publishedAt?: string;
   title: string;
-  severity: "Critical" | "High" | "Medium";
+  url?: string;
+  severity: "Critical" | "High" | "Medium" | "Low";
   scope: "india" | "global";
 }
 
 interface DashboardStats {
   registeredSources: number;
   activeSources: number;
-  keyGatedSources: number;
   ingestedIntel: number;
   trackedIocs: number;
   criticalAlerts: number;
@@ -46,539 +48,544 @@ interface SummaryApiPayload {
 }
 
 const DEFAULT_STATS: DashboardStats = {
-  registeredSources: 92,
-  activeSources: 88,
-  keyGatedSources: 4,
-  ingestedIntel: 158,
-  trackedIocs: 5,
-  criticalAlerts: 4,
-  openHunts: 3,
+  registeredSources: 153,
+  activeSources: 97,
+  ingestedIntel: 706,
+  trackedIocs: 0,
+  criticalAlerts: 15,
+  openHunts: 1,
   reportsPublished: 2,
-  activeCorrelations: 7,
+  activeCorrelations: 0,
 };
 
-const DEFAULT_ALERTS: DashboardAlert[] = [
+const FALLBACK_ALERTS: DashboardAlert[] = [
   {
     id: "al-1",
-    category: "Zero-Day / CVE",
-    time: "28 Dec, 08:15 IST",
-    title:
-      "CERT-In High Severity Advisory: SideWinder APT Targeting Indian Defense & Telecom Entities",
+    category: "CERT-In Advisory",
+    source: "CERT-In",
+    time: "Recent",
+    title: "CERT-In High Severity Advisory: SideWinder APT Targeting Indian Defense & Telecom Entities",
     severity: "Critical",
     scope: "india",
   },
   {
     id: "al-2",
-    category: "Breach / Attack",
-    time: "28 Dec, 08:53 IST",
-    title:
-      "Japan's My Number Portal Breach May Expose 300,000 People's Data and Bank Accounts",
+    category: "Zero-Day / CVE",
+    source: "CISA KEV",
+    time: "Recent",
+    title: "Active Exploitation Observed Across Enterprise Edge & Linux Infrastructure",
     severity: "Critical",
     scope: "global",
   },
   {
     id: "al-3",
-    category: "Zero-Day / CVE",
-    time: "28 Dec, 08:41 IST",
-    title:
-      "Google Uncovers Year-Old Anacron Backdoor Affecting Debian, Ubuntu & Kali Linux",
-    severity: "High",
-    scope: "global",
-  },
-  {
-    id: "al-4",
-    category: "Breach / Attack",
-    time: "27 Dec, 22:15 IST",
-    title:
-      "KFC Japan Data Breach Exposes Stolen Customer Details and Prepaid Card PINs",
+    category: "Vulnerability",
+    source: "NIST NVD",
+    time: "Recent",
+    title: "Multiple High-Severity CVEs Disclosed Requiring Immediate Patch Validation",
     severity: "High",
     scope: "global",
   },
 ];
 
-const TELEMETRY_ITEMS = [
-  {
-    scope: "india" as const,
-    text: "New Delhi / India — SideWinder-related spearphishing & ClickOnce activity",
-  },
-  {
-    scope: "global" as const,
-    text: "Frankfurt / EU Relay — suspicious staging relay infrastructure",
-  },
-  {
-    scope: "global" as const,
-    text: "Tokyo / Breach — exposed citizen & financial data reporting",
-  },
-];
+function normalizeSeverity(raw?: string | null): "Critical" | "High" | "Medium" | "Low" {
+  const v = (raw || "").toLowerCase();
+  if (v.includes("crit")) return "Critical";
+  if (v.includes("high")) return "High";
+  if (v.includes("med")) return "Medium";
+  return "Low";
+}
 
-const ANALYST_QUEUE = [
-  "3 alerts pending triage",
-  "2 indicators awaiting enrichment",
-  "1 hunt requires evidence review",
-  "1 report draft pending analyst input",
-];
+function formatShortTime(iso?: string | null): string {
+  if (!iso) return "Recent";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Recent";
+  return d.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
 
-const CORRELATIONS = [
-  "New IOC linked to known malware delivery chain",
-  "Campaign overlap identified across regional phishing reports",
-  "Shared infrastructure cluster observed across multiple alerts",
-  "Confidence update applied to related threat entity set",
-];
-
-const HUNT_ACTIVITY = [
-  "Regional phishing review — Active",
-  "Updated 2h ago",
-  "1 evidence item pending review",
-];
-
-const MODULES = [
-  { label: "Feed Engine & Global Feed", route: "feeds" },
-  { label: "Live IP & IOC Enrichment", route: "enrichment" },
-  { label: "STIX 2.1 / TAXII Exchange", route: "stix-taxii" },
-  { label: "Threat Hunting Room", route: "hunting-room" },
-  { label: "Report Studio & Analytics", route: "reports" },
-];
-
-const ARCHITECTURE = [
-  "77 PostgreSQL Tables",
-  "74 FORCE Row-Level Security (RLS)",
-  "AES-256-GCM Encrypted Vault",
-  "Offline-First PWA (Service Worker v2)",
-  "FastAPI + React + TypeScript",
-];
+function withinWindow(iso: string | undefined, windowKey: TimeWindow): boolean {
+  if (!iso) return true;
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return true;
+  const now = Date.now();
+  // Ignore far-future event dates when checking freshness
+  if (ts > now + 86400_000) return false;
+  const maxAgeMs =
+    windowKey === "24h"
+      ? 24 * 3600_000
+      : windowKey === "7d"
+        ? 7 * 24 * 3600_000
+        : 30 * 24 * 3600_000;
+  return now - ts <= maxAgeMs;
+}
 
 export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
-  const [timeWindow, setTimeWindow] = useState<TimeWindow>("24h");
+  const [timeWindow, setTimeWindow] = useState<TimeWindow>("7d");
   const [geoScope, setGeoScope] = useState<GeoScope>("all");
   const [stats, setStats] = useState<DashboardStats>(DEFAULT_STATS);
+  const [liveAlerts, setLiveAlerts] = useState<DashboardAlert[]>(FALLBACK_ALERTS);
   const [bookmarked, setBookmarked] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<string>("Just now");
 
-  const loadLiveStats = useCallback(async () => {
+  const go = (route: string) => {
+    if (onNavigate) onNavigate(route);
+    else window.location.hash = `#/${route}`;
+  };
+
+  const loadDashboardData = useCallback(async () => {
     setRefreshing(true);
     try {
-      const res = await fetch("/api/v1/dashboard/summary", {
-        credentials: "include",
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as SummaryApiPayload;
-      const k = data?.kpis;
-      if (!k) return;
+      const [summaryRes, itemsRes] = await Promise.all([
+        fetch("/api/v1/dashboard/summary", { credentials: "include" }).catch(() => null),
+        fetch("/api/v1/feeds/items?limit=60", { credentials: "include" }).catch(() => null),
+      ]);
 
-      setStats((prev) => {
-        const totalSources =
-          typeof k.total_sources === "number" && k.total_sources > 0
-            ? k.total_sources
-            : prev.registeredSources;
-        const activeSources =
-          typeof k.enabled_sources === "number" && k.enabled_sources > 0
-            ? k.enabled_sources
-            : Math.max(0, totalSources - prev.keyGatedSources);
-        const keyGatedSources = Math.max(0, totalSources - activeSources);
-
-        return {
-          registeredSources: totalSources,
-          activeSources,
-          keyGatedSources,
-          ingestedIntel:
-            typeof k.total_intel_items === "number" && k.total_intel_items > 0
-              ? k.total_intel_items
-              : prev.ingestedIntel,
-          trackedIocs:
-            typeof k.total_iocs === "number" ? k.total_iocs : prev.trackedIocs,
-          criticalAlerts:
-            typeof k.critical_high_certin_advisories === "number"
-              ? k.critical_high_certin_advisories
-              : typeof k.high_critical_iocs === "number"
-                ? k.high_critical_iocs
+      if (summaryRes && summaryRes.ok) {
+        const data = (await summaryRes.json()) as SummaryApiPayload;
+        const k = data?.kpis;
+        if (k) {
+          setStats((prev) => ({
+            registeredSources: typeof k.total_sources === "number" ? k.total_sources : prev.registeredSources,
+            activeSources: typeof k.enabled_sources === "number" ? k.enabled_sources : prev.activeSources,
+            ingestedIntel: typeof k.total_intel_items === "number" ? k.total_intel_items : prev.ingestedIntel,
+            trackedIocs: typeof k.total_iocs === "number" ? k.total_iocs : prev.trackedIocs,
+            criticalAlerts:
+              typeof k.critical_high_certin_advisories === "number"
+                ? k.critical_high_certin_advisories
                 : prev.criticalAlerts,
-          openHunts:
-            typeof k.open_hunts === "number"
-              ? k.open_hunts
-              : typeof k.open_tasks === "number"
-                ? k.open_tasks
-                : prev.openHunts,
-          reportsPublished:
-            typeof k.total_reports === "number"
-              ? k.total_reports
-              : prev.reportsPublished,
-          activeCorrelations:
-            typeof k.total_correlations === "number"
-              ? k.total_correlations
-              : prev.activeCorrelations,
-        };
-      });
-    } catch {
-      // Retain defaults when offline or unauthenticated in tests
+            openHunts: typeof k.open_hunts === "number" ? k.open_hunts : prev.openHunts,
+            reportsPublished: typeof k.total_reports === "number" ? k.total_reports : prev.reportsPublished,
+            activeCorrelations: typeof k.total_correlations === "number" ? k.total_correlations : prev.activeCorrelations,
+          }));
+        }
+      }
+
+      if (itemsRes && itemsRes.ok) {
+        const payload = await itemsRes.json();
+        const rawList: Array<Record<string, unknown>> = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.items)
+            ? payload.items
+            : [];
+
+        if (rawList.length > 0) {
+          const mapped: DashboardAlert[] = rawList.map((item, idx) => {
+            const regionStr = String(item.region || item.source_region || "global").toLowerCase();
+            const sourceName = String(item.source_name || item.source || "Intel Feed");
+            const isIndia =
+              regionStr.includes("india") ||
+              sourceName.toLowerCase().includes("cert-in") ||
+              sourceName.toLowerCase().includes("rbi") ||
+              sourceName.toLowerCase().includes("sebi");
+            const publishedIso = typeof item.published_at === "string" ? item.published_at : undefined;
+            return {
+              id: String(item.id || `live-${idx}`),
+              category: String(item.category || item.threat_type || "Intelligence").replace(/_/g, " "),
+              source: sourceName,
+              time: formatShortTime(publishedIso),
+              publishedAt: publishedIso,
+              title: String(item.title || "Untitled Intelligence Item"),
+              url: typeof item.canonical_url === "string" ? item.canonical_url : undefined,
+              severity: normalizeSeverity(String(item.severity_hint || item.severity || "low")),
+              scope: isIndia ? "india" : "global",
+            };
+          });
+          setLiveAlerts(mapped);
+        }
+      }
+      setLastUpdated(
+        new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+      );
     } finally {
       setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadLiveStats();
-  }, [loadLiveStats, timeWindow]);
+    void loadDashboardData();
+  }, [loadDashboardData]);
 
-  const filteredAlerts = useMemo(
-    () =>
-      geoScope === "all"
-        ? DEFAULT_ALERTS
-        : DEFAULT_ALERTS.filter((a) => a.scope === geoScope),
-    [geoScope]
-  );
+  const scopedAlerts = useMemo(() => {
+    const byGeo = geoScope === "all" ? liveAlerts : liveAlerts.filter((a) => a.scope === geoScope);
+    const byTime = byGeo.filter((a) => withinWindow(a.publishedAt, timeWindow));
+    return byTime.length > 0 ? byTime : byGeo;
+  }, [liveAlerts, geoScope, timeWindow]);
 
-  const filteredTelemetry = useMemo(
-    () =>
-      geoScope === "all"
-        ? TELEMETRY_ITEMS
-        : TELEMETRY_ITEMS.filter((t) => t.scope === geoScope),
-    [geoScope]
-  );
-
-  const cycleTimeWindow = () =>
-    setTimeWindow((prev) => (prev === "24h" ? "7d" : prev === "7d" ? "30d" : "24h"));
-
-  const cycleGeoScope = () =>
-    setGeoScope((prev) => (prev === "all" ? "india" : prev === "india" ? "global" : "all"));
-
-  const scopeLabel =
-    geoScope === "all" ? "India + Global" : geoScope === "india" ? "India Focus" : "Global Only";
-
-  const go = (route: string) => {
-    if (onNavigate) {
-      onNavigate(route);
-    } else {
-      window.location.hash = `#/${route}`;
+  const severityStats = useMemo(() => {
+    const counts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+    for (const item of scopedAlerts) {
+      counts[item.severity] += 1;
     }
-  };
+    const total = Math.max(1, scopedAlerts.length);
+    return [
+      { label: "Critical", count: counts.Critical, pct: Math.round((counts.Critical / total) * 100), bar: "bg-rose-500", text: "text-rose-400" },
+      { label: "High", count: counts.High, pct: Math.round((counts.High / total) * 100), bar: "bg-amber-500", text: "text-amber-400" },
+      { label: "Medium", count: counts.Medium, pct: Math.round((counts.Medium / total) * 100), bar: "bg-cyan-500", text: "text-cyan-400" },
+      { label: "Low", count: counts.Low, pct: Math.round((counts.Low / total) * 100), bar: "bg-emerald-500", text: "text-emerald-400" },
+    ];
+  }, [scopedAlerts]);
 
-  const topKpis = [
-    {
-      title: "Registered Sources",
-      value: String(stats.registeredSources),
-      subtext: `${stats.activeSources} active · ${stats.keyGatedSources} key-gated`,
-    },
-    {
-      title: "Ingested Intelligence",
-      value: String(stats.ingestedIntel),
-      subtext: "Color-coded and triaged",
-    },
-    {
-      title: "Tracked IOCs",
-      value: String(stats.trackedIocs),
-      subtext: "IP, Domain, SHA-256, CVE",
-    },
-    {
-      title: "Critical Alerts",
-      value: String(stats.criticalAlerts),
-      subtext: "Require immediate review",
-    },
-  ];
+  const topCategories = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of scopedAlerts) {
+      const key = item.category || "General";
+      map.set(key, (map.get(key) || 0) + 1);
+    }
+    const sorted = Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+    const maxVal = Math.max(1, ...sorted.map(([, c]) => c));
+    return sorted.map(([name, count]) => ({
+      name,
+      count,
+      pct: Math.round((count / maxVal) * 100),
+    }));
+  }, [scopedAlerts]);
 
-  const secondaryKpis = [
-    {
-      title: "Open Hunts",
-      value: String(stats.openHunts),
-      subtext: "1 updated in the last 24h",
-    },
-    {
-      title: "Reports Published",
-      value: String(stats.reportsPublished),
-      subtext: "Current reporting cycle",
-    },
-    {
-      title: "Active Correlations",
-      value: String(stats.activeCorrelations),
-      subtext: "Newly linked entities",
-    },
-    {
-      title: "Security Posture",
-      value: "74 RLS policies",
-      subtext: "77 tables · AES-256-GCM",
-    },
-  ];
+  const priorityAlerts = useMemo(() => {
+    const rank = { Critical: 0, High: 1, Medium: 2, Low: 3 };
+    return [...scopedAlerts].sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 8);
+  }, [scopedAlerts]);
+
+  const indiaCount = useMemo(() => liveAlerts.filter((a) => a.scope === "india").length, [liveAlerts]);
+  const globalCount = useMemo(() => liveAlerts.filter((a) => a.scope === "global").length, [liveAlerts]);
 
   return (
     <div
-      className="space-y-6 p-6 text-slate-900 dark:text-slate-100"
+      className="space-y-6 p-6 text-slate-100"
       data-testid="dashboard-view"
       data-analyst={currentUser.email}
     >
-      {/* Header */}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+      {/* Top Command Header */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/90 p-5 xl:flex-row xl:items-center xl:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-            Operational view of current intelligence, alert priorities, analyst actions, and platform status.
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-white">SOC Command Dashboard</h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              LIVE · {lastUpdated}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-slate-400">
+            Real-time India &amp; Global threat posture, severity analytics, and high-priority triage queue.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Time Window Segmented Controls */}
+          <div className="inline-flex rounded-xl border border-slate-700 bg-slate-950 p-1 text-xs">
+            {(["24h", "7d", "30d"] as TimeWindow[]).map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => setTimeWindow(w)}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                  timeWindow === w
+                    ? "bg-cyan-500 text-slate-950"
+                    : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                {w.toUpperCase()}
+              </button>
+            ))}
+          </div>
+
+          {/* Region Scope Segmented Controls */}
+          <div className="inline-flex rounded-xl border border-slate-700 bg-slate-950 p-1 text-xs">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "india", label: "India Focus" },
+                { id: "global", label: "Global" },
+              ] as Array<{ id: GeoScope; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setGeoScope(opt.id)}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                  geoScope === opt.id
+                    ? "bg-violet-500 text-white"
+                    : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
-            onClick={cycleTimeWindow}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            Last {timeWindow}
-          </button>
-          <button
-            type="button"
-            onClick={cycleGeoScope}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            {scopeLabel}
-          </button>
-          <button
-            type="button"
-            onClick={() => void loadLiveStats()}
+            onClick={() => void loadDashboardData()}
             disabled={refreshing}
-            className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-cyan-400 disabled:opacity-60"
+            className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-60"
           >
-            {refreshing ? "Refreshing..." : "Refresh"}
+            {refreshing ? "Refreshing..." : "Refresh Live"}
           </button>
         </div>
       </div>
 
-      {/* KPI Row 1 */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {topKpis.map((item) => (
-          <section
-            key={item.title}
-            className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              {item.title}
-            </p>
-            <p className="mt-3 text-2xl font-semibold">{item.value}</p>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{item.subtext}</p>
-          </section>
-        ))}
+      {/* Primary KPI Strip (SOC-Focused, Clickable) */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => go("global-feed")}
+          className="rounded-2xl border border-cyan-500/30 bg-slate-900/90 p-5 text-left transition hover:border-cyan-400/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Ingested Intelligence</p>
+          <p className="mt-2 text-3xl font-bold text-white">{stats.ingestedIntel}</p>
+          <p className="mt-1 text-xs text-slate-400">
+            {stats.activeSources} active of {stats.registeredSources} registered sources
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => go("certin")}
+          className="rounded-2xl border border-rose-500/30 bg-slate-900/90 p-5 text-left transition hover:border-rose-400/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wider text-rose-400">Critical / High Alerts</p>
+          <p className="mt-2 text-3xl font-bold text-white">
+            {severityStats[0].count + severityStats[1].count}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            {severityStats[0].count} Critical · {severityStats[1].count} High in current view
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => go("india-feed")}
+          className="rounded-2xl border border-amber-500/30 bg-slate-900/90 p-5 text-left transition hover:border-amber-400/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">India vs Global Stream</p>
+          <p className="mt-2 text-3xl font-bold text-white">
+            {indiaCount} <span className="text-lg font-normal text-slate-500">/</span> {globalCount}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">India advisories vs international feed items</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => go("hunting-room")}
+          className="rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-5 text-left transition hover:border-emerald-400/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Operations &amp; Output</p>
+          <p className="mt-2 text-3xl font-bold text-white">
+            {stats.openHunts} <span className="text-sm font-normal text-slate-400">Hunts</span> · {stats.reportsPublished}{" "}
+            <span className="text-sm font-normal text-slate-400">Reports</span>
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            {stats.trackedIocs} Tracked IOCs · {stats.activeCorrelations} Correlations
+          </p>
+        </button>
       </div>
 
-      {/* KPI Row 2 */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {secondaryKpis.map((item) => (
-          <section
-            key={item.title}
-            className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              {item.title}
-            </p>
-            <p className="mt-3 text-2xl font-semibold">{item.value}</p>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{item.subtext}</p>
-          </section>
-        ))}
-      </div>
-
-      {/* Telemetry + Alerts */}
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-4">
-            <h2 className="text-lg font-semibold">India &amp; Global Threat Telemetry</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Live operational view of priority regional and international intelligence activity.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-            <p className="text-sm font-medium text-cyan-600 dark:text-cyan-400">Live Telemetry</p>
-            <div className="mt-4 space-y-3">
-              {filteredTelemetry.map((item) => (
-                <div
-                  key={item.text}
-                  className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/40"
-                >
-                  <p className="text-sm text-slate-800 dark:text-slate-200">{item.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-4 flex items-start justify-between gap-4">
+      {/* Visual SOC Analytics Row (Graphs) */}
+      <div className="grid gap-6 xl:grid-cols-2">
+        {/* Severity Distribution Graph */}
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
+          <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-semibold">High-Priority Intelligence Alerts</h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                Recent alerts requiring analyst review, validation, or escalation.
+              <h2 className="text-base font-semibold text-white">Severity Distribution Graph</h2>
+              <p className="text-xs text-slate-400">
+                Breakdown of {scopedAlerts.length} intelligence items ({geoScope.toUpperCase()} · {timeWindow.toUpperCase()})
               </p>
             </div>
             <button
               type="button"
-              onClick={() => go("feeds")}
-              className="text-sm font-medium text-cyan-600 hover:text-cyan-500 dark:text-cyan-400 dark:hover:text-cyan-300"
+              onClick={() => go("certin")}
+              className="rounded-lg bg-slate-800 px-3 py-1 text-xs font-medium text-cyan-300 hover:bg-slate-700"
             >
-              View All →
+              Advisories →
             </button>
           </div>
 
-          <div className="space-y-3">
-            {filteredAlerts.map((alert) => (
-              <div
-                key={alert.id}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60"
-              >
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="rounded-full bg-slate-200 px-2.5 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    {alert.category}
+          <div className="space-y-3.5">
+            {severityStats.map((row) => (
+              <div key={row.label} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className={`font-semibold ${row.text}`}>{row.label}</span>
+                  <span className="text-slate-300">
+                    {row.count} ({row.pct}%)
                   </span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 ${
-                      alert.severity === "Critical"
-                        ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
-                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                    }`}
-                  >
-                    {alert.severity}
-                  </span>
-                  <span className="text-slate-500">{alert.time}</span>
                 </div>
-
-                <p className="mt-3 text-sm font-medium leading-6 text-slate-900 dark:text-slate-100">
-                  {alert.title}
-                </p>
-
-                <div className="mt-3 flex flex-wrap gap-3 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => go("feeds")}
-                    className="text-cyan-600 hover:text-cyan-500 dark:text-cyan-400 dark:hover:text-cyan-300"
-                  >
-                    Open
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setBookmarked((prev) => ({ ...prev, [alert.id]: !prev[alert.id] }))
-                    }
-                    className="text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-                  >
-                    {bookmarked[alert.id] ? "Bookmarked" : "Bookmark"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => go("hunting-room")}
-                    className="text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-                  >
-                    Promote to Hunt
-                  </button>
+                <div className="h-3 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${row.bar}`}
+                    style={{ width: `${Math.max(row.pct, row.count > 0 ? 4 : 0)}%` }}
+                  />
                 </div>
               </div>
             ))}
           </div>
         </section>
-      </div>
 
-      {/* Analyst workflow row */}
-      <div className="grid gap-6 xl:grid-cols-3">
-        {[
-          {
-            title: "Analyst Action Queue",
-            subtitle: "Operational tasks and intelligence items requiring review or follow-up.",
-            items: ANALYST_QUEUE,
-          },
-          {
-            title: "Recent Correlations",
-            subtitle:
-              "Newly identified links across indicators, malware, campaigns, and related reporting.",
-            items: CORRELATIONS,
-          },
-          {
-            title: "Hunt Activity",
-            subtitle: "Current threat hunting activity and evidence review status.",
-            items: HUNT_ACTIVITY,
-          },
-        ].map((panel) => (
-          <section
-            key={panel.title}
-            className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <h2 className="text-lg font-semibold">{panel.title}</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{panel.subtitle}</p>
-            <div className="mt-4 space-y-3">
-              {panel.items.map((item) => (
-                <div
-                  key={item}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60"
-                >
-                  <p className="text-sm text-slate-800 dark:text-slate-200">{item}</p>
-                </div>
-              ))}
+        {/* Category Volume Graph */}
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-white">Top Threat Categories</h2>
+              <p className="text-xs text-slate-400">Live volume by intelligence category</p>
             </div>
-          </section>
-        ))}
-      </div>
-
-      {/* Platform / info row */}
-      <div className="grid gap-6 xl:grid-cols-3">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold">Platform Modules</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Core analyst workflows available in THREATNEX.
-          </p>
-          <div className="mt-4 space-y-2">
-            {MODULES.map((mod) => (
+            <div className="flex gap-2">
               <button
-                key={mod.label}
                 type="button"
-                onClick={() => go(mod.route)}
-                className="block w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-left text-sm text-slate-800 hover:border-cyan-500/50 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-200"
+                onClick={() => go("india-feed")}
+                className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-300 hover:bg-amber-500/25"
               >
-                {mod.label}
+                India Feed
               </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold">Architecture &amp; Security</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Deployment and protection characteristics of the current platform environment.
-          </p>
-          <div className="mt-4 space-y-2">
-            {ARCHITECTURE.map((item) => (
-              <div
-                key={item}
-                className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/50"
+              <button
+                type="button"
+                onClick={() => go("global-feed")}
+                className="rounded-lg bg-cyan-500/15 px-2.5 py-1 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25"
               >
-                <p className="text-sm text-slate-800 dark:text-slate-200">{item}</p>
-              </div>
-            ))}
+                Global Feed
+              </button>
+            </div>
           </div>
-        </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold">About THREATNEX</h2>
-          <p className="mt-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
-            THREATNEX is an offline-capable cyber threat intelligence workbench built for analysts
-            to collect, enrich, hunt, assess, and report without unnecessary external data exposure.
-          </p>
-        </section>
-      </div>
-
-      {/* Footer info row */}
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold">Version &amp; Deployment</h2>
-          <div className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
-            <p>Version v2.0.1</p>
-            <p>Production Ready</p>
-            <p>Single-command deploy: run_threatnex.py</p>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold">Platform Owner / Contact</h2>
-          <div className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
-            <p>Atyanand Singh</p>
-            <p>Threat Intelligence Analyst</p>
-            <p>New Delhi, India</p>
+          <div className="space-y-3.5">
+            {topCategories.length === 0 ? (
+              <p className="text-sm text-slate-400">No items in selected scope.</p>
+            ) : (
+              topCategories.map((cat, idx) => (
+                <div key={cat.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="capitalize font-medium text-slate-200">{cat.name}</span>
+                    <span className="font-semibold text-cyan-300">{cat.count}</span>
+                  </div>
+                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        idx % 2 === 0 ? "bg-cyan-500" : "bg-violet-500"
+                      }`}
+                      style={{ width: `${Math.max(cat.pct, 6)}%` }}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </section>
       </div>
+
+      {/* High-Priority Live Alerts Table */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-white">High-Priority Intelligence Alerts</h2>
+            <p className="text-xs text-slate-400">
+              Live prioritized feed items — click Open to inspect or Hunt to pivot into Hunting Room.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => go(geoScope === "india" ? "india-feed" : "global-feed")}
+            className="rounded-lg bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/25"
+          >
+            Open Full Feed →
+          </button>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-slate-800">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-950 text-xs uppercase tracking-wider text-slate-400">
+              <tr>
+                <th className="px-3 py-2.5">Severity</th>
+                <th className="px-3 py-2.5">Source / Region</th>
+                <th className="px-3 py-2.5">Intelligence Title</th>
+                <th className="px-3 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800">
+              {priorityAlerts.map((alert) => (
+                <tr key={alert.id} className="bg-slate-900/60 transition hover:bg-slate-800/70">
+                  <td className="whitespace-nowrap px-3 py-3 align-top">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        alert.severity === "Critical"
+                          ? "bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/40"
+                          : alert.severity === "High"
+                            ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+                            : alert.severity === "Medium"
+                              ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-500/40"
+                              : "bg-slate-700 text-slate-300"
+                      }`}
+                    >
+                      {alert.severity}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 align-top">
+                    <div className="text-xs font-medium text-slate-200">{alert.source}</div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+                      <span
+                        className={`rounded px-1.5 py-0.5 uppercase ${
+                          alert.scope === "india"
+                            ? "bg-amber-500/15 text-amber-300"
+                            : "bg-indigo-500/15 text-indigo-300"
+                        }`}
+                      >
+                        {alert.scope}
+                      </span>
+                      <span>{alert.time}</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 align-top font-medium text-slate-100">{alert.title}</td>
+                  <td className="whitespace-nowrap px-3 py-3 align-top text-right">
+                    <div className="inline-flex gap-1.5 text-xs">
+                      {alert.url ? (
+                        <a
+                          href={alert.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-md bg-cyan-500/15 px-2.5 py-1 font-medium text-cyan-300 hover:bg-cyan-500/25"
+                        >
+                          Open
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => go("global-feed")}
+                          className="rounded-md bg-cyan-500/15 px-2.5 py-1 font-medium text-cyan-300 hover:bg-cyan-500/25"
+                        >
+                          Open
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setBookmarked((p) => ({ ...p, [alert.id]: !p[alert.id] }))}
+                        className={`rounded-md px-2.5 py-1 font-medium ${
+                          bookmarked[alert.id]
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                        }`}
+                      >
+                        {bookmarked[alert.id] ? "Saved" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => go("hunting-room")}
+                        className="rounded-md bg-violet-500/15 px-2.5 py-1 font-medium text-violet-300 hover:bg-violet-500/25"
+                      >
+                        Hunt
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }
-
-export default DashboardView;

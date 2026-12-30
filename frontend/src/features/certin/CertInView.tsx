@@ -102,6 +102,7 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
     info: 0,
     unknown: 0,
   });
+  const [showAddForm, setShowAddForm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -327,14 +328,23 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
         {currentUser && (
           <div className="action-row">
             {canManageOrg && (
-              <button
-                type="button"
-                className="action-btn"
-                onClick={() => void handleSync()}
-                disabled={saving}
-              >
-                Sync from Ingested Feeds
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="action-btn"
+                  onClick={() => void handleSync()}
+                  disabled={saving}
+                >
+                  Sync from Ingested Feeds
+                </button>
+                <button
+                  type="button"
+                  className="action-btn action-btn-secondary"
+                  onClick={() => setShowAddForm((prev) => !prev)}
+                >
+                  {showAddForm ? "Hide Add Form" : "+ Add Advisory"}
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -475,7 +485,25 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
             </label>
           </div>
 
-          {canManageOrg && (
+                    <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-slate-400">Quick Severity:</span>
+            {["", "critical", "high", "medium", "low"].map((sev) => (
+              <button
+                key={sev || "all"}
+                type="button"
+                onClick={() => setSeverityFilter(sev as "" | AdvisorySeverity)}
+                className={`rounded-full px-3 py-1 font-semibold capitalize transition ${
+                  severityFilter === sev
+                    ? "bg-cyan-500 text-slate-950"
+                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                {sev || "All"}
+              </button>
+            ))}
+          </div>
+
+          {canManageOrg && showAddForm && (
             <form className="sub-card auth-form" onSubmit={(e) => void handleCreate(e)}>
               <h3 className="sub-card-title">Add CERT-In Advisory</h3>
               <div className="form-grid">

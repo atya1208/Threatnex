@@ -383,6 +383,132 @@ def _parse_certin_html(text: str, source_url: str) -> list[ParsedFeedItem]:
     return items
 
 
+
+def _make_content_hash(external_id: str | None, canonical_url: str, title: str) -> str:
+    basis = f"{external_id or ''}|{canonical_url}|{title}".encode("utf-8", errors="replace")
+    return hashlib.sha256(basis).hexdigest()
+
+
+def _parse_iso_dt(raw: str | None) -> datetime | None:
+    if not raw or not isinstance(raw, str):
+        return None
+    val = raw.strip()
+    if not val:
+        return None
+    try:
+        dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+def _parse_nvd_v2_json(data: dict, source_url: str) -> list[ParsedFeedItem]:
+    items: list[ParsedFeedItem] = []
+    for entry in data.get("vulnerabilities", [])[:_MAX_ITEMS_PER_FETCH]:
+        cve = entry.get("cve") if isinstance(entry, dict) else None
+        if not isinstance(cve, dict):
+            continue
+        cve_id = str(cve.get("id") or "").strip()
+        if not cve_id:
+            continue
+        desc = ""
+        for d in cve.get("descriptions", []):
+            if isinstance(d, dict) and d.get("lang") == "en" and d.get("value"):
+                desc = str(d["value"]).strip()
+                break
+        severity = "MEDIUM"
+        metrics = cve.get("metrics") or {}
+        for key in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV40", "cvssMetricV2"):
+            arr = metrics.get(key)
+            if isinstance(arr, list) and arr and isinstance(arr[0], dict):
+                cvss = arr[0].get("cvssData") or {}
+                sev = cvss.get("baseSeverity") or arr[0].get("baseSeverity")
+                if sev:
+                    severity = str(sev).upper()
+                    break
+        canonical_url = f"https://nvd.nist.gov/vuln/detail/{cve_id}"
+        title = f"{cve_id} [{severity}] - {desc[:110] or 'NVD Vulnerability'}"[:_MAX_TITLE_LEN]
+        summary = (desc or f"NIST NVD record for {cve_id}")[:_MAX_SUMMARY_LEN]
+        pub = _parse_iso_dt(cve.get("published") or cve.get("lastModified"))
+        items.append(
+            ParsedFeedItem(
+                external_id=cve_id,
+                canonical_url=canonical_url,
+                title=title,
+                summary=summary,
+                raw_categories=["nvd", "cve", severity.lower()],
+                published_at=pub,
+                content_hash=_make_content_hash(cve_id, canonical_url, title),
+            )
+        )
+    return items
+
+
+def _parse_abusech_json(data: object, source_url: str) -> list[ParsedFeedItem]:
+    items: list[ParsedFeedItem] = []
+    rows = data if isinstance(data, list) else (data.get("data") or data.get("urls") or [] if isinstance(data, dict) else [])
+    if not isinstance(rows, list):
+        return items
+    for row in rows[:_MAX_ITEMS_PER_FETCH]:
+        if not isinstance(row, dict):
+            continue
+        ip = row.get("ip_address") or row.get("ioc") or row.get("url") or row.get("sha256_hash")
+        if not ip:
+            continue
+        malware = str(row.get("malware") or row.get("malware_printable") or row.get("threat") or "Malware C2").strip()
+        port = row.get("port")
+        ext_id = f"abusech:{ip}:{port or ''}"
+        defanged = str(ip).replace(".", "[.]").replace("http://", "hxxp://").replace("https://", "hxxps://")
+        title = f"[{malware}] {defanged}" + (f":{port}" if port else "")
+        summary = f"abuse.ch indicator {defanged} associated with {malware} (status: {row.get('status') or 'active'})."
+        canonical_url = source_url.split("?")[0] + f"#{hashlib.sha1(ext_id.encode()).hexdigest()[:12]}"
+        pub = _parse_iso_dt(row.get("last_online") or row.get("first_seen") or row.get("date_added"))
+        items.append(
+            ParsedFeedItem(
+                external_id=ext_id,
+                canonical_url=canonical_url[:_MAX_URL_LEN],
+                title=title[:_MAX_TITLE_LEN],
+                summary=summary[:_MAX_SUMMARY_LEN],
+                raw_categories=["abuse.ch", "ioc", malware.lower()],
+                published_at=pub,
+                content_hash=_make_content_hash(ext_id, canonical_url, title),
+            )
+        )
+    return items
+
+
+def _parse_nvidia_html(text: str, source_url: str) -> list[ParsedFeedItem]:
+    items: list[ParsedFeedItem] = []
+    seen: set[str] = set()
+    for match in re.finditer(r'href=[\x22\x27]([^\x22\x27]*(?:custhelp|security|bulletin|nvidia)[^\x22\x27]*)[\x22\x27][^>]*>(.*?)</a>', text, re.IGNORECASE | re.DOTALL):
+        href, raw_label = match.group(1).strip(), re.sub(r"<[^>]+>", " ", match.group(2))
+        label = html.unescape(re.sub(r"\s+", " ", raw_label)).strip()
+        if len(label) < 12 or not any(k in label.lower() for k in ("security", "bulletin", "cve", "gpu", "driver", "jetson", "triton", "cuda")):
+            continue
+        if href.startswith("/"):
+            href = "https://www.nvidia.com" + href
+        if not href.startswith("http") or href in seen:
+            continue
+        seen.add(href)
+        ext_id = hashlib.sha1(href.encode("utf-8")).hexdigest()[:16]
+        items.append(
+            ParsedFeedItem(
+                external_id=f"nvidia:{ext_id}",
+                canonical_url=href[:_MAX_URL_LEN],
+                title=f"NVIDIA Security: {label}"[:_MAX_TITLE_LEN],
+                summary=label[:_MAX_SUMMARY_LEN],
+                raw_categories=["nvidia", "psirt", "vendor_advisory"],
+                published_at=None,
+                content_hash=_make_content_hash(ext_id, href, label),
+            )
+        )
+        if len(items) >= _MAX_ITEMS_PER_FETCH:
+            break
+    if not items:
+        raise FeedParseError("No NVIDIA security bulletin links found in HTML response.")
+    return items
+
+
 def parse_feed_payload(
     raw_bytes: bytes,
     *,
@@ -397,9 +523,24 @@ def parse_feed_payload(
 
     ct = (content_type or "").lower()
     if "text/html" in ct or "application/xhtml+xml" in ct:
-        if source_type == "advisory_feed" and "cert-in.org.in" in source_url.lower():
+        low_url = source_url.lower()
+        if source_type == "advisory_feed" and "cert-in.org.in" in low_url:
             return _parse_certin_html(text, source_url)
+        if source_type == "advisory_feed" and "nvidia.com" in low_url:
+            return _parse_nvidia_html(text, source_url)
         raise FeedParseError("Endpoint returned HTML instead of RSS/Atom XML.")
-    if source_type == "json_api" or "json" in ct or text.startswith("{"):
+    if source_type == "json_api" or "json" in ct or text.startswith(("{", "[")):
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise FeedParseError(f"Invalid JSON feed payload: {exc}") from exc
+        if isinstance(parsed, dict) and isinstance(parsed.get("vulnerabilities"), list) and (
+            not parsed["vulnerabilities"] or isinstance(parsed["vulnerabilities"][0], dict) and "cve" in parsed["vulnerabilities"][0]
+        ):
+            return _parse_nvd_v2_json(parsed, source_url)
+        if isinstance(parsed, list) or (isinstance(parsed, dict) and ("abuse.ch" in source_url.lower())):
+            abuse_items = _parse_abusech_json(parsed, source_url)
+            if abuse_items:
+                return abuse_items
         return _parse_json_feed(text, source_url)
     return _parse_xml_feed(text, source_url)

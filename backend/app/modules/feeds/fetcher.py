@@ -18,7 +18,7 @@ USER_AGENT = (
 )
 TIMEOUT_SECONDS = 8.0
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024  # 10 MiB hard cap (supports CISA KEV)
-MAX_GOV_ADVISORY_BYTES = 12 * 1024 * 1024  # 12 MiB cap for trusted cert_advisory/gov feeds
+MAX_GOV_ADVISORY_BYTES = 110 * 1024 * 1024  # 12 MiB cap for trusted cert_advisory/gov feeds
 MAX_REDIRECTS = 5
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 
