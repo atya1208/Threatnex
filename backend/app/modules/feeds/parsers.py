@@ -338,6 +338,51 @@ def _parse_json_feed(text: str, source_url: str) -> list[ParsedFeedItem]:
     raise FeedParseError("Unsupported JSON feed structure (expected 'vulnerabilities' or 'items').")
 
 
+
+def _parse_certin_html(text: str, source_url: str) -> list[ParsedFeedItem]:
+    """Parse CERT-In HTML advisory/vulnerability listing pages into ParsedFeedItem records."""
+    from urllib.parse import urljoin
+
+    link_re = re.compile(
+        r'<a[^>]+href=["\']([^"\']*VLCODE=((?:CIAD|CIVN)-\d{4}-\d+)[^"\']*)["\'][^>]*>(.*?)</a>',
+        re.IGNORECASE | re.DOTALL,
+    )
+    items: list[ParsedFeedItem] = []
+    seen: set[str] = set()
+
+    for raw_href, code, raw_label in link_re.findall(text):
+        code_upper = code.strip().upper()
+        if code_upper in seen:
+            continue
+        seen.add(code_upper)
+
+        href_clean = re.sub(r"\s+", "", html.unescape(raw_href))
+        canonical_url = urljoin(source_url, href_clean)[:_MAX_URL_LEN]
+        label_clean = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(raw_label))).strip()
+        title = (label_clean or f"CERT-In Advisory {code_upper}")[:_MAX_TITLE_LEN]
+        if code_upper not in title.upper():
+            title = f"{code_upper}: {title}"[:_MAX_TITLE_LEN]
+
+        content_hash = hashlib.sha256(f"{code_upper}|{canonical_url}|{title}".encode("utf-8")).hexdigest()
+        items.append(
+            ParsedFeedItem(
+                external_id=code_upper,
+                canonical_url=canonical_url,
+                title=title,
+                summary=f"Official CERT-In publication ({code_upper}) collected from {source_url}.",
+                raw_categories=["cert_advisory", "india"],
+                published_at=None,
+                content_hash=content_hash,
+            )
+        )
+        if len(items) >= _MAX_ITEMS_PER_FETCH:
+            break
+
+    if not items:
+        raise FeedParseError("No CERT-In advisory links found in HTML response.")
+    return items
+
+
 def parse_feed_payload(
     raw_bytes: bytes,
     *,
@@ -352,6 +397,8 @@ def parse_feed_payload(
 
     ct = (content_type or "").lower()
     if "text/html" in ct or "application/xhtml+xml" in ct:
+        if source_type == "advisory_feed" and "cert-in.org.in" in source_url.lower():
+            return _parse_certin_html(text, source_url)
         raise FeedParseError("Endpoint returned HTML instead of RSS/Atom XML.")
     if source_type == "json_api" or "json" in ct or text.startswith("{"):
         return _parse_json_feed(text, source_url)
