@@ -3834,3 +3834,15 @@ input:focus, select:focus, textarea:focus {
     min-height: 260px;
   }
 }
+
+/* threatnex-rail-fix */
+.app-shell-collapsed .sidebar-nav-btn,
+.app-shell-collapsed .sidebar-accordion-trigger {
+  min-height: 44px;
+  justify-content: center;
+}
+.app-shell-collapsed .sidebar-nav-btn svg,
+.app-shell-collapsed .sidebar-accordion-trigger svg {
+  width: 20px;
+  height: 20px;
+}
