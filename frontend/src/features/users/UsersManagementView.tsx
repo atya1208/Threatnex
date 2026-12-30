@@ -332,45 +332,140 @@ export function UsersManagementView({ currentUser, csrfToken }: UsersManagementV
               {(() => {
                 const activeRole = roles.find((r) => r.id === selectedRoleId) ?? roles[0];
                 if (!activeRole) return null;
+
+                const MODULE_META: Record<string, { label: string; order: number }> = {
+                  collection: { label: "Collection & Feeds", order: 1 },
+                  analysis: { label: "Analysis & Intel", order: 2 },
+                  hunting: { label: "Hunting Room", order: 3 },
+                  reporting: { label: "Report Studio", order: 4 },
+                  ai_assistant: { label: "AI Assistant", order: 5 },
+                  system: { label: "System & Admin", order: 6 },
+                };
+
+                const formatAction = (action: string) =>
+                  action
+                    .split("_")
+                    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                    .join(" ");
+
+                const grouped = new Map<string, typeof activeRole.permissions>();
+                for (const cell of activeRole.permissions) {
+                  const list = grouped.get(cell.module_key) ?? [];
+                  list.push(cell);
+                  grouped.set(cell.module_key, list);
+                }
+
+                const orderedModules = Array.from(grouped.entries()).sort(([a], [b]) => {
+                  const oa = MODULE_META[a]?.order ?? 99;
+                  const ob = MODULE_META[b]?.order ?? 99;
+                  return oa - ob || a.localeCompare(b);
+                });
+
+                const applyCells = (
+                  updates: typeof activeRole.permissions,
+                  successText: string
+                ) => {
+                  if (!isSuperAdmin || !csrfToken) return;
+                  setMutating(true);
+                  void updateRolePermissions(activeRole.id, updates, csrfToken)
+                    .then((updated) => {
+                      setRoles((prev) =>
+                        prev.map((r) => (r.id === updated.id ? updated : r))
+                      );
+                      setNoticeMessage(successText);
+                    })
+                    .catch((err: unknown) => {
+                      setErrorMessage(
+                        err instanceof UsersApiError
+                          ? err.message
+                          : "Permission update failed."
+                      );
+                    })
+                    .finally(() => setMutating(false));
+                };
+
                 return (
-                  <div className="action-row" style={{ flexWrap: "wrap", gap: "0.35rem" }}>
-                    {activeRole.permissions.map((cell) => (
-                      <button
-                        key={`${cell.module_key}:${cell.action_key}`}
-                        type="button"
-                        disabled={!isSuperAdmin || mutating || !csrfToken}
-                        className={cell.allowed ? "tiny-pill" : "tiny-pill tiny-pill-muted"}
-                        style={{
-                          cursor: isSuperAdmin ? "pointer" : "default",
-                          opacity: cell.allowed ? 1 : 0.55,
-                        }}
-                        onClick={() => {
-                          if (!isSuperAdmin || !csrfToken) return;
-                          setMutating(true);
-                          void updateRolePermissions(
-                            activeRole.id,
-                            [{ ...cell, allowed: !cell.allowed }],
-                            csrfToken
-                          )
-                            .then((updated) => {
-                              setRoles((prev) =>
-                                prev.map((r) => (r.id === updated.id ? updated : r))
-                              );
-                              setNoticeMessage(`Updated permission cell on ${updated.display_name}.`);
-                            })
-                            .catch((err: unknown) => {
-                              setErrorMessage(
-                                err instanceof UsersApiError
-                                  ? err.message
-                                  : "Permission update failed."
-                              );
-                            })
-                            .finally(() => setMutating(false));
-                        }}
-                      >
-                        {cell.module_key}:{cell.action_key} {cell.allowed ? "✓" : "✕"}
-                      </button>
-                    ))}
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                      gap: "0.75rem",
+                      marginTop: "0.5rem",
+                    }}
+                  >
+                    {orderedModules.map(([moduleKey, cells]) => {
+                      const label = MODULE_META[moduleKey]?.label ?? formatAction(moduleKey);
+                      const allowedCount = cells.filter((c) => c.allowed).length;
+                      const allAllowed = allowedCount === cells.length;
+
+                      return (
+                        <div
+                          key={moduleKey}
+                          style={{
+                            border: "1px solid var(--border-subtle, rgba(148,163,184,0.22))",
+                            borderRadius: "0.55rem",
+                            padding: "0.65rem 0.75rem",
+                            background: "var(--surface-elevated, rgba(15,23,42,0.35))",
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "0.5rem",
+                              marginBottom: "0.5rem",
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                              <strong style={{ fontSize: "0.86rem" }}>{label}</strong>
+                              <span className="tiny-pill tiny-pill-muted">
+                                {allowedCount}/{cells.length}
+                              </span>
+                            </div>
+                            {isSuperAdmin && (
+                              <button
+                                type="button"
+                                disabled={mutating || !csrfToken}
+                                className="tiny-pill tiny-pill-muted"
+                                style={{ cursor: "pointer", fontSize: "0.72rem" }}
+                                onClick={() => {
+                                  const nextAllowed = !allAllowed;
+                                  applyCells(
+                                    cells.map((c) => ({ ...c, allowed: nextAllowed })),
+                                    `${nextAllowed ? "Enabled" : "Cleared"} all ${label} permissions on ${activeRole.display_name}.`
+                                  );
+                                }}
+                              >
+                                {allAllowed ? "Clear" : "Enable All"}
+                              </button>
+                            )}
+                          </div>
+                          <div className="action-row" style={{ flexWrap: "wrap", gap: "0.35rem" }}>
+                            {cells.map((cell) => (
+                              <button
+                                key={`${cell.module_key}:${cell.action_key}`}
+                                type="button"
+                                disabled={!isSuperAdmin || mutating || !csrfToken}
+                                className={cell.allowed ? "tiny-pill" : "tiny-pill tiny-pill-muted"}
+                                style={{
+                                  cursor: isSuperAdmin ? "pointer" : "default",
+                                  opacity: cell.allowed ? 1 : 0.55,
+                                }}
+                                onClick={() =>
+                                  applyCells(
+                                    [{ ...cell, allowed: !cell.allowed }],
+                                    `Updated ${label} (${formatAction(cell.action_key)}) on ${activeRole.display_name}.`
+                                  )
+                                }
+                              >
+                                {formatAction(cell.action_key)} {cell.allowed ? "✓" : "✕"}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 );
               })()}
