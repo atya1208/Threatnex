@@ -996,7 +996,7 @@ export function App() {
                     className={`sidebar-nav-btn ${isDashActive ? "sidebar-nav-btn-active" : ""}`}
                     aria-current={isDashActive ? "page" : undefined}
                     title="Dashboard"
-                    onClick={() => navigate("dashboard")}
+                    onClick={() => { navigate("dashboard"); setDrawerOpen(false); }}
                   >
                     <DashIcon size={15} />
                     {!sidebarCollapsed && <span>Dashboard</span>}
@@ -1040,9 +1040,14 @@ export function App() {
                     className={`sidebar-accordion-trigger ${groupActive ? "sidebar-accordion-trigger-active" : ""}`}
                     aria-expanded={isExpanded}
                     title={sidebarCollapsed ? displayLabel : undefined}
-                    onClick={() =>
-                      setExpandedGroup((cur) => (cur === groupName ? null : groupName))
-                    }
+                    onClick={() => {
+                      if (sidebarCollapsed && items.length > 0) {
+                        navigate(items[0].id);
+                        setDrawerOpen(false);
+                        return;
+                      }
+                      setExpandedGroup((cur) => (cur === groupName ? null : groupName));
+                    }}
                   >
                     <span className="nav-item-label-inner">
                       <GroupIcon size={15} />
