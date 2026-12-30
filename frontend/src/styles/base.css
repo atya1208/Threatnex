@@ -1022,7 +1022,11 @@ body {
 }
 
 .shell-sidebar {
-  background: var(--bg-surface);
+  background: var(--bg-surface, #0f172a);
+  opacity: 1;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  z-index: 30;
   border-right: 1px solid var(--border-subtle);
   padding: 0.85rem 0.75rem;
   display: flex;
@@ -1168,7 +1172,10 @@ body {
 }
 
 .shell-topbar {
-  background: var(--bg-surface);
+  background: var(--bg-surface, #0f172a);
+  opacity: 1;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-bottom: 1px solid var(--border-subtle);
   padding: 0.65rem clamp(1rem, 2.5vw, 1.5rem);
   display: flex;

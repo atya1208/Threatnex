@@ -609,11 +609,7 @@ export function App() {
   const [route, setRoute] = useState<RouteId>(parseRouteFromHash);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [expandedGroup, setExpandedGroup] = useState<NavGroupId | null>(() => {
-    const initial = parseRouteFromHash();
-    const matched = NAV_ITEMS.find((i) => i.id === initial && i.id !== "dashboard");
-    return matched ? matched.group : null;
-  });
+  const [expandedGroup, setExpandedGroup] = useState<NavGroupId | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
@@ -1129,12 +1125,20 @@ export function App() {
 
               <button
                 type="button"
-                className="action-btn action-btn-secondary action-btn-compact"
+                className="action-btn action-btn-secondary action-btn-compact topbar-search-trigger"
                 onClick={() => setPaletteOpen(true)}
-                aria-label="Open command palette"
+                aria-label="Open global search"
+                style={{
+                  minWidth: "220px",
+                  justifyContent: "space-between",
+                  padding: "0.35rem 0.65rem",
+                  gap: "0.75rem",
+                }}
               >
-                <IconSearch size={14} />
-                <span>Search</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", color: "var(--tnx-text-muted, #94a3b8)" }}>
+                  <IconSearch size={14} />
+                  <span>Search IOCs, CVEs, feeds...</span>
+                </span>
                 <span className="cmd-kbd">Ctrl+K</span>
               </button>
 
@@ -1173,7 +1177,7 @@ export function App() {
                     aria-haspopup="menu"
                     aria-label={`User menu for ${currentUser.email}`}
                     onClick={() => setProfileMenuOpen((open) => !open)}
-                    style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+                    style={{ display: "inline-flex", alignItems: "center", gap: "0.55rem", padding: "0.28rem 0.7rem 0.28rem 0.35rem" }}
                   >
                     <span
                       aria-hidden="true"
@@ -1181,15 +1185,16 @@ export function App() {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: "20px",
-                        height: "20px",
+                        width: "30px",
+                        height: "30px",
                         borderRadius: "9999px",
-                        background: "rgba(20, 184, 166, 0.16)",
+                        background: "rgba(20, 184, 166, 0.18)",
                         color: "var(--tnx-brand-accent, #14b8a6)",
-                        border: "1px solid rgba(20, 184, 166, 0.4)",
+                        border: "1.5px solid rgba(20, 184, 166, 0.55)",
+                        fontWeight: 700,
                       }}
                     >
-                      <UserCheck size={12} />
+                      <UserCheck size={15} />
                     </span>
                     <span>
                       {currentUser.role
