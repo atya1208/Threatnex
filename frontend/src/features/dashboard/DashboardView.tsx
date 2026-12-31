@@ -79,11 +79,23 @@ const SEVERITY_META: Record<
 
 const SOURCE_COLORS = ["#10b981", "#14b8a6", "#38bdf8", "#f59e0b", "#64748b", "#334155"];
 
-function normalizeSeverity(raw: unknown): SeverityLevel {
+function normalizeSeverity(raw: unknown, title = ""): SeverityLevel {
   const s = String(raw ?? "").trim().toLowerCase();
-  if (s === "critical" || s === "crit") return "Critical";
-  if (s === "high") return "High";
-  if (s === "medium" || s === "med" || s === "moderate") return "Medium";
+  if (s === "critical" || s === "crit" || s === "p1") return "Critical";
+  if (s === "high" || s === "p2") return "High";
+  if (s === "medium" || s === "med" || s === "moderate" || s === "p3") return "Medium";
+  if (s === "low" || s === "info" || s === "p4") return "Low";
+
+  const t = title.toLowerCase();
+  if (/(critical|zero-day|0-day|actively exploited|kev|rce|remote code execution|auth bypass|authentication bypass|unauthenticated)/.test(t)) {
+    return "Critical";
+  }
+  if (/(high|ransomware|breach|exploit|apt|backdoor|trojan|malware|cert-in|vulnerability|flaw|cve-\d{4})/.test(t)) {
+    return "High";
+  }
+  if (/(medium|phishing|advisory|patch|update|warning|botnet|ddos)/.test(t)) {
+    return "Medium";
+  }
   return "Low";
 }
 
@@ -104,7 +116,46 @@ function normalizeCategory(rawCat: unknown, title: string): string {
   return "Threat Research";
 }
 
-function extractSourceName(item: Record<string, unknown>): string {
+const DOMAIN_LABELS: Record<string, string> = {
+  "cisa.gov": "CISA",
+  "cert-in.org.in": "CERT-In",
+  "bleepingcomputer.com": "BleepingComputer",
+  "thehackernews.com": "The Hacker News",
+  "securityweek.com": "SecurityWeek",
+  "darkreading.com": "Dark Reading",
+  "krebsonsecurity.com": "Krebs on Security",
+  "therecord.media": "The Record",
+  "threatpost.com": "Threatpost",
+  "nvidia.com": "NVIDIA Security",
+  "microsoft.com": "Microsoft MSRC",
+  "msrc.microsoft.com": "Microsoft MSRC",
+  "nvd.nist.gov": "NVD",
+  "exploit-db.com": "Exploit-DB",
+  "abuse.ch": "abuse.ch",
+  "otx.alienvault.com": "AlienVault OTX",
+  "unit42.paloaltonetworks.com": "Unit 42",
+  "mandiant.com": "Mandiant",
+  "talosintelligence.com": "Cisco Talos",
+  "blog.talosintelligence.com": "Cisco Talos",
+  "recordedfuture.com": "Recorded Future",
+  "crowdstrike.com": "CrowdStrike",
+  "sentinelone.com": "SentinelOne",
+  "rapid7.com": "Rapid7",
+  "tenable.com": "Tenable",
+  "qualys.com": "Qualys",
+  "fortinet.com": "FortiGuard",
+  "checkpoint.com": "Check Point",
+  "research.checkpoint.com": "Check Point",
+  "securelist.com": "Kaspersky",
+  "welivesecurity.com": "ESET",
+  "gbhackers.com": "GBHackers",
+  "cybersecuritynews.com": "CyberSecurity News",
+  "hackread.com": "HackRead",
+  "securityaffairs.com": "Security Affairs",
+  "infosecurity-magazine.com": "Infosecurity Mag",
+};
+
+function extractSourceName(item: Record<string, unknown>, title = ""): string {
   const raw =
     item.source_name ??
     item.source_title ??
@@ -116,15 +167,26 @@ function extractSourceName(item: Record<string, unknown>): string {
   if (str && str.toLowerCase() !== "intel feed" && str.toLowerCase() !== "unknown") {
     return str;
   }
-  const url = String(item.url ?? item.link ?? "");
+  const url = String(item.canonical_url ?? item.url ?? item.link ?? "");
   if (url) {
     try {
-      const host = new URL(url).hostname.replace(/^www\./, "");
-      if (host) return host;
+      const host = new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+      if (DOMAIN_LABELS[host]) return DOMAIN_LABELS[host];
+      for (const [dom, label] of Object.entries(DOMAIN_LABELS)) {
+        if (host.endsWith("." + dom)) return label;
+      }
+      if (host) {
+        const parts = host.split(".");
+        const base = parts.length >= 2 ? parts[parts.length - 2] : host;
+        return base.charAt(0).toUpperCase() + base.slice(1);
+      }
     } catch {
       // ignore invalid URL
     }
   }
+  if (/cert-in/i.test(title)) return "CERT-In";
+  if (/cisa/i.test(title)) return "CISA";
+  if (/nvidia/i.test(title)) return "NVIDIA Security";
   return str || "Intel Feed";
 }
 
@@ -202,8 +264,8 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         seen.add(id);
 
         const title = String(item.title ?? item.headline ?? "Untitled Intelligence Item").trim();
-        const source = extractSourceName(item);
-        const rawDate = item.published_at ?? item.created_at ?? item.ingested_at ?? item.date;
+        const source = extractSourceName(item, title);
+        const rawDate = item.published_at ?? item.collected_at ?? item.created_at ?? item.ingested_at ?? item.date;
         const parsedMs = rawDate ? Date.parse(String(rawDate)) : Date.now();
         const publishedAtMs = Number.isNaN(parsedMs) ? Date.now() : parsedMs;
 
@@ -223,12 +285,12 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
           id,
           title,
           source,
-          category: normalizeCategory(item.category ?? item.intel_type, title),
-          severity: normalizeSeverity(item.severity ?? item.risk_level),
+          category: normalizeCategory(item.category ?? item.threat_type ?? item.intel_type, title),
+          severity: normalizeSeverity(item.severity_hint ?? item.severity ?? item.risk_level, title),
           scope: isIndia ? "india" : "global",
           publishedAtMs,
           time: formatShortTime(publishedAtMs),
-          url: item.url ? String(item.url) : item.link ? String(item.link) : undefined,
+          url: item.canonical_url ? String(item.canonical_url) : item.url ? String(item.url) : item.link ? String(item.link) : undefined,
           cveId: cveMatch ? cveMatch[0].toUpperCase() : certInMatch ? certInMatch[0].toUpperCase() : undefined,
           isExploited,
         });
@@ -745,22 +807,14 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
               paddingTop: "0.6rem",
               borderTop: "1px solid rgba(148, 163, 184, 0.12)",
               display: "flex",
-              justifyContent: "flex-end",
+              justifyContent: "space-between",
               alignItems: "center",
-              gap: "0.5rem",
-              fontSize: "0.74rem",
-              color: "#94a3b8",
+              fontSize: "0.73rem",
+              color: "#64748b",
             }}
           >
-            <span>+ {sourceCoverage.otherSourcesCount} Other Sources</span>
-            <span>·</span>
-            <button
-              type="button"
-              onClick={() => onNavigate?.("sources")}
-              style={{ background: "none", border: "none", color: "#34d399", fontWeight: 600, cursor: "pointer", padding: 0 }}
-            >
-              View All →
-            </button>
+            <span>Top 5 active publishers in current window</span>
+            <span>{stats.activeSources || sourceCoverage.top5.length} active / {stats.registeredSources} configured</span>
           </div>
         </section>
 
