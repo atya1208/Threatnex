@@ -1,3 +1,4 @@
+import { FeedDetailDrawer, type FeedDrawerItem } from "../feeds/FeedDetailDrawer";
 import { FeedSectionHeader } from "../feeds/FeedSectionHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -90,6 +91,7 @@ function extractApiError(body: unknown, status: number): string {
 }
 
 export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
+  const [selectedAdv, setSelectedAdv] = useState<FeedDrawerItem | null>(null);
   const isMountedRef = useRef(true);
   const isAdmin = currentUser?.role === "admin";
   const canManageOrg = currentUser?.role === "admin" || currentUser?.role === "analyst";
@@ -640,7 +642,28 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
               {items.map((adv) => {
                 const href = safeExternalUrl(adv.original_url);
                 return (
-                  <li key={adv.id} className="revision-item">
+                  <li
+                    key={adv.id}
+                    className="revision-item"
+                    style={{ cursor: "pointer" }}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("a, button, select, input")) return;
+                      setSelectedAdv({
+                        ...adv,
+                        id: adv.id,
+                        title: `${adv.advisory_id} — ${adv.title}`,
+                        summary: adv.summary,
+                        source_name_snapshot: "CERT-In",
+                        canonical_url: adv.original_url,
+                        severity_hint: adv.severity,
+                        region: "india",
+                        category: "cert_advisory",
+                        threat_type: adv.advisory_type,
+                        published_at: adv.published_at,
+                        collected_at: adv.collected_at,
+                      });
+                    }}
+                  >
                     <div className="revision-top">
                       <span className="mono-strong">{adv.advisory_id}</span>
                       <span className={severityBadgeClass(adv.severity)}>{adv.severity}</span>
@@ -724,6 +747,12 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
           )}
         </>
       )}
+    
+      <FeedDetailDrawer
+        item={selectedAdv}
+        isIndiaMode={true}
+        onClose={() => setSelectedAdv(null)}
+      />
     </section>
   );
 }
