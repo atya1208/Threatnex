@@ -1,3 +1,4 @@
+import { FeedDetailDrawer, type FeedDrawerItem } from "../feeds/FeedDetailDrawer";
 import { FeedSectionHeader, getIndiaRelevanceTag } from "../feeds/FeedSectionHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
@@ -109,6 +110,7 @@ function extractApiError(body: unknown, status: number): string {
 
 export function GlobalFeedView({ currentUser, csrfToken, mode = "global" }: GlobalFeedViewProps) {
   const isIndiaMode = mode === "india";
+  const [selectedItem, setSelectedItem] = useState<FeedDrawerItem | null>(null);
   const isMountedRef = useRef(true);
   const isAdmin = currentUser?.role === "admin";
   const canManageOrg = currentUser?.role === "admin" || currentUser?.role === "analyst";
@@ -604,7 +606,15 @@ export function GlobalFeedView({ currentUser, csrfToken, mode = "global" }: Glob
                     const href = safeExternalUrl(item.canonical_url);
                     const tone = classifyGlobalTone(item.title, item.summary);
                     return (
-                      <article key={item.id} className={`feed-news-card feed-tone-${tone}`}>
+                      <article
+                        key={item.id}
+                        className={`feed-news-card feed-tone-${tone}`}
+                        style={{ cursor: "pointer" }}
+                        onClick={(e) => {
+                          if ((e.target as HTMLElement).closest("a, button, select, input")) return;
+                          setSelectedItem(item as unknown as FeedDrawerItem);
+                        }}
+                      >
                         <div className="feed-news-card-top">
                           <span className="tiny-pill">
                             {item.source_name_snapshot} ({tierShort(item.reliability_tier)})
@@ -758,6 +768,12 @@ export function GlobalFeedView({ currentUser, csrfToken, mode = "global" }: Glob
           )}
         </>
       )}
+    
+      <FeedDetailDrawer
+        item={selectedItem}
+        isIndiaMode={isIndiaMode}
+        onClose={() => setSelectedItem(null)}
+      />
     </section>
   );
 }
