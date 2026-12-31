@@ -1,0 +1,10 @@
+[Unit]
+Description=Run THREATNEX 72-Hour Feed Retention Cleanup every 6 hours
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

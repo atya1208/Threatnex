@@ -1,0 +1,10 @@
+[Unit]
+Description=THREATNEX 72-Hour Feed Retention Cleanup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+ExecStart=/usr/bin/psql -d threatnex_dev -v ON_ERROR_STOP=1 -c "DELETE FROM intelligence_items i WHERE COALESCE(i.collected_at, i.created_at) < NOW() - INTERVAL '72 hours' AND NOT EXISTS (SELECT 1 FROM intelligence_bookmarks b WHERE b.intel_item_id = i.id) AND NOT EXISTS (SELECT 1 FROM report_evidence_links r WHERE r.intelligence_item_id = i.id) AND NOT EXISTS (SELECT 1 FROM hunt_nodes h WHERE h.intelligence_item_id = i.id) AND NOT EXISTS (SELECT 1 FROM certin_advisories c WHERE c.intelligence_item_id = i.id);"
+StandardOutput=journal
+StandardError=journal

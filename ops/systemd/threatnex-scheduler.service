@@ -1,0 +1,13 @@
+[Unit]
+Description=THREATNEX Automated Feed & Intel Scheduler
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=atyanand
+WorkingDirectory=/home/atyanand/Downloads/threatnexf/THREATNEX-Codespaces-Bootstrap-v0.2.2/threatnex/backend
+EnvironmentFile=-/home/atyanand/Downloads/threatnexf/THREATNEX-Codespaces-Bootstrap-v0.2.2/threatnex/backend/.env
+ExecStart=/home/atyanand/Downloads/threatnexf/THREATNEX-Codespaces-Bootstrap-v0.2.2/threatnex/backend/.venv/bin/python -m app.cli.scheduler --task all
+StandardOutput=journal
+StandardError=journal
