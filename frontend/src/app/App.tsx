@@ -1084,34 +1084,32 @@ export function App() {
             })}
           </nav>
 
-          <div className="sidebar-footer" style={{ display: "flex", alignItems: "center", justifyContent: sidebarCollapsed ? "center" : "space-between", gap: "0.5rem" }}>
-            {!sidebarCollapsed && (
-              <span
-                className="revision-meta"
-                style={{ fontSize: "0.7rem", lineHeight: 1.25, color: "var(--tnx-text-muted, #94a3b8)" }}
-              >
-                THREATNEX v2.0.1 &bull; Authorized access only
-              </span>
-            )}
+          <div className="sidebar-footer" style={{ padding: "0.65rem 0.75rem", display: "flex", justifyContent: "center" }}>
             <button
               type="button"
-              className="action-btn action-btn-secondary action-btn-compact desktop-only-btn"
+              className="action-btn action-btn-secondary desktop-only-btn"
               onClick={() => setSidebarCollapsed((prev) => !prev)}
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               style={{
-                width: "28px",
-                height: "28px",
-                padding: 0,
-                borderRadius: "9999px",
+                width: sidebarCollapsed ? "36px" : "100%",
+                height: "36px",
+                padding: sidebarCollapsed ? 0 : "0 0.75rem",
+                borderRadius: "8px",
+                display: "inline-flex",
+                alignItems: "center",
                 justifyContent: "center",
-                border: "1px solid rgba(148, 163, 184, 0.25)",
-                background: "rgba(15, 23, 42, 0.9)",
-                color: "#94a3b8",
-                flexShrink: 0,
+                gap: "0.5rem",
+                border: "1px solid rgba(148, 163, 184, 0.22)",
+                background: "rgba(15, 23, 42, 0.85)",
+                color: "#cbd5e1",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                cursor: "pointer",
               }}
             >
-              <IconSidebarToggle size={14} />
+              <IconSidebarToggle size={16} />
+              {!sidebarCollapsed && <span>Collapse</span>}
             </button>
           </div>
         </aside>
