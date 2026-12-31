@@ -1,5 +1,25 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardList, Crosshair, FileText, Rss, Search, Shield, UserCheck } from "lucide-react";
+import { BookText, GitFork, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Radar, UserCheck, Workflow } from "lucide-react";
+
+function IconCollectionDuotone({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="3" fill="#94A3B8" fillOpacity="0.32" stroke="#CBD5E1" strokeWidth="1.6" />
+      <path d="M4.5 5.5V12C4.5 13.66 7.86 15 12 15C16.14 15 19.5 13.66 19.5 12V5.5" fill="#10B981" fillOpacity="0.22" stroke="#10B981" strokeWidth="1.6" />
+      <path d="M4.5 12V18.5C4.5 20.16 7.86 21.5 12 21.5C16.14 21.5 19.5 20.16 19.5 18.5V12" fill="#10B981" fillOpacity="0.16" stroke="#CBD5E1" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function IconAdminDuotone({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 2.5L4.5 5.8V11.5C4.5 16.4 7.7 20.6 12 22C16.3 20.6 19.5 16.4 19.5 11.5V5.8L12 2.5Z" fill="#94A3B8" fillOpacity="0.28" stroke="#CBD5E1" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="15.5" cy="15.5" r="3.4" fill="#0B1220" stroke="#10B981" strokeWidth="1.7" />
+      <circle cx="15.5" cy="15.5" r="1.2" fill="#10B981" />
+    </svg>
+  );
+}
 import { CommandPalette, type PaletteCommand } from "../components/ui/CommandPalette";
 import { FloatingAiDock } from "../components/ui/FloatingAiDock";
 import {
@@ -10,7 +30,6 @@ import {
   IconChevron,
   IconClose,
   IconCrosshair,
-  IconDashboard,
   IconDatabase,
   IconGlobe,
   IconLayers,
@@ -21,7 +40,6 @@ import {
   IconSearch,
   IconSettings,
   IconShield,
-  IconSidebarToggle,
   IconSnow,
   IconSun,
   IconUpload,
@@ -264,7 +282,7 @@ const NAV_ITEMS: NavItem[] = [
     label: "Dashboard",
     protected: true,
     subtitle: "Org KPIs & activity",
-    icon: IconDashboard,
+    icon: LayoutDashboard,
   },
   {
     id: "recommendations",
@@ -934,7 +952,7 @@ export function App() {
           className={`shell-sidebar ${drawerOpen ? "shell-sidebar-open" : ""}`}
           aria-label="Primary navigation"
         >
-          <div className="sidebar-brand">
+          <div className="sidebar-brand" style={{ display: "flex", flexDirection: sidebarCollapsed ? "column" : "row", alignItems: "center", justifyContent: sidebarCollapsed ? "center" : "space-between", gap: sidebarCollapsed ? "0.6rem" : "0.5rem" }}>
             <div className="brand-mark-row">
               {brandConfig.showLogo && (
                 <span style={{ color: "var(--accent)", display: "inline-flex" }}>
@@ -971,6 +989,29 @@ export function App() {
                 </div>
               )}
             </div>
+            <button
+              type="button"
+              className="action-btn action-btn-secondary action-btn-compact desktop-only-btn"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              style={{
+                width: "30px",
+                height: "30px",
+                padding: 0,
+                borderRadius: "7px",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1px solid rgba(148, 163, 184, 0.22)",
+                background: "rgba(15, 23, 42, 0.78)",
+                color: "#94a3b8",
+                flexShrink: 0,
+                cursor: "pointer",
+              }}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            </button>
             <button
               type="button"
               className="action-btn action-btn-secondary action-btn-compact mobile-only-btn"
@@ -1018,12 +1059,12 @@ export function App() {
                     ? "Admin"
                     : groupName;
               const GROUP_ICON_MAP = {
-                Command: ClipboardList,
-                Collection: Rss,
-                Analysis: Search,
-                Hunting: Crosshair,
-                Reporting: FileText,
-                System: Shield,
+                Command: Workflow,
+                Collection: IconCollectionDuotone,
+                Analysis: GitFork,
+                Hunting: Radar,
+                Reporting: BookText,
+                System: IconAdminDuotone,
               } as const;
               const GroupIcon = GROUP_ICON_MAP[groupName];
               const groupActive = items.some((i) => i.id === route);
@@ -1083,35 +1124,6 @@ export function App() {
               );
             })}
           </nav>
-
-          <div className="sidebar-footer" style={{ padding: "0.65rem 0.75rem", display: "flex", justifyContent: "center" }}>
-            <button
-              type="button"
-              className="action-btn action-btn-secondary desktop-only-btn"
-              onClick={() => setSidebarCollapsed((prev) => !prev)}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              style={{
-                width: sidebarCollapsed ? "36px" : "100%",
-                height: "36px",
-                padding: sidebarCollapsed ? 0 : "0 0.75rem",
-                borderRadius: "8px",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "0.5rem",
-                border: "1px solid rgba(148, 163, 184, 0.22)",
-                background: "rgba(15, 23, 42, 0.85)",
-                color: "#cbd5e1",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
-            >
-              <IconSidebarToggle size={16} />
-              {!sidebarCollapsed && <span>Collapse</span>}
-            </button>
-          </div>
         </aside>
 
         <div className="shell-main">
