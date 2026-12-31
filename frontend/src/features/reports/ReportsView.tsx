@@ -1,3 +1,4 @@
+import { AnalystNotebook } from "../notes/AnalystNotebook";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -1527,6 +1528,17 @@ export function ReportsView({ currentUser, csrfToken }: ReportsViewProps) {
           </div>,
           document.body
         )}
+    
+      <div className="mt-4">
+        <AnalystNotebook
+          contextKey="reports::workbench"
+          contextLabel="Report Studio Notes"
+          compact={true}
+          onSendToReport={() => {
+            globalThis.location.hash = "#/reports";
+          }}
+        />
+      </div>
     </section>
   );
 }

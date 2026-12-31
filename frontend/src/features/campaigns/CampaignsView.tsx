@@ -1,3 +1,4 @@
+import { AnalystNotebook } from "../notes/AnalystNotebook";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getFrontendEnv } from "../../lib/env";
@@ -1045,6 +1046,17 @@ export function CampaignsView({ currentUser, csrfToken }: CampaignsViewProps) {
           )}
         </>
       )}
+    
+      <div className="mt-4">
+        <AnalystNotebook
+          contextKey="campaigns::workbench"
+          contextLabel="Campaign Analysis"
+          compact={true}
+          onSendToReport={() => {
+            globalThis.location.hash = "#/reports";
+          }}
+        />
+      </div>
     </section>
   );
 }
