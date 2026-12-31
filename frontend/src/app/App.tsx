@@ -1099,6 +1099,17 @@ export function App() {
               onClick={() => setSidebarCollapsed((prev) => !prev)}
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              style={{
+                width: "28px",
+                height: "28px",
+                padding: 0,
+                borderRadius: "9999px",
+                justifyContent: "center",
+                border: "1px solid rgba(148, 163, 184, 0.25)",
+                background: "rgba(15, 23, 42, 0.9)",
+                color: "#94a3b8",
+                flexShrink: 0,
+              }}
             >
               <IconSidebarToggle size={14} />
             </button>
@@ -1118,9 +1129,11 @@ export function App() {
                 Menu
               </button>
               <div>
-                <div className="topbar-breadcrumb">
-                  {activeNav.group} / {activeNav.label}
-                </div>
+                {route !== "dashboard" && (
+                  <div className="topbar-breadcrumb">
+                    {activeNav.group} / {activeNav.label}
+                  </div>
+                )}
                 <div className="topbar-title">{activeNav.label}</div>
                 <div className="topbar-sub">{activeNav.subtitle}</div>
               </div>
@@ -1129,22 +1142,11 @@ export function App() {
             <div className="topbar-right">
               <button
                 type="button"
-                className={`action-btn action-btn-secondary action-btn-compact ${
-                  route === "about" ? "action-btn-active" : ""
-                }`}
-                onClick={() => navigate("about")}
-                aria-current={route === "about" ? "page" : undefined}
-              >
-                <span>About Us</span>
-              </button>
-
-              <button
-                type="button"
                 className="action-btn action-btn-secondary action-btn-compact topbar-search-trigger"
                 onClick={() => setPaletteOpen(true)}
                 aria-label="Open global search"
                 style={{
-                  minWidth: "220px",
+                  minWidth: "196px",
                   justifyContent: "space-between",
                   padding: "0.35rem 0.65rem",
                   gap: "0.75rem",
@@ -1152,7 +1154,7 @@ export function App() {
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", color: "var(--tnx-text-muted, #94a3b8)" }}>
                   <IconSearch size={14} />
-                  <span>Search IOCs, CVEs, feeds...</span>
+                  <span>Search IOCs, CVEs...</span>
                 </span>
                 <span className="cmd-kbd">Ctrl+K</span>
               </button>
@@ -1167,10 +1169,10 @@ export function App() {
                 aria-label={
                   backgroundEffect === "snow" ? "Disable ambient snow" : "Enable ambient snow"
                 }
-                title={backgroundEffect === "snow" ? "Snow: On (click for Spiral)" : backgroundEffect === "spiral" ? "Spiral: On (click to mute)" : "FX: Off (click for Snow)"}
+                title={backgroundEffect === "snow" ? "Snow: On (click to change)" : backgroundEffect === "spiral" ? "Spiral: On (click to mute)" : "Ambient FX: Off (click for Snow)"}
+                style={{ width: "34px", height: "34px", padding: 0, justifyContent: "center" }}
               >
-                <IconSnow size={14} />
-                <span>{backgroundEffect === "snow" ? "Snow On" : "Snow Off"}</span>
+                <IconSnow size={15} />
               </button>
 
               <button
@@ -1178,9 +1180,10 @@ export function App() {
                 className="action-btn action-btn-secondary action-btn-compact"
                 onClick={handleToggleTheme}
                 aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                style={{ width: "34px", height: "34px", padding: 0, justifyContent: "center" }}
               >
-                {theme === "dark" ? <IconSun size={14} /> : <IconMoon size={14} />}
-                <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+                {theme === "dark" ? <IconSun size={15} /> : <IconMoon size={15} />}
               </button>
 
               {currentUser && (
