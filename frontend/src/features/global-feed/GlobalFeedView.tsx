@@ -1,3 +1,4 @@
+import { FeedSectionHeader, getIndiaRelevanceTag } from "../feeds/FeedSectionHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
 import { downloadCsvFile } from "../../lib/csvExport";
@@ -330,6 +331,15 @@ export function GlobalFeedView({ currentUser, csrfToken, mode = "global" }: Glob
 
   return (
     <section className="status-card" aria-labelledby="global-feed-heading">
+      <FeedSectionHeader
+        activeTab={isIndiaMode ? "india-feed" : "global-feed"}
+        title={isIndiaMode ? "India Threat Feed" : "Global Threat Feed"}
+        purpose={
+          isIndiaMode
+            ? "India-focused intelligence, local sector incidents, and regional CERT-In relevance."
+            : "International threat intelligence, vulnerabilities, and global campaign tracking."
+        }
+      />
       <div className="status-header">
         <div>
           <h2 id="global-feed-heading" className="panel-title">
@@ -612,7 +622,15 @@ export function GlobalFeedView({ currentUser, csrfToken, mode = "global" }: Glob
                                 rel="noopener noreferrer"
                                 style={{ color: "inherit", textDecoration: "none" }}
                               >
-                                {item.title}
+                                {isIndiaMode && (() => {
+                            const rel = getIndiaRelevanceTag(item);
+                            return (
+                              <span className={`mr-2 inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${rel.tone}`}>
+                                {rel.label}
+                              </span>
+                            );
+                          })()}
+                          {item.title}
                               </a>
                             ) : (
                               item.title

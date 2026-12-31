@@ -1,3 +1,4 @@
+import { FeedSectionHeader } from "../feeds/FeedSectionHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { QuickBookmarkButton } from "../bookmarks/QuickBookmarkButton";
@@ -315,6 +316,11 @@ export function CertInView({ currentUser, csrfToken }: CertInViewProps) {
 
   return (
     <section className="status-card" aria-labelledby="certin-heading">
+      <FeedSectionHeader
+        activeTab="certin"
+        title="Official Security Advisories"
+        purpose="Structured CERT-In and official advisories with urgency, affected products, and CVE linkage."
+      />
       <div className="status-header">
         <div>
           <h2 id="certin-heading" className="panel-title">
