@@ -991,26 +991,43 @@ export function App() {
             </div>
             <button
               type="button"
-              className="action-btn action-btn-secondary action-btn-compact desktop-only-btn"
+              className="desktop-only-btn"
               onClick={() => setSidebarCollapsed((prev) => !prev)}
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               style={{
-                width: "30px",
-                height: "30px",
+                width: "36px",
+                height: "36px",
+                minWidth: "36px",
+                minHeight: "36px",
                 padding: 0,
-                borderRadius: "7px",
+                borderRadius: "9px",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                border: "1px solid rgba(148, 163, 184, 0.22)",
-                background: "rgba(15, 23, 42, 0.78)",
-                color: "#94a3b8",
+                border: "1px solid rgba(148, 163, 184, 0.28)",
+                background: "rgba(15, 23, 42, 0.9)",
+                color: "#e2e8f0",
                 flexShrink: 0,
                 cursor: "pointer",
+                transition: "border-color 0.15s ease, color 0.15s ease, background 0.15s ease",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = "rgba(16, 185, 129, 0.65)";
+                e.currentTarget.style.color = "#34d399";
+                e.currentTarget.style.background = "rgba(16, 185, 129, 0.12)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = "rgba(148, 163, 184, 0.28)";
+                e.currentTarget.style.color = "#e2e8f0";
+                e.currentTarget.style.background = "rgba(15, 23, 42, 0.9)";
               }}
             >
-              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+              {sidebarCollapsed ? (
+                <PanelLeftOpen size={20} strokeWidth={2} style={{ width: 20, height: 20, flexShrink: 0 }} />
+              ) : (
+                <PanelLeftClose size={20} strokeWidth={2} style={{ width: 20, height: 20, flexShrink: 0 }} />
+              )}
             </button>
             <button
               type="button"
