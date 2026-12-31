@@ -36,7 +36,7 @@ import {
 import { AppFooter } from "../components/AppFooter";
 import { LoadingSkeleton } from "../components/ui/StateViews";
 import { AuthPanel } from "../features/auth/AuthPanel";
-import { CyberIris3D } from "../features/auth/CyberIris3D";
+import { AuthOpsPanel } from "../features/auth/AuthOpsPanel";
 import { fetchAuthStatus, submitLogout } from "../features/auth/authApi";
 import type { AuthUser } from "../features/auth/types";
 import type { BrandConfig, UserPreferences } from "../features/settings/SettingsView";
@@ -879,32 +879,26 @@ export function App() {
         className="auth-fullscreen-shell"
       >
         <div className="auth-split-left">
-          <header className="auth-split-brand" style={{ flexDirection: "row", alignItems: "center", gap: "0.9rem" }}>
+          <header className="auth-split-brand" style={{ flexDirection: "row", alignItems: "center", gap: "1rem" }}>
             <img
               src="/threatnex-crest.svg"
               alt="THREATNEX Crest"
-              width={56}
-              height={56}
+              width={64}
+              height={64}
               style={{ flexShrink: 0, display: "block" }}
             />
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-              <strong>THREATNEX</strong>
-              <span>Cyber Threat Intelligence Operations Platform</span>
+            <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+              <strong style={{ fontSize: "1.85rem", fontWeight: 800, letterSpacing: "0.06em", lineHeight: 1.05 }}>
+                <span style={{ color: "#F1F5F9" }}>THREAT</span>
+                <span style={{ color: "#10B981" }}>NEX</span>
+              </strong>
+              <span style={{ fontSize: "0.82rem", color: "#94A3B8" }}>Cyber Threat Intelligence Operations Platform</span>
             </div>
           </header>
           <AuthPanel onAuthChange={handleAuthChange} />
         </div>
-        <div className="auth-split-right" aria-hidden="true">
-          <CyberIris3D centered />
-          <div className="auth-globe-wordmark" data-testid="auth-globe-wordmark">
-            <img
-              src="/threatnex-crest.svg"
-              alt="THREATNEX"
-              width={136}
-              height={136}
-              className="auth-globe-crest"
-            />
-          </div>
+        <div className="auth-split-right" style={{ padding: 0 }}>
+          <AuthOpsPanel />
         </div>
       </div>
     );
@@ -961,8 +955,15 @@ export function App() {
               )}
               {!sidebarCollapsed && (
                 <div>
-                  <h1 className="brand-title brand-title-sm">
-                    {brandConfig.brandName.trim() || "THREATNEX"}
+                  <h1 className="brand-title brand-title-sm" style={{ letterSpacing: "0.05em", fontWeight: 800 }}>
+                    {(brandConfig.brandName.trim() || "THREATNEX").toUpperCase() === "THREATNEX" ? (
+                      <>
+                        <span style={{ color: "#F1F5F9" }}>THREAT</span>
+                        <span style={{ color: "#10B981" }}>NEX</span>
+                      </>
+                    ) : (
+                      brandConfig.brandName.trim()
+                    )}
                   </h1>
                   <p className="brand-tagline brand-tagline-sm">
                     Investigate. Correlate. Hunt. Understand.
@@ -1490,7 +1491,7 @@ export function App() {
                   renderProtectedNotice("Report Workbench")
                 ))}
               {route === "schema" && <SchemaInspectorPanel />}
-              {route === "auth" && !currentUser && <div className="auth-hero-stage"><CyberIris3D /><AuthPanel onAuthChange={handleAuthChange} /></div>}
+              {route === "auth" && !currentUser && <div className="auth-hero-stage"><AuthPanel onAuthChange={handleAuthChange} /></div>}
               {route === "users" &&
                 (currentUser ? (
                   <UsersManagementView currentUser={currentUser} csrfToken={csrfToken} />

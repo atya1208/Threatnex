@@ -1,85 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="THREATNEX Crest">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="tnx-shield-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0b172a" />
-      <stop offset="100%" stop-color="#060d1a" />
+    <linearGradient id="tnx-hex-border" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="55%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#10B981"/>
     </linearGradient>
-    <linearGradient id="tnx-cyan-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#22d3ee" />
-      <stop offset="60%" stop-color="#38bdf8" />
-      <stop offset="100%" stop-color="#0d9488" />
+    <linearGradient id="tnx-emerald" x1="32" y1="28" x2="96" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
     </linearGradient>
-    <radialGradient id="tnx-radar-glow" cx="62%" cy="48%" r="48%">
-      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.32" />
-      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0" />
-    </radialGradient>
-    <clipPath id="tnx-globe-clip">
-      <circle cx="64" cy="60" r="30" />
-    </clipPath>
   </defs>
-
-  <!-- Outer minimalist shield -->
-  <path
-    d="M64 8 L108 24 C108 66 92 98 64 118 C36 98 20 66 20 24 Z"
-    fill="url(#tnx-shield-bg)"
-    stroke="url(#tnx-cyan-stroke)"
-    stroke-width="3.5"
-    stroke-linejoin="round"
-  />
-  <!-- Inner crisp bevel stroke -->
-  <path
-    d="M64 15 L101 28.5 C101 64 87.5 92 64 109.5 C40.5 92 27 64 27 28.5 Z"
-    fill="none"
-    stroke="#cbd5e1"
-    stroke-opacity="0.28"
-    stroke-width="1.25"
-    stroke-linejoin="round"
-  />
-
-  <!-- Globe glow & frame -->
-  <circle cx="64" cy="60" r="30" fill="url(#tnx-radar-glow)" />
-  <g clip-path="url(#tnx-globe-clip)">
-    <!-- Latitude lines -->
-    <ellipse cx="64" cy="60" rx="30" ry="11" fill="none" stroke="#cbd5e1" stroke-opacity="0.26" stroke-width="1.2" />
-    <line x1="34" y1="60" x2="94" y2="60" stroke="#cbd5e1" stroke-opacity="0.3" stroke-width="1.15" />
-    <!-- Longitude lines -->
-    <ellipse cx="64" cy="60" rx="14" ry="30" fill="none" stroke="#cbd5e1" stroke-opacity="0.26" stroke-width="1.2" />
-    <line x1="64" y1="30" x2="64" y2="90" stroke="#cbd5e1" stroke-opacity="0.28" stroke-width="1.1" />
-
-    <!-- Subtle India silhouette highlight (stylized vector) -->
-    <path
-      d="M68 47 L73 48 L75 53 L79 56 L77 61 L74 64 L71 71 L68 75 L66 71 L64 65 L61 61 L63 55 L66 51 Z"
-      fill="#22d3ee"
-      fill-opacity="0.28"
-      stroke="#22d3ee"
-      stroke-width="1.4"
-      stroke-linejoin="round"
-    />
-    <!-- Signal node on India -->
-    <circle cx="70" cy="60" r="2.6" fill="#22d3ee" />
-    <circle cx="70" cy="60" r="5.5" fill="none" stroke="#22d3ee" stroke-opacity="0.55" stroke-width="1" />
-  </g>
-  <circle cx="64" cy="60" r="30" fill="none" stroke="#cbd5e1" stroke-opacity="0.65" stroke-width="1.75" />
-
-  <!-- Cyan radar sweep arcs -->
-  <path
-    d="M36 42 A34 34 0 0 1 92 42"
-    fill="none"
-    stroke="#22d3ee"
-    stroke-width="2.2"
-    stroke-linecap="round"
-    stroke-opacity="0.85"
-  />
-  <path
-    d="M84 82 A29 29 0 0 1 44 82"
-    fill="none"
-    stroke="#22d3ee"
-    stroke-width="1.6"
-    stroke-linecap="round"
-    stroke-dasharray="4 4"
-    stroke-opacity="0.7"
-  />
-
-  <!-- Top shield apex tick -->
-  <circle cx="64" cy="21" r="2.2" fill="#22d3ee" />
+  <polygon points="64,6 114,35 114,93 64,122 14,93 14,35" fill="#0B1220" stroke="url(#tnx-hex-border)" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="64,17 104,40 104,88 64,111 24,88 24,40" fill="#0F172A" stroke="#1E293B" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M44 86V42L84 86V42" stroke="url(#tnx-emerald)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M44 64L84 64" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round" stroke-opacity="0.55"/>
+  <circle cx="44" cy="42" r="5.5" fill="#F1F5F9" stroke="#10B981" stroke-width="2.5"/>
+  <circle cx="84" cy="42" r="5.5" fill="#34D399" stroke="#0B1220" stroke-width="2"/>
+  <circle cx="44" cy="86" r="5.5" fill="#34D399" stroke="#0B1220" stroke-width="2"/>
+  <circle cx="84" cy="86" r="5.5" fill="#F1F5F9" stroke="#10B981" stroke-width="2.5"/>
+  <circle cx="64" cy="64" r="5" fill="#10B981"/>
 </svg>
