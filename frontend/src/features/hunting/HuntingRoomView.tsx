@@ -1,3 +1,4 @@
+import { AnalystNotebook } from "../notes/AnalystNotebook";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -235,6 +236,8 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
   const [selectedCaseId, setSelectedCaseId] = useState("");
   const [detail, setDetail] = useState<HuntCaseDetail | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState("");
+  const HUNT_STAGES = ["hypothesis", "collection", "analysis", "correlation", "finding", "conclusion"] as const;
+  const [huntStage, setHuntStage] = useState<(typeof HUNT_STAGES)[number]>("hypothesis");
   const [bottomTab, setBottomTab] = useState<"timeline" | "evidence" | "artifacts" | "replay">(
     "timeline"
   );
@@ -634,6 +637,50 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
 
   return (
     <section className="status-card" aria-labelledby="hunting-heading">
+      {/* 6-Stage Threat Hunting Workflow Bar */}
+      <div
+        data-testid="hunt-workflow-stages"
+        className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2.5"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            Hunt Stage:
+          </span>
+          {HUNT_STAGES.map((st, idx) => {
+            const active = huntStage === st;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setHuntStage(st)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                  active
+                    ? "bg-sky-500 text-slate-950"
+                    : "border border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:text-white"
+                }`}
+              >
+                {idx + 1}. {st}
+              </button>
+            );
+          })}
+        </div>
+        {selectedNode && (
+          <div className="flex items-center gap-2 text-[11px] text-slate-300">
+            <span className="rounded bg-slate-800 px-2 py-0.5 font-semibold text-sky-300">
+              Selected: {selectedNode.label} ({selectedNode.node_type})
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                globalThis.location.hash = "#/reports";
+              }}
+              className="rounded border border-teal-500/40 bg-teal-500/15 px-2.5 py-0.5 font-semibold text-teal-200 hover:bg-teal-500/25"
+            >
+              Send to Report
+            </button>
+          </div>
+        )}
+      </div>
       {/* Top KPI Strip */}
       {currentUser && (
         <div className="meta-grid" aria-label="Hunt case metrics">
@@ -1815,6 +1862,22 @@ export function HuntingRoomView({ currentUser, csrfToken }: HuntingRoomViewProps
           </div>,
           document.body
         )}
+    
+      {/* Investigation Notes, Findings & AI Assist */}
+      <div className="mt-4">
+        <AnalystNotebook
+          contextKey={`hunt::${detail?.id ?? "workspace"}`}
+          contextLabel={detail ? `Hunt Case · ${huntStage.toUpperCase()}` : "Threat Hunting Room"}
+          evidenceText={
+            selectedNode
+              ? `Selected Node: ${selectedNode.label} (${selectedNode.node_type})\nDefanged: ${selectedNode.defanged_value ?? "N/A"}\nConfidence: ${selectedNode.confidence}\nEpistemic: ${selectedNode.epistemic_label}`
+              : `Active Hunt Stage: ${huntStage}\nNodes in canvas: ${detail?.nodes.length ?? 0}\nEdges in canvas: ${detail?.edges.length ?? 0}`
+          }
+          onSendToReport={() => {
+            globalThis.location.hash = "#/reports";
+          }}
+        />
+      </div>
     </section>
   );
 }

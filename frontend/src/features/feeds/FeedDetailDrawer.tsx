@@ -1,3 +1,4 @@
+import { AnalystNotebook } from "../notes/AnalystNotebook";
 import { useState } from "react";
 import { getIndiaRelevanceTag } from "./FeedSectionHeader";
 
@@ -143,6 +144,15 @@ export function FeedDetailDrawer({
               </button>
             </div>
           </section>
+
+          {/* Analyst Notebook & AI Assist */}
+          <AnalystNotebook
+            contextKey={`feed::${item.id}`}
+            contextLabel={item.source_name_snapshot || "Feed Item"}
+            evidenceText={`${item.title}\n\n${item.summary || ""}`}
+            compact={true}
+            onSendToReport={() => go("reports")}
+          />
 
           {/* Raw Data Last (Collapsible) */}
           <section className="rounded-lg border border-slate-800 bg-slate-950/60">
