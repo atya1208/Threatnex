@@ -48,13 +48,13 @@ interface SummaryApiPayload {
 }
 
 const DEFAULT_STATS: DashboardStats = {
-  registeredSources: 153,
-  activeSources: 86,
-  ingestedIntel: 806,
+  registeredSources: 0,
+  activeSources: 0,
+  ingestedIntel: 0,
   trackedIocs: 0,
   criticalAlerts: 0,
-  openHunts: 1,
-  reportsPublished: 1,
+  openHunts: 0,
+  reportsPublished: 0,
   activeCorrelations: 0,
 };
 
@@ -158,6 +158,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
   const [sevMenuOpen, setSevMenuOpen] = useState(false);
   const [hoveredSev, setHoveredSev] = useState<{ label: string; count: number; pct: number } | null>(null);
+  const [hoveredDay, setHoveredDay] = useState<{ label: string; count: number } | null>(null);
   const [stats, setStats] = useState<DashboardStats>(DEFAULT_STATS);
   const [liveAlerts, setLiveAlerts] = useState<DashboardAlert[]>([]);
   const [bookmarked, setBookmarked] = useState<Record<string, boolean>>({});
@@ -199,19 +200,17 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
         const data = (await summaryRes.json()) as SummaryApiPayload;
         const k = data?.kpis;
         if (k) {
-          setStats((prev) => ({
-            registeredSources: typeof k.total_sources === "number" ? k.total_sources : prev.registeredSources,
-            activeSources: typeof k.enabled_sources === "number" ? k.enabled_sources : prev.activeSources,
-            ingestedIntel: typeof k.total_intel_items === "number" ? k.total_intel_items : prev.ingestedIntel,
-            trackedIocs: typeof k.total_iocs === "number" ? k.total_iocs : prev.trackedIocs,
+          setStats({
+            registeredSources: typeof k.total_sources === "number" ? k.total_sources : 0,
+            activeSources: typeof k.enabled_sources === "number" ? k.enabled_sources : 0,
+            ingestedIntel: typeof k.total_intel_items === "number" ? k.total_intel_items : 0,
+            trackedIocs: typeof k.total_iocs === "number" ? k.total_iocs : 0,
             criticalAlerts:
-              typeof k.critical_high_certin_advisories === "number"
-                ? k.critical_high_certin_advisories
-                : prev.criticalAlerts,
-            openHunts: typeof k.open_hunts === "number" ? k.open_hunts : prev.openHunts,
-            reportsPublished: typeof k.total_reports === "number" ? k.total_reports : prev.reportsPublished,
-            activeCorrelations: typeof k.total_correlations === "number" ? k.total_correlations : prev.activeCorrelations,
-          }));
+              typeof k.critical_high_certin_advisories === "number" ? k.critical_high_certin_advisories : 0,
+            openHunts: typeof k.open_hunts === "number" ? k.open_hunts : 0,
+            reportsPublished: typeof k.total_reports === "number" ? k.total_reports : 0,
+            activeCorrelations: typeof k.total_correlations === "number" ? k.total_correlations : 0,
+          });
         }
       }
 
@@ -224,39 +223,37 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
             ? payload.items
             : [];
 
-        if (rawList.length > 0) {
-          const mapped: DashboardAlert[] = rawList.map((item, idx) => {
-            const title = String(item.title || "Untitled Intelligence Item");
-            const sourceName = String(
-              item.source_name || item.source || (title.includes("CERT-In") ? "CERT-In" : "Intel Feed")
-            );
-            const regionStr = String(item.region || item.source_region || "");
-            const publishedIso =
-              typeof item.published_at === "string"
-                ? item.published_at
-                : typeof item.collected_at === "string"
-                  ? item.collected_at
-                  : undefined;
+        const mapped: DashboardAlert[] = rawList.map((item, idx) => {
+          const title = String(item.title || "Untitled Intelligence Item");
+          const sourceName = String(
+            item.source_name || item.source || (title.includes("CERT-In") ? "CERT-In" : "Intel Feed")
+          );
+          const regionStr = String(item.region || item.source_region || "");
+          const publishedIso =
+            typeof item.published_at === "string"
+              ? item.published_at
+              : typeof item.collected_at === "string"
+                ? item.collected_at
+                : undefined;
 
-            return {
-              id: String(item.id || `live-${idx}`),
-              category: inferCategory(String(item.category || item.threat_type || ""), title),
-              source: sourceName,
-              time: formatShortTime(publishedIso),
-              publishedAt: publishedIso,
-              title,
-              url:
-                typeof item.canonical_url === "string"
-                  ? item.canonical_url
-                  : typeof item.url === "string"
-                    ? item.url
-                    : undefined,
-              severity: inferSeverity(String(item.severity_hint || item.severity || ""), title),
-              scope: inferScope(regionStr, sourceName, title),
-            };
-          });
-          setLiveAlerts(mapped);
-        }
+          return {
+            id: String(item.id || `live-${idx}`),
+            category: inferCategory(String(item.category || item.threat_type || ""), title),
+            source: sourceName,
+            time: formatShortTime(publishedIso),
+            publishedAt: publishedIso,
+            title,
+            url:
+              typeof item.canonical_url === "string"
+                ? item.canonical_url
+                : typeof item.url === "string"
+                  ? item.url
+                  : undefined,
+            severity: inferSeverity(String(item.severity_hint || item.severity || ""), title),
+            scope: inferScope(regionStr, sourceName, title),
+          };
+        });
+        setLiveAlerts(mapped);
       }
 
       setLastUpdated(
@@ -306,11 +303,51 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
       });
   }, [scopedAlerts]);
 
+  // Daily Activity Trend (Area + Line Chart) from real timestamps
+  const dailyTrend = useMemo(() => {
+    const counts = new Map<string, number>();
+    const now = Date.now();
+    for (const item of scopedAlerts) {
+      if (!item.publishedAt) continue;
+      const d = new Date(item.publishedAt);
+      if (Number.isNaN(d.getTime()) || d.getTime() > now + 86_400_000) continue;
+      const key = d.toISOString().slice(0, 10);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(-10);
+    const maxVal = Math.max(1, ...sorted.map(([, v]) => v));
+    return sorted.map(([iso, count]) => ({
+      iso,
+      label: iso.slice(5),
+      count,
+      norm: count / maxVal,
+    }));
+  }, [scopedAlerts]);
+
+  // Top Sources Bar Chart
+  const topSources = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of scopedAlerts) {
+      map.set(item.source, (map.get(item.source) || 0) + 1);
+    }
+    const sorted = Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+    const maxVal = Math.max(1, ...sorted.map(([, v]) => v));
+    return sorted.map(([name, count]) => ({
+      name,
+      count,
+      pct: Math.round((count / maxVal) * 100),
+    }));
+  }, [scopedAlerts]);
+
   const priorityAlerts = useMemo(() => {
     const rank = { Critical: 0, High: 1, Medium: 2, Low: 3 };
     const filtered =
       severityFilter === "All" ? scopedAlerts : scopedAlerts.filter((a) => a.severity === severityFilter);
-    return [...filtered].sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 12);
+    return [...filtered].sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 10);
   }, [scopedAlerts, severityFilter]);
 
   const indiaCount = useMemo(() => liveAlerts.filter((a) => a.scope === "india").length, [liveAlerts]);
@@ -328,6 +365,30 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
       return seg;
     });
   }, [severityData, scopedAlerts.length]);
+
+  const trendGeometry = useMemo(() => {
+    if (dailyTrend.length === 0) return { line: "", area: "", points: [] as Array<{ x: number; y: number; label: string; count: number }> };
+    const w = 320;
+    const h = 96;
+    const padX = 14;
+    const padY = 12;
+    const innerW = w - padX * 2;
+    const innerH = h - padY * 2;
+    const step = dailyTrend.length > 1 ? innerW / (dailyTrend.length - 1) : 0;
+
+    const points = dailyTrend.map((d, i) => ({
+      x: dailyTrend.length === 1 ? w / 2 : padX + i * step,
+      y: padY + innerH - d.norm * innerH,
+      label: d.label,
+      count: d.count,
+    }));
+
+    const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const first = points[0];
+    const last = points[points.length - 1];
+    const area = `${line} L${last.x.toFixed(1)},${(h - padY).toFixed(1)} L${first.x.toFixed(1)},${(h - padY).toFixed(1)} Z`;
+    return { line, area, points };
+  }, [dailyTrend]);
 
   const openCalendar = () => {
     const el = dateInputRef.current as (HTMLInputElement & { showPicker?: () => void }) | null;
@@ -352,7 +413,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
       data-analyst={currentUser.email}
     >
       {/* Header & Controls */}
-      <div className="relative z-30 flex flex-col gap-2.5 rounded-xl border border-slate-800 bg-slate-900/95 px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="relative z-30 flex flex-col gap-2.5 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-base font-bold tracking-tight text-white">Threat Intelligence Overview</h1>
@@ -362,12 +423,11 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
             </span>
           </div>
           <p className="text-[11px] text-slate-400">
-            India &amp; Global threat posture, severity breakdown, and prioritized intelligence queue.
+            Operational CTI command center — monitor posture, trends, advisories, and jump into workflows.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Calendar Picker */}
           <div className="relative inline-flex items-center gap-1.5">
             <button
               type="button"
@@ -409,12 +469,11 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
             )}
           </div>
 
-          {/* Integrated Feeds Dropdown */}
           <div ref={feedsMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setFeedsMenuOpen((o) => !o)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-sky-400/60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-sky-400/60"
             >
               <span>{feedsLabel}</span>
               <span className="text-[10px]">▾</span>
@@ -458,24 +517,26 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
         </div>
       </div>
 
-      {/* Spacious Compact KPI Strip */}
+      {/* Top Area: Compact KPI Strip */}
       <div className="relative z-10 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <button
           type="button"
           onClick={() => go("global-feed")}
-          className="rounded-lg border border-slate-800 bg-slate-900/90 px-3.5 py-2 text-left transition hover:border-sky-500/50"
+          className="rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-left transition hover:border-sky-500/50"
         >
           <p className="text-[10px] font-semibold uppercase tracking-wider text-sky-400">Ingested Intelligence</p>
           <div className="mt-1 flex items-baseline justify-between gap-2">
             <span className="text-lg font-bold text-white">{stats.ingestedIntel}</span>
-            <span className="text-xs font-semibold text-slate-300">{stats.activeSources} active / {stats.registeredSources}</span>
+            <span className="text-xs font-semibold text-slate-300">
+              {stats.activeSources} active / {stats.registeredSources}
+            </span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => go("certin")}
-          className="rounded-lg border border-slate-800 bg-slate-900/90 px-3.5 py-2 text-left transition hover:border-rose-500/50"
+          className="rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-left transition hover:border-rose-500/50"
         >
           <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">Critical &amp; High Alerts</p>
           <div className="mt-1 flex items-baseline justify-between gap-2">
@@ -489,7 +550,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
         <button
           type="button"
           onClick={() => go("india-feed")}
-          className="rounded-lg border border-slate-800 bg-slate-900/90 px-3.5 py-2 text-left transition hover:border-amber-500/50"
+          className="rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-left transition hover:border-amber-500/50"
         >
           <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-300">India vs Global Stream</p>
           <div className="mt-1 flex items-baseline justify-between gap-2">
@@ -503,7 +564,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
         <button
           type="button"
           onClick={() => go("hunting-room")}
-          className="rounded-lg border border-slate-800 bg-slate-900/90 px-3.5 py-2 text-left transition hover:border-teal-500/50"
+          className="rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-left transition hover:border-teal-500/50"
         >
           <p className="text-[10px] font-semibold uppercase tracking-wider text-teal-300">Operations &amp; Output</p>
           <div className="mt-1 flex items-baseline justify-between gap-2">
@@ -516,9 +577,106 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
         </button>
       </div>
 
-      {/* Analytics Row: Hover Donut + Category Heat-Map */}
+      {/* Middle Area Row 1: Activity Trend (Area/Line) + Top Sources (Bar Chart) */}
       <div className="grid gap-4 xl:grid-cols-2">
-        <section className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-white">Ingestion Activity Trend</h2>
+              <p className="text-[11px] text-slate-400">
+                {hoveredDay
+                  ? `${hoveredDay.label}: ${hoveredDay.count} items ingested`
+                  : "Daily intelligence volume across active feeds"}
+              </p>
+            </div>
+            <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+              {dailyTrend.length} active days
+            </span>
+          </div>
+
+          {dailyTrend.length === 0 ? (
+            <div className="flex h-28 items-center justify-center rounded-lg border border-dashed border-slate-800 text-xs text-slate-400">
+              No timestamped trend data available for the current filter.
+            </div>
+          ) : (
+            <div className="w-full">
+              <svg viewBox="0 0 320 96" className="h-28 w-full overflow-visible">
+                <defs>
+                  <linearGradient id="tnxTrendFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.35" />
+                    <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+                <path d={trendGeometry.area} fill="url(#tnxTrendFill)" />
+                <path d={trendGeometry.line} fill="none" stroke="#38bdf8" strokeWidth="2.2" strokeLinejoin="round" />
+                {trendGeometry.points.map((pt) => (
+                  <g key={pt.label}>
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r="3.5"
+                      fill="#0f172a"
+                      stroke="#38bdf8"
+                      strokeWidth="2"
+                      className="cursor-pointer"
+                      onMouseEnter={() => setHoveredDay({ label: pt.label, count: pt.count })}
+                      onMouseLeave={() => setHoveredDay(null)}
+                    />
+                  </g>
+                ))}
+              </svg>
+              <div className="mt-1 flex justify-between px-2 text-[10px] text-slate-400">
+                <span>{dailyTrend[0]?.label}</span>
+                <span>{dailyTrend[Math.floor(dailyTrend.length / 2)]?.label}</span>
+                <span>{dailyTrend[dailyTrend.length - 1]?.label}</span>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div className="mb-2.5 flex items-center justify-between">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-white">Top Intelligence Sources</h2>
+              <p className="text-[11px] text-slate-400">Volume by source in current scope</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => go("sources")}
+              className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[10px] font-medium text-sky-300 hover:bg-slate-700"
+            >
+              Manage Sources →
+            </button>
+          </div>
+
+          {topSources.length === 0 ? (
+            <div className="flex h-28 items-center justify-center rounded-lg border border-dashed border-slate-800 text-xs text-slate-400">
+              No source volume data matched current filters.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {topSources.map((src) => (
+                <div key={src.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="truncate font-medium text-slate-200">{src.name}</span>
+                    <span className="font-semibold text-slate-300">{src.count}</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-sky-500/80 transition-all duration-300"
+                      style={{ width: `${Math.max(src.pct, 6)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Middle Area Row 2: Severity Donut + Category Heat-Map */}
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-wider text-white">Severity Distribution</h2>
@@ -602,7 +760,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-wider text-white">Threat Categories Heat-Map</h2>
@@ -649,8 +807,30 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
         </section>
       </div>
 
-      {/* Alerts Table with Integrated Severity Dropdown */}
-      <section className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
+      {/* Lower Area: Workflow Shortcuts */}
+      <div className="grid gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        {[
+          { label: "Global Feed", sub: "International CTI", route: "global-feed" },
+          { label: "India Feed", sub: "Regional & CERT-In", route: "india-feed" },
+          { label: "Advisories", sub: "Official guidance", route: "certin" },
+          { label: "Hunting Room", sub: "Pivot & investigate", route: "hunting-room" },
+          { label: "Report Studio", sub: "Draft & export", route: "reports" },
+          { label: "Feed Engine", sub: "Health & sync status", route: "feed-engine" },
+        ].map((item) => (
+          <button
+            key={item.route}
+            type="button"
+            onClick={() => go(item.route)}
+            className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-left transition hover:border-sky-500/50 hover:bg-slate-800/80"
+          >
+            <div className="text-xs font-semibold text-white">{item.label}</div>
+            <div className="text-[10px] text-slate-400">{item.sub}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* Prioritized Intelligence Alerts */}
+      <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-white">High-Priority Intelligence Alerts</h2>
@@ -715,7 +895,7 @@ export function DashboardView({ currentUser, onNavigate }: DashboardViewProps) {
               {priorityAlerts.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-3 py-5 text-center text-slate-400">
-                    No intelligence alerts found for this date/severity/scope filter.
+                    No intelligence alerts matched the current date, severity, or scope filter.
                   </td>
                 </tr>
               ) : (
